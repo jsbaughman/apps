@@ -3176,6 +3176,10 @@ class HudApp {
             c.uniform(ref, 'u_color', rgba(color(t, w.color || 'bg')));
             c.uniform(ref, 'u_hole', this._hole(w));
             c.uniform(ref, 'u_holeR', [this._holeRadius(w)]);
+            // "weave": [y0, y1, strength] - a carbon twill across the screen rows y0..y1 (Pista's foot, 0.36.3)
+            const wv = Array.isArray(w.weave) ? w.weave : null;
+            c.uniform(ref, 'u_weave', wv ? [wv[0], wv[1], isNum(wv[2]) ? wv[2] : 1, 0] : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_org', [w.x || 0, w.y || 0]);
         } else if (w.type === 'box') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_fill', rgba(color(t, w.fill || 'panel')));

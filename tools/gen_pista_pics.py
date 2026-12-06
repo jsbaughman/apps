@@ -74,7 +74,7 @@ def spline(pts, x):
     return pts[0][1] if x < pts[0][0] else pts[-1][1]
 
 
-img = Image.new('RGBA', (W, H), (2, 2, 3, 255))
+img = Image.new('RGBA', (W, H), (0, 0, 0, 0))   # see-through where nothing is drawn: the black fill (and the foot's weave) shows
 d = ImageDraw.Draw(img)
 
 # --- the rev band: top edge through measured points; 26 px deep
@@ -175,8 +175,9 @@ for i in range(2):
     d.polygon(P([(x0 + 18, 107), (x0 + 36, 107), (x0 + 18, 143), (x0, 143)]), fill=(228, 28, 32, 255))
 
 # --- the side panels
-LP = [(112, 256), (640, 260), (790, 548), (720, 585), (110, 585), (96, 576), (22, 352), (24, 340), (96, 262)]
-RP = [(1405, 258), (1906, 256), (1922, 262), (2026, 352), (2024, 364), (1932, 576), (1918, 585), (1335, 585), (1255, 548)]
+CY = 586                    # the one chrome line along the foot (the panels' bottoms, the gear box's foot)
+LP = [(112, 256), (640, 260), (756, CY), (110, CY), (96, 577), (22, 352), (24, 340), (96, 262)]
+RP = [(1408, 258), (1906, 256), (1922, 262), (2026, 352), (2024, 364), (1932, 577), (1918, CY), (1292, CY)]
 for poly, edge in ((LP, 'l'), (RP, 'r')):
     pn = layer(); pnd = ImageDraw.Draw(pn)
     pnd.polygon(P(poly), fill=(5, 5, 6, 255))
@@ -210,57 +211,118 @@ for poly, edge in ((LP, 'l'), (RP, 'r')):
         f = 1.0 if j < n - 3 else (0.5 if j == n - 3 else 0.15)
         r2d.line(P([seg_pts[j], seg_pts[j + 1]]), fill=(255, 90, 80, int(255 * f)), width=2 * K)
     img.alpha_composite(rg2)
-# chrome lower lip of each panel
-cl = layer(); cld = ImageDraw.Draw(cl)
-cld.line(P([(102, 585), (680, 585), (705, 578)]), fill=(200, 204, 212, 255), width=2 * K)
-cld.line(P([(1345, 578), (1370, 585), (1922, 585)]), fill=(200, 204, 212, 255), width=2 * K)
-img.alpha_composite(cl)
 d = ImageDraw.Draw(img)
 
 # --- left panel: the dividers between the three readings
 for ly in (294, 395):
     d.line(P([(100, ly + 68), (635, ly + 68)]), fill=(40, 42, 48, 255), width=2 * K)
 
-# --- the gear box: a trapezoid with red-lit edges, its foot running out under both panels
-GB = [(905, 446), (1135, 446), (1185, 552), (1240, 556), (800, 556), (855, 552)]
-gb = layer(); gbd = ImageDraw.Draw(gb)
-gbd.polygon(P([(905, 446), (1135, 446), (1185, 554), (855, 554)]), fill=(8, 8, 10, 255))
-img.alpha_composite(gb)
-gl = layer(); gld = ImageDraw.Draw(gl)
-gld.line(P([(700, 556), (855, 554), (905, 446), (1135, 446), (1185, 554), (1340, 556)]), fill=(255, 32, 30, 255), width=3 * K)
-glow(img, gl, 9, 2.4)
-gl2 = layer(); g2d = ImageDraw.Draw(gl2)
-g2d.line(P([(700, 556), (855, 554), (905, 446), (1135, 446), (1185, 554), (1340, 556)]), fill=(255, 110, 100, 255), width=2 * K)
-img.alpha_composite(gl2)
-d = ImageDraw.Draw(img)
-d = ImageDraw.Draw(img)
-# the slanted lines from the panels' inner corners to the gear box
-d.line(P([(640, 262), (800, 552)]), fill=(70, 72, 80, 255), width=2 * K)
-d.line(P([(1405, 258), (1250, 552)]), fill=(70, 72, 80, 255), width=2 * K)
+# --- the gear box: drawn on its own layer and laid on after the right panel's see-through cut (which took the right
+# half of its foot line before, 0.36.3), centred on the screen, the same on both sides: rounded top corners, red-lit
+# sides and top, its foot running out level both ways and fading, a silver line along its bottom
+GX, GT, GB_, GTW, GBW = 1024, 446, CY, 116, 180      # centre, top, bottom, half widths at the top and the bottom
 
-# --- the bottom tab with the drive mode
+
+def rounded(pts, r, n=8):
+    """A polyline with its inside corners rounded off by r (quadratic curves)."""
+    out = [pts[0]]
+    for i in range(1, len(pts) - 1):
+        (x0, y0), (x1, y1), (x2, y2) = pts[i - 1], pts[i], pts[i + 1]
+        l0, l2 = math.hypot(x1 - x0, y1 - y0), math.hypot(x2 - x1, y2 - y1)
+        rr = min(r, l0 / 2, l2 / 2)
+        a = (x1 - (x1 - x0) * rr / l0, y1 - (y1 - y0) * rr / l0)
+        c = (x1 + (x2 - x1) * rr / l2, y1 + (y2 - y1) * rr / l2)
+        for k in range(n + 1):
+            t = k / float(n)
+            out.append(((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * x1 + t * t * c[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * y1 + t * t * c[1]))
+    out.append(pts[-1])
+    return out
+
+
+gear = layer()
+gbox = rounded([(GX - GBW, GB_), (GX - GTW, GT), (GX + GTW, GT), (GX + GBW, GB_)], 14)
+gf = layer(); gfd = ImageDraw.Draw(gf)
+gfd.polygon(P(gbox), fill=(10, 10, 12, 255))
+# a little lighter toward the top
+gw = layer(); gwd = ImageDraw.Draw(gw)
+gwd.polygon(P(gbox), fill=(34, 34, 40, 255))
+gm = Image.new('L', (W, H), 0); gmd = ImageDraw.Draw(gm)
+for yy in range(GT * K, GB_ * K):
+    gmd.line([(0, yy), (W, yy)], fill=int(150 * max(0.0, 1 - (yy / K - GT) / float(GB_ - GT)) ** 1.6))
+gw.putalpha(ImageChops.multiply(gw.getchannel('A'), gm))
+gf.alpha_composite(gw)
+gear.alpha_composite(gf)
+# one red line: down the left panel's inner edge (fading in from grey), rounding into a line just above the chrome,
+# up and over the gear box, and back out and up the right panel's inner edge
+RY = CY - 5
+lx = lambda y: 640 + (756 - 640) * (y - 260) / float(CY - 260)
+rx = lambda y: 1408 - (1408 - 1292) * (y - 258) / float(CY - 258)
+edge = rounded([(lx(380), 380), (lx(RY), RY), (GX - GBW - 3, RY), (GX - GTW, GT), (GX + GTW, GT), (GX + GBW + 3, RY), (rx(RY), RY), (rx(380), 380)], 16)
+
+
+def fade(pt):
+    # the panels' edges: red only for the last bit before the corner, fading in quickly; the gear box and the flats at full
+    return 1.0 if abs(pt[0] - GX) < GBW + 30 or pt[1] > RY - 20 else max(0.0, min(1.0, (pt[1] - 548) / 14.0))
+
+
+def boxed(pt):
+    return abs(pt[0] - GX) < GBW + 6      # the gear box's own outline, which keeps its glow
+
+
+def fine(pts, step=3.0):
+    out = [pts[0]]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(x1 - x0, y1 - y0) / step))
+        out += [(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n) for k in range(1, n + 1)]
+    return out
+
+
+edge = fine(edge)
+
+
+# glow only round the gear box; the flats and the panels' corners are a plain line
+for col, wd, blur in (((255, 32, 30), 4, (10, 2.4)), ((255, 120, 110), 2, None)):
+    ln = layer(); lnd = ImageDraw.Draw(ln)
+    for j in range(len(edge) - 1):
+        if blur and not (boxed(edge[j]) and boxed(edge[j + 1])): continue
+        f = min(fade(edge[j]), fade(edge[j + 1]))
+        if f > 0: lnd.line(P([edge[j], edge[j + 1]]), fill=col + (int(255 * f),), width=wd * K)
+    if blur: glow(gear, ln, *blur)
+    gear.alpha_composite(ln)
+# the bottom tab hangs from the same line: red sides slanting out and down, then running out level
+TT, TBH, TTH = 662, 239, 181
 tb = layer(); tbd = ImageDraw.Draw(tb)
-tbd.polygon(P([(842, 590), (1205, 590), (1262, 662), (785, 662)]), fill=(12, 12, 14, 255))
-img.alpha_composite(tb)
-tl = layer(); tld = ImageDraw.Draw(tl)
-tld.line(P([(620, 662), (785, 662), (842, 590), (1205, 590), (1262, 662), (1420, 662)]), fill=(255, 32, 30, 255), width=3 * K)
-glow(img, tl, 8, 2.0)
-tl2 = layer(); t2d = ImageDraw.Draw(tl2)
-t2d.line(P([(842, 590), (1205, 590)]), fill=(200, 204, 212, 255), width=2 * K)
-t2d.line(P([(700, 662), (785, 662), (842, 590)]), fill=(255, 100, 90, 255), width=2 * K)
-t2d.line(P([(1205, 590), (1262, 662), (1350, 662)]), fill=(255, 100, 90, 255), width=2 * K)
-img.alpha_composite(tl2)
+tbd.polygon(P([(GX - TTH, GB_), (GX + TTH, GB_), (GX + TBH, TT), (GX - TBH, TT)]), fill=(12, 12, 14, 255))
+gear.alpha_composite(tb)
+for col, wd, blur in (((255, 32, 30), 3, (8, 2.0)), ((255, 100, 90), 2, None)):
+    for sgn in (-1, 1):
+        tl = layer(); tld = ImageDraw.Draw(tl)
+        tld.line(P(rounded([(GX + sgn * (TTH - 2), GB_ + 1), (GX + sgn * TBH, TT), (GX + sgn * 400, TT)], 10)), fill=col + (255,), width=wd * K)
+        if blur: glow(gear, tl, *blur)
+        gear.alpha_composite(tl)
+# the one chrome line: from the left panel's lip to the right one's, brightest in the middle
+CL0, CL1 = 104, 1920
+sv = layer(); svd = ImageDraw.Draw(sv)
+for x in range(CL0, CL1, 2):
+    f = 0.6 + 0.4 * max(0.0, 1 - abs(x - GX) / 300.0)
+    svd.line(P([(x, GB_), (x + 2, GB_)]), fill=(222, 226, 234, int(255 * f)), width=2 * K)
+glow(gear, sv, 4, 1.0)
+gear.alpha_composite(sv)
 d = ImageDraw.Draw(img)
+
 import json, base64, zlib
 out = img.resize((RW, RH), Image.LANCZOS)
-pic = Image.new('RGBA', (1920, 660), (2, 2, 3, 255))
+pic = Image.new('RGBA', (1920, 660), (0, 0, 0, 0))
 pic.paste(out.resize((1920, int(round(RH * 1920.0 / RW))), Image.LANCZOS), (0, 10))
 # the right panel's inside see-through (Waze's map, or the black fill under it), 3 px inside its outline
 S = 1920.0 / RW
-RPI = [(1408, 262), (1903, 260), (1918, 266), (2020, 354), (2018, 364), (1928, 572), (1916, 580), (1338, 580), (1262, 546)]
+RPI = [(1410, 262), (1903, 260), (1918, 266), (2020, 354), (2018, 364), (1928, 573), (1916, 582), (1298, 582)]
 m = Image.new('L', pic.size, 255)
 ImageDraw.Draw(m).polygon([(x * S, 10 + y * S) for x, y in RPI], fill=0)
 pic.putalpha(ImageChops.multiply(pic.getchannel('A'), m))
+gpic = Image.new('RGBA', (1920, 660), (0, 0, 0, 0))
+gpic.paste(gear.resize((RW, RH), Image.LANCZOS).resize((1920, int(round(RH * 1920.0 / RW))), Image.LANCZOS), (0, 10))
+pic.alpha_composite(gpic)
 pic.save('/tmp/pista_bg.png')
 # four pieces, only where there is something (the cluster's pixel memory is 16 MiB for every app together, each image
 # counted twice): the top (the band's lines and the drive mode's slashes), the left panel, the right panel's frame, the foot

@@ -50,10 +50,13 @@ def build(fonts):
         d.update({k: v for k, v in kw.items() if v is not None})
         widgets.append(d)
 
+    # the carbon twill along the foot, under the panels' chrome lips (shaders.js FILL u_weave)
+    WEAVE = [int(Y(585)) + 1, H, 1.25]
     # --- the base: black, the map window cut through it while Waze's map shows (the right panel's inside)
     HOLE = [int(X(1262)), int(Y(260)), int(X(2020) - X(1262)), int(Y(580) - Y(260))]
     widgets.append({'id': 'base', 'type': 'fill', 'class': 'content', 'z': 0, 'x': 0, 'y': 0, 'w': W, 'h': H, 'color': 'bg',
-                    'conn': 0, 'hole': HOLE, 'holeWhen': 'mapUp', 'holeInset': 0, 'holeRadius': 0, 'holeAim': [0.5, 0.55]})
+                    'conn': 0, 'hole': HOLE, 'holeWhen': 'mapUp', 'holeInset': 0, 'holeRadius': 0, 'holeAim': [0.5, 0.55],
+                    'weave': WEAVE})
     # the backdrop: four pictures (tools/gen_pista_pics.py; the right panel's inside see-through)
     PIECES = (('pista_top', (96, 60, 1640, 240), 0), ('pista_left', (10, 234, 766, 572), 2), ('pista_right', (1160, 234, 1910, 572), 1),
               ('pista_foot', (566, 398, 1350, 648), 1))
@@ -86,7 +89,7 @@ def build(fonts):
     # --- the speed, its unit, the gear in its box
     text('speed', X(1015), Y(336), 380, '{{speed}}', 'pi_spd', rate=FAST, own=True)
     text('speed_u', X(1232), Y(384), 80, '{{u:speedLc}}', 'pi_mph', 'fg', 'left')
-    text('gear', X(1017), Y(500), 140, '{{gearnum}}', 'pi_gear', rate=FAST)
+    text('gear', X(1019), Y(514), 140, '{{gearnum}}', 'pi_gear', rate=FAST)
     # --- top left: the drive mode (beside the backdrop's red slashes); top right: the range
     text('mode', 228, Y(125), 260, '{{mode}}', 'pi_mode', 'fg', 'left')     # clear of the hood (shared/visible.js)
     icon('fuel_h', 'fuel', 1612, 120, 30)
@@ -106,15 +109,15 @@ def build(fonts):
         text('tp_' + k, X(x), Y(y), 110, '{{tyreP:%s}}' % k, 'pi_val', 'fg', 'right', toggle='!mapUp')
         text('tu_' + k, X(x + 8), Y(y + 3), 50, '{{u:pressure}}', 'pi_unit', 'fg', 'left', toggle='!mapUp')
     # --- the tab at the foot: the outside temperature
-    text('out_v', X(1030), Y(622), 80, '{{ambientN}}', 'pi_big', 'fg', 'right')
-    text('out_u', X(1034), Y(624), 40, '{{u:temp}}', 'pi_small', 'fg', 'left')
+    text('out_v', X(1030), Y(624), 80, '{{ambientN}}', 'pi_big', 'fg', 'right')
+    text('out_u', X(1034), Y(626), 40, '{{u:temp}}', 'pi_small', 'fg', 'left')
 
     # --- the strip: covered, nothing in it; BMW's gear and programme block left clear
     widgets += [
         {'id': 'strip_cover_l', 'type': 'fill', 'class': 'content', 'z': 0, 'x': 0, 'y': 660, 'w': 1214, 'h': 60,
-         'color': 'bg', 'stripRow': 'l'},
+         'color': 'bg', 'stripRow': 'l', 'weave': WEAVE},
         {'id': 'strip_cover_r', 'type': 'fill', 'class': 'content', 'z': 0, 'x': 1525, 'y': 660, 'w': 395, 'h': 60,
-         'color': 'bg', 'stripRow': 'r'},
+         'color': 'bg', 'stripRow': 'r', 'weave': WEAVE},
     ]
     # connections: the backdrop, the band and the middle on 0; the right side on 1; the left side on 2
     for w in widgets:

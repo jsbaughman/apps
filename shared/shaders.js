@@ -289,6 +289,8 @@ uniform vec2 u_size;
 uniform vec4 u_color;
 uniform vec4 u_hole;
 uniform float u_holeR;
+uniform vec4 u_weave;      // a carbon twill from screen y u_weave.x to .y (fading out toward .y), u_weave.z its strength (0: none)
+uniform vec2 u_org;        // the layer's top left on the screen, so the weave lines up across fills
 
 void main() {
     vec2 p = vec2(v_uv.x * u_size.x, v_uv.y * u_size.y);
@@ -299,7 +301,20 @@ void main() {
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_holeR;
         a *= clamp(d + 0.5, 0.0, 1.0);
     }
-    gl_FragColor = vec4(u_color.rgb, a);
+    vec3 c = u_color.rgb;
+    if (u_weave.z > 0.0) {
+        // 2 x 2 twill of 5 px strands: diagonal ribs, each strand shaded across its width
+        vec2 s = p + u_org;
+        vec2 q = s / 5.0;
+        vec2 cell = floor(q), f = fract(q);
+        bool across = mod(cell.x + cell.y, 4.0) < 2.0;
+        float e = across ? f.y : f.x;
+        float lit = (across ? 0.75 : 0.42) * (0.55 + 0.45 * sin(3.14159 * e));
+        lit *= smoothstep(0.0, 0.15, e) * smoothstep(1.0, 0.85, e) * 0.6 + 0.4;
+        float k = smoothstep(u_weave.x, u_weave.x + 8.0, s.y) * (1.0 - 0.4 * smoothstep(u_weave.x, u_weave.y, s.y));
+        c = max(c, vec3(0.16, 0.165, 0.18) * lit * k * u_weave.z);
+    }
+    gl_FragColor = vec4(c, a);
 }
 `;
 
