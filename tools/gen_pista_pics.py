@@ -280,15 +280,40 @@ def fine(pts, step=3.0):
 edge = fine(edge)
 
 
-# glow only round the gear box; the flats and the panels' corners are a plain line
-for col, wd, blur in (((255, 32, 30), 4, (10, 2.4)), ((255, 120, 110), 2, None)):
-    ln = layer(); lnd = ImageDraw.Draw(ln)
-    for j in range(len(edge) - 1):
-        if blur and not (boxed(edge[j]) and boxed(edge[j + 1])): continue
-        f = min(fade(edge[j]), fade(edge[j + 1]))
-        if f > 0: lnd.line(P([edge[j], edge[j + 1]]), fill=col + (int(255 * f),), width=wd * K)
-    if blur: glow(gear, ln, *blur)
-    gear.alpha_composite(ln)
+# glow only round the gear box; the flats and the panels' corners are a plain line. The gear box's outline has the
+# chrome line's finish in red: a deep red edge under a bright core that shines near white at its four bends
+CORNERS = [(GX - GBW, RY), (GX - GTW, GT), (GX + GTW, GT), (GX + GBW, RY)]
+
+
+def shine(pt):
+    return max(math.exp(-((pt[0] - cx) ** 2 + (pt[1] - cy) ** 2) / 900.0) for cx, cy in CORNERS) if boxed(pt) else 0.0
+
+
+gw_ = layer(); gwd_ = ImageDraw.Draw(gw_)
+for j in range(len(edge) - 1):
+    if boxed(edge[j]) and boxed(edge[j + 1]):
+        gwd_.line(P([edge[j], edge[j + 1]]), fill=(255, 30, 26, 255), width=4 * K)
+glow(gear, gw_, 7, 1.6)
+base = layer(); bd_ = ImageDraw.Draw(base)
+core = layer(); cd_ = ImageDraw.Draw(core)
+for j in range(len(edge) - 1):
+    f = min(fade(edge[j]), fade(edge[j + 1]))
+    if f <= 0: continue
+    if boxed(edge[j]) and boxed(edge[j + 1]):
+        bd_.line(P([edge[j], edge[j + 1]]), fill=(190, 16, 16, 255), width=4 * K)
+        sh = shine(edge[j])
+        col = tuple(int(a + (b - a) * sh) for a, b in zip((255, 72, 62), (255, 228, 220)))
+        cd_.line(P([edge[j], edge[j + 1]]), fill=col + (255,), width=int(1.6 * K))
+    else:
+        bd_.line(P([edge[j], edge[j + 1]]), fill=(230, 40, 36, int(255 * f)), width=2 * K)
+gear.alpha_composite(base)
+# the shine at the bends spills a little light
+sp_ = layer(); spd_ = ImageDraw.Draw(sp_)
+for j in range(len(edge) - 1):
+    sh = shine(edge[j])
+    if sh > 0.05: spd_.line(P([edge[j], edge[j + 1]]), fill=(255, 200, 190, int(255 * sh)), width=3 * K)
+glow(gear, sp_, 6, 1.2)
+gear.alpha_composite(core)
 # the bottom tab hangs from the same line: red sides slanting out and down, then running out level
 TT, TBH, TTH = 662, 239, 181
 tb = layer(); tbd = ImageDraw.Draw(tb)
@@ -300,14 +325,26 @@ for col, wd, blur in (((255, 32, 30), 3, (8, 2.0)), ((255, 100, 90), 2, None)):
         tld.line(P(rounded([(GX + sgn * (TTH - 2), GB_ + 1), (GX + sgn * TBH, TT), (GX + sgn * 400, TT)], 10)), fill=col + (255,), width=wd * K)
         if blur: glow(gear, tl, *blur)
         gear.alpha_composite(tl)
-# the one chrome line: from the left panel's lip to the right one's, brightest in the middle
+# the one chrome line: from the left panel's bottom to the right one's. Chrome: a bright upper edge over a darker
+# lower one, steel grey at the ends brightening to white in the middle, with a soft shine there
 CL0, CL1 = 104, 1920
 sv = layer(); svd = ImageDraw.Draw(sv)
 for x in range(CL0, CL1, 2):
-    f = 0.6 + 0.4 * max(0.0, 1 - abs(x - GX) / 300.0)
-    svd.line(P([(x, GB_), (x + 2, GB_)]), fill=(222, 226, 234, int(255 * f)), width=2 * K)
-glow(gear, sv, 4, 1.0)
+    m = max(0.0, 1 - abs(x - GX) / 520.0) ** 1.6          # 1 in the middle, 0 from 520 out
+    end = min(1.0, (x - CL0) / 60.0, (CL1 - x) / 60.0)     # fading in at the very ends
+    top = tuple(int(150 + (255 - 150) * m) for _ in range(3))
+    low = tuple(int(60 + (150 - 60) * m) for _ in range(3))
+    svd.line(P([(x, GB_ - 1), (x + 2, GB_ - 1)]), fill=top + (int(255 * end),), width=2 * K)
+    svd.line(P([(x, GB_ + 0.5), (x + 2, GB_ + 0.5)]), fill=low + (int(255 * end),), width=K)
 gear.alpha_composite(sv)
+# the shine: a soft white streak along the middle of the line
+sh = layer(); shd = ImageDraw.Draw(sh)
+for x in range(GX - 300, GX + 300, 2):
+    f = max(0.0, 1 - abs(x - GX) / 300.0) ** 2
+    shd.line(P([(x, GB_ - 0.5), (x + 2, GB_ - 0.5)]), fill=(255, 255, 255, int(255 * f)), width=3 * K)
+glow(gear, sh, 10, 2.6)
+glow(gear, sh, 4, 2.0)
+gear.alpha_composite(sh)
 d = ImageDraw.Draw(img)
 
 import json, base64, zlib
