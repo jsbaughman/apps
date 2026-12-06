@@ -50,13 +50,10 @@ def build(fonts):
         d.update({k: v for k, v in kw.items() if v is not None})
         widgets.append(d)
 
-    # the carbon twill along the foot, under the panels' chrome lips (shaders.js FILL u_weave)
-    WEAVE = [int(Y(585)) + 1, H, 1.25]
     # --- the base: black, the map window cut through it while Waze's map shows (the right panel's inside)
     HOLE = [int(X(1262)), int(Y(260)), int(X(2020) - X(1262)), int(Y(580) - Y(260))]
     widgets.append({'id': 'base', 'type': 'fill', 'class': 'content', 'z': 0, 'x': 0, 'y': 0, 'w': W, 'h': H, 'color': 'bg',
-                    'conn': 0, 'hole': HOLE, 'holeWhen': 'mapUp', 'holeInset': 0, 'holeRadius': 0, 'holeAim': [0.5, 0.55],
-                    'weave': WEAVE})
+                    'conn': 0, 'hole': HOLE, 'holeWhen': 'mapUp', 'holeInset': 0, 'holeRadius': 0, 'holeAim': [0.5, 0.55]})
     # the backdrop: four pictures (tools/gen_pista_pics.py; the right panel's inside see-through)
     PIECES = (('pista_top', (96, 60, 1640, 240), 0), ('pista_left', (10, 234, 766, 572), 2), ('pista_right', (1160, 234, 1910, 572), 1),
               ('pista_foot', (566, 398, 1350, 648), 1))
@@ -115,9 +112,9 @@ def build(fonts):
     # --- the strip: covered, nothing in it; BMW's gear and programme block left clear
     widgets += [
         {'id': 'strip_cover_l', 'type': 'fill', 'class': 'content', 'z': 0, 'x': 0, 'y': 660, 'w': 1214, 'h': 60,
-         'color': 'bg', 'stripRow': 'l', 'weave': WEAVE},
+         'color': 'bg', 'stripRow': 'l'},
         {'id': 'strip_cover_r', 'type': 'fill', 'class': 'content', 'z': 0, 'x': 1525, 'y': 660, 'w': 395, 'h': 60,
-         'color': 'bg', 'stripRow': 'r', 'weave': WEAVE},
+         'color': 'bg', 'stripRow': 'r'},
     ]
     # connections: the backdrop, the band and the middle on 0; the right side on 1; the left side on 2
     for w in widgets:
