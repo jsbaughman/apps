@@ -101,7 +101,8 @@ def build(fonts):
         text('v_' + key, X(577), Y(ly), 140, val, 'pi_val', 'fg', 'right', rate=FAST if key == 'boost' else None)
         text('u_' + key, X(583), Y(ly + 2), 60, unit, 'pi_unit', 'fg', 'left')
     # --- the right panel: the four pressures
-    for k, x, y in (('FL', 1520, 333), ('FR', 1856, 333), ('RL', 1520, 500), ('RR', 1856, 500)):
+    # level with their wheels; the right pair as far from the car as the left: the car centred between them (car photos Dec 6 2026)
+    for k, x, y in (('FL', 1507, 358), ('FR', 1816, 358), ('RL', 1507, 512), ('RR', 1816, 512)):
         text('tp_' + k, X(x), Y(y), 110, '{{tyreP:%s}}' % k, 'pi_val', 'fg', 'right', toggle='!mapUp')
         text('tu_' + k, X(x + 8), Y(y + 3), 50, '{{u:pressure}}', 'pi_unit', 'fg', 'left', toggle='!mapUp')
     # --- the tab at the foot: the outside temperature
