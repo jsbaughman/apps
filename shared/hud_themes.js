@@ -175,6 +175,20 @@ const THEMES = {
         hot: [230, 34, 28, 255], cool: [200, 200, 206, 255], icon: [236, 236, 238, 255],
         numRed: [150, 20, 14, 255], numRedB: [215, 26, 18, 255], numWhite: [245, 245, 248, 255],
     },
+    // Pista (layout pista.json, tools/gen_pista.py): a race-car rev band with shift lights; white type on black, red-lit
+    // panels
+    pista: {
+        name: 'Pista',
+        fg: [244, 246, 250, 255], dim: [190, 196, 208, 255], track: [38, 42, 52, 255], arc: [244, 246, 250, 255],
+        glow: 0.85, stripe: false,
+        bar: { low: [30, 120, 250], mid: [90, 200, 255], high: [240, 40, 60], midAt: 'shift' },
+        rev: { from: [240, 40, 60], to: [240, 40, 60] },
+        bg: [2, 2, 3, 255], panel: [7, 14, 22, 255], line: [80, 160, 255, 255], head: [242, 245, 250, 255],
+        ink: [12, 14, 19, 255], accent: [120, 200, 255, 255], well: [3, 4, 6, 255], faint: [130, 140, 156, 255],
+        soft: [244, 246, 250, 255], label: [244, 246, 250, 255], muted: [244, 246, 250, 255], times: [244, 246, 250, 255],   // all type white (Dec 6 2026)
+        hot: [240, 24, 34, 255], red8: [255, 86, 72, 255], cool: [200, 206, 218, 255], icon: [240, 244, 250, 255],
+        numWhite: [244, 246, 250, 255],
+    },
     // Notte (layout notte.json, tools/gen_notte.py): a chrome-ringed rev counter between a map panel and a now playing
     // panel, temperature pods at the sides, the fuel and two gauges along the bottom; deep navy, blue edge light, white type.
     notte: {

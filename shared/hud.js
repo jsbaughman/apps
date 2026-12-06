@@ -373,7 +373,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -2820,6 +2820,25 @@ class HudApp {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_tach', [w.tach[0] - w.x, w.tach[1] - w.y, w.tach[2], 0]);
             c.uniform(ref, 'u_cut', [w.cut - w.y, 0]);
+        } else if (w.type === 'pitach') {
+            // Pista's rev band and shift lights (tools/gen_pista.py): its geometry is the shader's own, in panel px
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
+            c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+        } else if (w.type === 'pibars') {
+            // Pista's left gauges: "bars" (3: { x0, x1, y, signal, min, max, warn }) on the panel
+            const B = w.bars;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            B.forEach((b, i) => c.uniform(ref, 'u_b' + i, [b.x0 - w.x, b.x1 - w.x, b.y - w.y, -1]));
+            c.uniform(ref, 'u_warn', [2, 2, 2, -1]);
+            c.uniform(ref, 'u_misc', [this.nightOn ? 1 : 0, 0]);
+        } else if (w.type === 'pityre') {
+            // Pista's tyres: "car" [the car's middle x, the front wheels' y, the rear wheels' y] on the panel
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_car', [w.car[0] - w.x, w.car[1] - w.y, w.car[2] - w.y, 0]);
+            c.uniform(ref, 'u_tyre', [0, 0, 0, 0]);
+            c.uniform(ref, 'u_misc', [this.nightOn ? 1 : 0, 0]);
         } else if (w.type === 'nobars') {
             // Notte's bottom gauges: "fuel" [x0, x1 at its foot, y0, y1], "bars" (2: { x0, x1, y, signal, min, max, alt... }),
             // "div" [x, y0, y1], all on the panel
@@ -3477,6 +3496,7 @@ class HudApp {
         if (w.type === 'vdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(VDASH_RPM)]]; }
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
+        if (w.type === 'pitach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         if (w.type === 'ropod') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Hexa: the last pull's peak and its fade, then the revs
         if (w.type === 'hdash') { const rv = f(w.ang[2] * 1000), pv = this._revPeak(Date.now(), rv, HEXA_PEAK_HOLD); return ['u_rev', [pv[0], pv[1], 0, rv]]; }
@@ -3911,6 +3931,29 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             x.c.uniform(x.ref, 'u_mark', mk);
+        } else if (w.type === 'pibars') {
+            // Pista: the three readings, their warning levels ("warnOil", "warnCoolant" C, "warnBoost" bar; 0 = off), boost's peak
+            const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400;
+            const B = w.bars;
+            const bv = B.map((b) => { const v = this._raw(b.signal); return isNum(v) ? q((v - b.min) / (b.max - b.min)) : -1; });
+            const wv = B.map((b) => { const l = b.warn ? Number(this.setting(b.warn)) : 0; return l > 0 ? q((l - b.min) / (b.max - b.min)) : 2; });
+            const bi = B.findIndex((b) => b.signal === 'boost'), pk = this._pullShown();
+            const pv = bi >= 0 && pk !== null ? q((pk - B[bi].min) / (B[bi].max - B[bi].min)) : -1;
+            const key = bv.concat(wv, [pv]).join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0 - w.x, b.x1 - w.x, b.y - w.y, bv[i]]));
+            x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], wv[2], pv]);
+        } else if (w.type === 'pityre') {
+            // Pista: each tyre fine (1), low (2: under "tyreLow" psi, 33), much lower (3: 4 psi under that); hidden under the map
+            const low = isNum(w.tyreLow) ? w.tyreLow : 33;
+            const ts = ['FL', 'FR', 'RL', 'RR'].map((k) => { const v = this._tyre('p', k); if (!isNum(v)) return 0; const psi = v * 14.5038; return psi < low - 4 ? 3 : psi < low ? 2 : 1; });
+            const shown = this._toggleOn('!mapUp') ? 1 : 0;
+            const key = ts.concat([shown]).join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_tyre', ts);
+            x.c.uniform(x.ref, 'u_car', [w.car[0] - w.x, w.car[1] - w.y, w.car[2] - w.y, shown]);
         } else if (w.type === 'nobars') {
             // Notte: the fuel level and the two bars' readings (boost, or intake with Show boost off; oil pressure)
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400;

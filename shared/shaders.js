@@ -4385,4 +4385,244 @@ void main() {
 }
 `;
 
-module.exports = { nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+const PITACH = `// The Pista theme's rev band and shift lights (GLSL ES 1.00), layout made by tools/gen_pista.py: a wide band of blocks
+// along a shallow arch, 0..8000 rpm, five to the thousand: blue-grey silver to 5000, yellow to 6000, red to 8000, each
+// shading darker down its depth, fine white lines between them. Lit up to the revs (to the pixel, under a white mark
+// that glows); past them the silver goes dark grey, the yellow and red stay showing, dimmer. Over it nine shift lights:
+// three green from 3500 rpm (3500, 4000, 4500), three yellow from 5000 and three red spaced on to the shift point (the
+// last lit at it); at the shift point all nine flash red. The band's rim, legs and the glowing lines along it are the
+// backdrop picture's (tools/gen_pista_pics.py), which draws the same arch. Geometry in panel px (u_org: this layer's
+// place); the reference was drawn at 2048 wide, scaled by S = 0.9375 and 10 px down.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;     // this layer's x, y on the panel; night 0 / 1; 0
+uniform vec4 u_rev;     // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;   // hud.js _shiftNow: count 0..1 (unused), the flash on 0 / 1
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+const float S = 0.9375;
+// the band's top edge (panel y) at panel x, and its slope
+float topY(float x) { float u = (x / S - 1024.0) / 629.0, u2 = u * u; return 10.0 + S * (81.0 + 26.6 * u2 + 52.4 * u2 * u2); }
+float slope(float x) { float u = (x / S - 1024.0) / 629.0; return (53.2 * u + 209.6 * u * u * u) / 629.0; }
+// reference x of each thousand: 408 548 705 866 1025 1187 1342 1497 1648
+float xAt(float r) {
+    float k = clamp(floor(r / 1000.0), 0.0, 7.0), f = r / 1000.0 - k;
+    float a = k < 0.5 ? 408.0 : k < 1.5 ? 548.0 : k < 2.5 ? 705.0 : k < 3.5 ? 866.0 : k < 4.5 ? 1025.0 : k < 5.5 ? 1187.0 : k < 6.5 ? 1342.0 : 1497.0;
+    float b = k < 0.5 ? 548.0 : k < 1.5 ? 705.0 : k < 2.5 ? 866.0 : k < 3.5 ? 1025.0 : k < 4.5 ? 1187.0 : k < 5.5 ? 1342.0 : k < 6.5 ? 1497.0 : 1648.0;
+    return S * (a + (b - a) * f);
+}
+// the rpm at panel x along the band, and the panel px per rpm there
+vec2 rpmAt(float x) {
+    float q = x / S;
+    float a, b, k;
+    if (q < 548.0) { a = 408.0; b = 548.0; k = 0.0; }
+    else if (q < 705.0) { a = 548.0; b = 705.0; k = 1.0; }
+    else if (q < 866.0) { a = 705.0; b = 866.0; k = 2.0; }
+    else if (q < 1025.0) { a = 866.0; b = 1025.0; k = 3.0; }
+    else if (q < 1187.0) { a = 1025.0; b = 1187.0; k = 4.0; }
+    else if (q < 1342.0) { a = 1187.0; b = 1342.0; k = 5.0; }
+    else if (q < 1497.0) { a = 1342.0; b = 1497.0; k = 6.0; }
+    else { a = 1497.0; b = 1648.0; k = 7.0; }
+    return vec2(1000.0 * (k + (q - a) / (b - a)), S * (b - a) / 1000.0);
+}
+// a shift light's colour by its number
+vec3 litC(float i) { return i < 2.5 ? vec3(40.0, 238.0, 30.0) / 255.0 : i < 5.5 ? vec3(252.0, 240.0, 10.0) / 255.0 : vec3(253.0, 20.0, 12.0) / 255.0; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    float rpm = u_rev.w * 8000.0, sp = max(u_rev.x * 8000.0, 5200.0);
+    // --- the band
+    float D = 38.0 * S;
+    float xT = p.x + slope(p.x) * (p.y - topY(p.x));
+    float t0 = topY(xT), sl = slope(xT), n = (p.y - t0) / sqrt(1.0 + sl * sl);
+    vec2 rk = rpmAt(xT);
+    float r = rk.x, ppr = rk.y;
+    if (n > -12.0 && n < D + 12.0 && r > -400.0 && r < 8400.0) {
+        float inR = cov(-((r + 60.0) * ppr)) * cov((r - 8080.0) * ppr);
+        float inD = cov(-n) * cov(n - D);
+        // the backing
+        over(c, a, vec3(8.0, 10.0, 14.0) / 255.0, inR * inD);
+        // the blocks: a gap at each 200, wider at each thousand
+        float j = floor(r / 200.0 + 0.5), g = abs(r - j * 200.0) * ppr;
+        float big = abs(mod(j, 5.0)) < 0.5 ? 1.0 : 0.0;
+        float gh = (big > 0.5 ? 1.5 : 0.8) * S;
+        float inB = cov(gh - g) * step(-0.01, r) * step(r, 8000.01) * inD;
+        float v = clamp(n / D, 0.0, 1.0);
+        bool lit = r < rpm;
+        vec3 ct, cb;
+        if (r >= 6000.0) { ct = lit ? vec3(255.0, 30.0, 34.0) : vec3(150.0, 20.0, 24.0); cb = lit ? vec3(190.0, 4.0, 12.0) : vec3(90.0, 4.0, 8.0); }
+        else if (r >= 5000.0) { ct = lit ? vec3(255.0, 236.0, 40.0) : vec3(150.0, 132.0, 20.0); cb = lit ? vec3(226.0, 168.0, 0.0) : vec3(110.0, 80.0, 0.0); }
+        else { ct = lit ? vec3(200.0, 222.0, 238.0) : vec3(46.0, 52.0, 60.0); cb = lit ? vec3(96.0, 120.0, 140.0) : vec3(20.0, 23.0, 28.0); }
+        // the fill's edge exactly at the revs: soften across a pixel
+        float e = clamp((rpm - r) * ppr + 0.5, 0.0, 1.0);
+        vec3 lt = mix(ct, cb, v) / 255.0;
+        vec3 ctu, cbu;
+        if (r >= 6000.0) { ctu = vec3(150.0, 20.0, 24.0); cbu = vec3(90.0, 4.0, 8.0); }
+        else if (r >= 5000.0) { ctu = vec3(150.0, 132.0, 20.0); cbu = vec3(110.0, 80.0, 0.0); }
+        else { ctu = vec3(46.0, 52.0, 60.0); cbu = vec3(20.0, 23.0, 28.0); }
+        if (r >= 6000.0) { ct = vec3(255.0, 30.0, 34.0); cb = vec3(190.0, 4.0, 12.0); }
+        else if (r >= 5000.0) { ct = vec3(255.0, 236.0, 40.0); cb = vec3(226.0, 168.0, 0.0); }
+        else { ct = vec3(200.0, 222.0, 238.0); cb = vec3(96.0, 120.0, 140.0); }
+        vec3 bc = mix(mix(ctu, cbu, v), mix(ct, cb, v), e) / 255.0;
+        over(c, a, bc, inB);
+        // a fine white line between the blocks (not at the thousands), down half the depth; a light top edge
+        over(c, a, vec3(1.0), cov(g - 0.5) * (1.0 - big) * step(0.0, n) * step(n, D * 0.55) * 0.67 * step(-0.01, r) * step(r, 8000.01));
+        over(c, a, vec3(1.0), cov(n - 3.0 * S) * step(0.0, n) * inR * 0.47);
+        // the mark at the revs, glowing
+        float xm = xAt(clamp(rpm, 0.0, 8000.0)), dm = abs(xT - xm), on = step(-3.0 * S, n) * step(n, D + 4.0 * S);
+        float dmv = max(dm - 2.0 * S, 0.0) + max(max(-3.0 * S - n, n - D - 4.0 * S), 0.0);
+        over(c, a, vec3(1.0), exp(-dmv / (4.0 * S)) * 0.55 * step(-12.0, n) * step(n, D + 12.0));
+        over(c, a, vec3(1.0), cov(dm - 2.0 * S) * on);
+    }
+    // --- the shift lights
+    if (p.y < 90.0) {
+        bool at = rpm >= sp || u_shift.y > 0.5;    // at the shift point (or the count-in's early flash): all nine flash red
+        for (int k = 0; k < 9; k++) {
+            float i = float(k);
+            float cx = S * (728.0 + 74.0 * i), cy = 10.0 + S * 43.0;
+            vec2 q = abs(p - vec2(cx, cy));
+            float w2 = 31.0 * S, h2 = 10.0 * S, ch = 7.0 * S;
+            float d = max(q.y - h2, (q.x + q.y * ch / h2 - w2) / sqrt(1.0 + (ch / h2) * (ch / h2)));
+            if (d > 30.0) continue;
+            float onAt = i < 2.5 ? 3500.0 + 500.0 * i : 5000.0 + (i - 3.0) * (sp - 5000.0) / 5.0;
+            vec3 k3 = litC(i);
+            bool lit = rpm >= onAt;
+            if (at) { k3 = vec3(253.0, 20.0, 12.0) / 255.0; lit = u_shift.y > 0.5; }
+            vec3 kc = lit ? k3 : k3 * 0.16 + 10.0 / 255.0;
+            if (lit) over(c, a, kc, exp(-max(d, 0.0) / (9.0 * S)) * 0.7);
+            over(c, a, kc, cov(d));
+            over(c, a, min(kc * 0.75 + 40.0 / 255.0, vec3(1.0)), cov(abs(d - 3.5 * S) - 0.5) * 0.78);
+        }
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+const PIBARS = `// The Pista theme's left gauges (GLSL ES 1.00), layout made by tools/gen_pista.py: three slanted bars (oil, coolant,
+// boost) on a dark track, filled blue to the reading with a soft glow and a white slanted mark at it; past the warning
+// level the track is dark red, and a reading over it fills red from there (its number flashes red: hud.js); boost marks
+// the pull's peak in orange. Black elsewhere is see-through.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_b0;      // a bar (this layer): left x, right x, middle y, the reading 0..1 (< 0: none)
+uniform vec4 u_b1;
+uniform vec4 u_b2;
+uniform vec4 u_warn;    // the three bars' warning levels 0..1 (> 1: none), boost's peak 0..1 (< 0: none)
+uniform vec2 u_misc;    // night 0 / 1, 0
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    const float S = 0.9375;
+    for (int i = 0; i < 3; i++) {
+        vec4 B = i == 0 ? u_b0 : i == 1 ? u_b1 : u_b2;
+        float W = i == 0 ? u_warn.x : i == 1 ? u_warn.y : u_warn.z;
+        float hh = 7.0 * S, sk = 10.0 * S, L = B.y - B.x;
+        float dy = p.y - B.z;
+        if (abs(dy) > 26.0) continue;
+        float xp = p.x + dy * sk * 0.5 / hh, t = (xp - B.x) / L;
+        float ex = min(xp - B.x, B.y - xp), ey = hh - abs(dy);
+        float inB = cov(-min(ex, ey));
+        float v = B.w;
+        // the track, its warning zone dark red
+        vec3 tc = (W <= 1.0 && t >= W) ? vec3(70.0, 10.0, 14.0) : vec3(34.0, 38.0, 46.0);
+        over(c, a, tc / 255.0, inB);
+        if (v >= 0.0) {
+            float bend = min(v, W), xb = B.x + L * bend, xv = B.x + L * v;
+            // blue to the reading (or to the warning level), glowing
+            float fb = cov(xp - xb) * inB;
+            float tb = clamp((xp - B.x) / max(xb - B.x, 1.0), 0.0, 1.0);
+            vec3 bl = vec3(40.0 + 120.0 * tb, 150.0 + 70.0 * tb, 255.0) / 255.0;
+            float gd = max(max(xp - xb, B.x - xp), 0.0) + max(-ey, 0.0);
+            over(c, a, bl, exp(-gd / (4.0 * S)) * 0.35 * step(-14.0, -abs(dy)) * step(B.x - 8.0, xp) * step(xp, xb + 8.0));
+            over(c, a, bl, fb);
+            // red from the warning level to a reading over it
+            if (W <= 1.0 && v > W) {
+                float tr = clamp((xp - B.x - L * W) / max(L * (v - W), 1.0), 0.0, 1.0);
+                vec3 rd = vec3(200.0 + 55.0 * tr, 20.0 + 10.0 * tr, 24.0) / 255.0;
+                float fr = step(B.x + L * W, xp) * cov(xp - xv) * inB;
+                float gr = max(max(xp - xv, B.x + L * W - xp), 0.0) + max(-ey, 0.0);
+                over(c, a, rd, exp(-gr / (5.0 * S)) * 0.5 * step(B.x + L * W - 8.0, xp) * step(xp, xv + 10.0) * step(-16.0, -abs(dy)));
+                over(c, a, rd, fr);
+            }
+            // the mark: a white slanted line at the reading, glowing
+            float xq = p.x + dy * 0.5, dm = abs(xq - xv);
+            float om = step(abs(dy), 12.0 * S);
+            over(c, a, vec3(1.0), exp(-max(dm - 1.5 * S, 0.0) / (3.0 * S)) * 0.5 * step(abs(dy), 14.0 * S));
+            over(c, a, vec3(1.0), cov(dm - 1.5 * S) * om);
+        }
+        // boost: the pull's peak, a thin orange slanted line
+        if (i == 2 && u_warn.w >= 0.0) {
+            float xq = p.x + dy * 0.5, dp = abs(xq - (B.x + L * u_warn.w));
+            over(c, a, vec3(255.0, 170.0, 60.0) / 255.0, cov(dp - 1.0 * S) * step(abs(dy), 10.0 * S));
+        }
+    }
+    if (u_misc.x > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+const PITYRE = `// The Pista theme's tyres (GLSL ES 1.00), layout made by tools/gen_pista.py: four wheels beside the car (an icon over
+// them), each with a lead line out to its pressure: green when fine, yellow when low, red when much lower, grey with no
+// reading. Hidden while Waze's map has the panel. Black elsewhere is see-through.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_car;     // the car's middle x, the front wheels' y, the rear wheels' y (this layer); shown 0 / 1
+uniform vec4 u_tyre;    // FL, FR, RL, RR: 0 no reading, 1 fine, 2 low, 3 much lower
+uniform vec2 u_misc;    // night 0 / 1, 0
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+vec3 stC(float s) { return s < 0.5 ? vec3(90.0, 94.0, 102.0) : s < 1.5 ? vec3(110.0, 230.0, 40.0) : s < 2.5 ? vec3(255.0, 200.0, 20.0) : vec3(255.0, 40.0, 30.0); }
+
+void main() {
+    vec2 p = v_uv * u_size;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    if (u_car.w < 0.5) { gl_FragColor = vec4(0.0); return; }
+    const float S = 0.9375;
+    for (int k = 0; k < 4; k++) {
+        float sx = (k == 0 || k == 2) ? -1.0 : 1.0, front = k < 2 ? 1.0 : 0.0;
+        float st = k == 0 ? u_tyre.x : k == 1 ? u_tyre.y : k == 2 ? u_tyre.z : u_tyre.w;
+        vec3 col = stC(st) / 255.0;
+        vec2 w = vec2(u_car.x + sx * 62.0 * S, front > 0.5 ? u_car.y : u_car.z);
+        vec2 q = abs(p - w) - vec2(9.0, 22.0) * S + 7.0 * S;
+        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 7.0 * S;
+        over(c, a, col, exp(-max(d, 0.0) / (5.0 * S)) * 0.55);
+        over(c, a, col, cov(d));
+        // the lead line out to the pressure
+        float yl = w.y + 4.0 * S, x0 = u_car.x + sx * 72.0 * S;
+        vec2 a0 = vec2(x0, yl), a1 = vec2(x0 + sx * 14.0 * S, yl), a2 = vec2(x0 + sx * 24.0 * S, yl + (front > 0.5 ? 10.0 : -10.0) * S);
+        float dl = min(seg(p, a0, a1), seg(p, a1, a2));
+        over(c, a, col, cov(dl - 1.0 * S));
+    }
+    if (u_misc.x > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };

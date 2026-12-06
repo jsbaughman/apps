@@ -8,7 +8,7 @@
 
 <img src="apps/cluster_themes/icon.png" width="72" align="left" alt="Cluster Themes icon">
 
-Redraws the whole instrument cluster in one of ten themes, or Off for BMW's own cluster. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. [Read more](apps/cluster_themes/README.md)
+Redraws the whole instrument cluster in one of eleven themes, or Off for BMW's own cluster. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. [Read more](apps/cluster_themes/README.md)
 
 ### Apex
 
@@ -69,6 +69,12 @@ A touring layout: Waze's map across the whole cluster, with a small rev counter 
 A chrome-ringed rev counter between a map or readout panel and a now playing panel, on deep navy with blue edge light.
 
 <p align="center"><img src="docs/images/cluster-notte.png" width="900" alt="Notte"></p>
+
+### Pista
+
+A race-car style rev band with shift lights over a big speed, oil, coolant and boost bars on the left, and the tyre pressures (or Waze's map) on the right.
+
+<p align="center"><img src="docs/images/cluster-pista.png" width="900" alt="Pista"></p>
 
 ## HUD Widgets
 

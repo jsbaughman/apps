@@ -88,6 +88,19 @@ A chrome-ringed rev counter between a map panel and a now playing panel, on deep
 
 The numbers, speed and gear are Saira Italic at its widest, the pods and bottom gauges Saira Italic, the rest Barlow. The layout is made by `tools/gen_notte.py`; the backdrop, the rev counter, the needle and the bottom gauges are four shaders (nobase, notach, noneedle, nobars); the pods are a picture (hud/pics/notte_pod.json).
 
+### Pista
+
+A race-car style rev band with shift lights over a big speed, oil, coolant and boost bars on the left and the tyres on the right, on black with red-lit panels (Dec 6 2026).
+
+- **Rev band:** blocks along a shallow arch from 0 to 8: blue-grey silver to 5, yellow to 6, red to 8. The blocks light up to the revs, to the pixel, under a white mark; past it the silver goes dark grey and the yellow and red stay showing, dimmer. A blue line glows along its left end and a red one along its right.
+- **Shift lights** (over the band): three green at 3,500, 4,000 and 4,500 rpm, three yellow from 5,000, three red on to the shift point (Redline less Shift light before; lower while the oil is cold), the last at it; then all nine flash red.
+- **Middle:** the speed and mph, the gear in a red-lit box (P, R or N out of drive), the outside temperature in the tab at the foot.
+- **Left panel:** oil and coolant temperature and boost, each a slanted bar filled blue to the reading. Past its warning level (Alerts) the bar's track is dark red; a reading over it fills red from there and its number flashes red. Boost marks the pull's peak in orange.
+- **Right panel:** the car from above with its four tyre pressures; each tyre and its lead line green, yellow when low (under 33 psi) or red when much lower. With "Show Waze map inside the theme" on, Waze's map takes the panel instead (off by default).
+- **Top:** the drive mode on the left beside two red slashes, the range on the right.
+
+The numbers, speed and gear are Saira Italic at its widest (Notte's faces), the readings and labels Saira Italic, mph and RPM x1000 Barlow. The layout is made by `tools/gen_pista.py`; the still backdrop is four pictures (`tools/gen_pista_pics.py`, hud/pics/pista_*.json); the rev band and shift lights, the left bars and the tyres are three shaders (pitach, pibars, pityre).
+
 ### Viaggio
 
 Waze's map over the whole cluster, with a small rev counter at the left (Dec 3 2026). Turn on "Show Waze map inside the theme" for the map.
