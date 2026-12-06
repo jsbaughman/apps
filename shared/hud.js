@@ -296,6 +296,8 @@
  * Never throws out of a timer or event: the kit turns an uncaught exception into an
  * app exit, and on the car a second unexpected exit uninstalls the app.
  */
+/** BMW's speedometer over the car's true speed signal; see _speedShown. */
+const SPEED_INDICATED = 1.015;
 const fs = require('fs');
 const path = require('path');
 const sensors = require('./sensors');
@@ -2016,6 +2018,24 @@ class HudApp {
         return [redFrom, redFrom - 700 / max];
     }
 
+    /**
+     * The speed as a whole number for display, in mph (mph true) or km/h. The car's signal is the
+     * true centre-of-gravity speed, which reads about 1.5% under BMW's own speedometer (that one
+     * reads high by design), so it is scaled by SPEED_INDICATED to agree with it. The shown number
+     * also only changes once the speed is 0.75 past it, so a speed sitting on x.5 no longer flips
+     * between two numbers several times a second.
+     */
+    _speedShown(mph) {
+        const v = this._raw('speed');
+        if (!isNum(v)) return v;
+        const s = Math.max(0, v * SPEED_INDICATED * (mph ? 0.621371 : 1));
+        const k = mph ? 'mph' : 'kmh';
+        this.spdShown = this.spdShown || {};
+        const n = this.spdShown[k];
+        if (!isNum(n) || Math.abs(s - n) >= 0.75 || s < 0.5) this.spdShown[k] = Math.round(s);
+        return this.spdShown[k];
+    }
+
     /** The scale label nearest the value now: 'speed' (SPEED_SCALE index) or 'rpm' (thousands); null without data. */
     _nearMark(kind) {
         if (kind === 'rpm') { const r = this._raw('rpm'); return isNum(r) ? Math.round(r / 1000) : null; }
@@ -2066,13 +2086,13 @@ class HudApp {
             case 'runLabel': return us ? '0-60 MPH' : '0-100 KM/H';
             case 'warm': { const o = this._raw('oil'); return isNum(o) ? (o < 80 ? 'WARMING UP' : 'ENGINE WARM') : ''; }
             case 'badge': return badges.text(this.setting('badge'), this.setting('badgeBMW') === true);
-            case 'speed': { const v = this._raw('speed'); return fix(isNum(v) ? (us ? v * 0.621371 : v) : v, 0); }
+            case 'speed': { const v = this._speedShown(us); return isNum(v) ? String(v) : '--'; }
             case 'u:speed': return us ? 'MPH' : 'KM/H';
             case 'mediaTitle': return this._mediaOn() ? this.media.title : '';
             case 'mediaArtist': return this._mediaOn() ? this.media.artist : '';
             case 'mediaElapsed': { const e = this._mediaElapsed(); return e === null ? '' : clockOf(e); }
             case 'mediaLeft': { const e = this._mediaElapsed(); return e === null ? '' : '-' + clockOf(this.media.total - e); }
-            case 'speed2': { const v = this._raw('speed'); return fix(isNum(v) ? (us ? v : v * 0.621371) : v, 0); }   // the other unit
+            case 'speed2': { const v = this._speedShown(!us); return isNum(v) ? String(v) : '--'; }   // the other unit
             case 'u:speed2Lc': return us ? 'km/h' : 'mph';
             case 'u:speed2': return us ? 'KM/H' : 'MPH';
             case 'oil': case 'coolant': { const v = this._raw(tok); return fix(isNum(v) ? (usT ? v * 9 / 5 + 32 : v) : v, 0); }
