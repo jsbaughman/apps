@@ -730,18 +730,23 @@ class Page {
     drawPicker(cv, bottom) {
         const p = this.picker, s = this.item(p.key), opts = s.type === 'number' ? (s.steps || []).map((v) => [v, null]) : s.options || [];
         cv.fillRect(0, 36, W, bottom + 20, '#000000b0');
-        const w = 620, rh = 58, h = 76 + opts.length * rh, x = (W - w) / 2, y = Math.max(52, (bottom + 44 - h) / 2);
+        // as many rows as fit, then more columns: a single column of the theme lists (12 now) ran off the screen,
+        // hiding the last themes when picking one for a drive mode (Dec 7 2026)
+        const rh = 58, fit = Math.max(1, Math.floor((bottom - 52 - 76 - 8) / rh));
+        const cols = Math.ceil(opts.length / fit), rows = Math.ceil(opts.length / cols);
+        const w = cols === 1 ? 620 : Math.min(W - 80, cols * 380), cw = (w - 24) / cols;
+        const h = 76 + rows * rh, x = (W - w) / 2, y = Math.max(52, (bottom + 44 - h) / 2);
         cv.card(x, y, w, h, 18, [[0, '#18233a'], [1, '#0c111b']]);
         cv.strokeRoundRect(x, y, w, h, 18, 1, A(C.blueHi, 0.3));
         cv.text(p.title.toUpperCase(), x + 26, y + 42, 15, C.label, { font: 'bold', spacing: 2.4, literal: true });
         const v = this.get(p.key);
         opts.forEach((o, i) => {
-            const ry = y + 60 + i * rh, sel = o[0] === v;
-            if (sel) cv.roundRect(x + 12, ry, w - 24, rh - 6, 12, A(C.blue, 0.35));
+            const col = Math.floor(i / rows), rx = x + 12 + col * cw, ry = y + 60 + (i % rows) * rh, sel = o[0] === v;
+            if (sel) cv.roundRect(rx, ry, cw - 6, rh - 6, 12, A(C.blue, 0.35));
             const text = p.fmt ? p.fmt(o[0]) : o[1] !== null ? o[1] : fmtInt(o[0]) + ' rpm';
-            cv.text(text, x + 30, ry + 34, 20, sel ? '#ffffff' : C.text, { font: sel ? 'bold' : 'label', literal: true });
-            if (sel) check(cv, x + w - 50, ry + 26, '#ffffff');
-            cv.target(x + 12, ry, w - 24, rh - 6, () => {
+            cv.text(text, rx + 18, ry + 34, 20, sel ? '#ffffff' : C.text, { font: sel ? 'bold' : 'label', literal: true });
+            if (sel) check(cv, rx + cw - 44, ry + 26, '#ffffff');
+            cv.target(rx, ry, cw - 6, rh - 6, () => {
                 this.picker = null;
                 if (LOOK_KEYS.indexOf(p.key) >= 0) this.chooseLayout(p.key, o[0]); else this.set(p.key, o[0]);
             }, 'pick:' + p.key + ':' + o[0], 12);

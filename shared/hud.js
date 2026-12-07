@@ -883,7 +883,9 @@ class HudApp {
     /** A setting's value, or its default when the saved value isn't one the schema allows. */
     setting(key) {
         // "mapUp": not saved, the Waze map is showing inside the theme now (the setting on, waze.js says so)
-        if (key === 'mapUp') return !!(this.waze && this.waze.up && this.ctx.settings.get('mapInTheme') === true);
+        // a layout's "mapNotIn": the drive modes it keeps the map down in (Pista: its tyres in Sport and Sport+, the map in Comfort)
+        if (key === 'mapUp') return !!(this.waze && this.waze.up && this.ctx.settings.get('mapInTheme') === true)
+            && !(this.mapNotIn && this.driveMode && this.mapNotIn.indexOf(this.driveMode) >= 0);
         // "mapHere": not saved, the map is up and this layout has a window for it now (a window with "holeIf" may be off)
         if (key === 'mapHere') return !!this.mapLayout && this.setting('mapUp');
         // "uTemp" / "uPress": not saved, 'us' or 'metric' for temperatures / pressures as the readings show them (the
@@ -1589,7 +1591,7 @@ class HudApp {
 
     _status() {
         // the Waze map's state rides along while that setting is on (and redraws the page's Map tab when it changes)
-        const s = this.statusText() + (this.waze && this.setting('mapInTheme') === true ? '; Waze: ' + this.waze.info().text : '')
+        const s = this.statusText() + (this.waze && this.setting('mapInTheme') === true ? '; Waze: ' + (this.waze.up && !this.setting('mapUp') ? 'map down in ' + MODE_NAME[this.driveMode] + ' (this theme shows it in Comfort)' : this.waze.info().text) : '')
             + (this.setting('readingsCheck') === true && this.rates ? '; readings a second: ' + this.rates : '');
         const d = this.modeDiagLines().join('\n');
         if (s === this.lastStatus && d === this.lastDiag) return;
@@ -1609,7 +1611,9 @@ class HudApp {
         if (m === this.driveMode && variant === this.driveVariant) return;
         this.log.info('drive mode ' + MODE_NAME[m] + (variant ? ' ' + variant : '') + ' (' + raw + ')');
         this.driveMode = m; this.driveVariant = variant;
-        if (this._layoutName() !== this.activeName) this._rebuild(); else this._status();
+        if (this._layoutName() !== this.activeName) this._rebuild();
+        else if (this.mapLayout && this.setting('mapUp') !== this.mapShown) { if (this.mapLive) this._mapLive(); else this._rebuild(); }   // "mapNotIn"
+        else this._status();
     }
 
     _diag(name, v, drop) {
@@ -2350,6 +2354,7 @@ class HudApp {
         this.holidayAt = this._holidayNow();     // the light string's holiday (garland.js); the minute timer rebuilds when it changes
         this.mapLayout = false;
         this.mapWin = null;
+        this.mapNotIn = null;
         this.mapShown = this.setting('mapUp');
         if (name === 'off') {
             this._wazeWant();
@@ -2365,6 +2370,8 @@ class HudApp {
             return;
         }
         this.problem = null;
+        this.mapNotIn = Array.isArray(layout.mapNotIn) ? layout.mapNotIn : null;
+        this.mapShown = this.setting('mapUp');
         this.mapWin = layout.widgets.find((w) => w.holeWhen === 'mapUp' && Array.isArray(w.hole) && w.hole[2] >= 64 && w.hole[3] >= 32
             && !(w.toggle && !this._toggleOn(w.toggle)) && !(w.holeIf && !this._toggleOn(w.holeIf))) || null;   // the one shown (Apex has a second dash for camera cars)
         this.mapLayout = !!this.mapWin;

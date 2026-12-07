@@ -72,7 +72,7 @@ A chrome-ringed rev counter between a map or readout panel and a now playing pan
 
 ### Pista
 
-A race-car style rev band with shift lights over a big speed, oil, coolant and boost bars on the left, and the tyre pressures (or Waze's map) on the right.
+A race-car style rev band with shift lights over a big speed, oil, coolant and boost bars on the left, and the tyre pressures on the right (or Waze's map in Comfort).
 
 <p align="center"><img src="docs/images/cluster-pista.png" width="900" alt="Pista"></p>
 

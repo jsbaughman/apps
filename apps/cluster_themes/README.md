@@ -96,7 +96,7 @@ A race-car style rev band with shift lights over a big speed, oil, coolant and b
 - **Shift lights** (over the band): three green at 3,500, 4,000 and 4,500 rpm, three yellow from 5,000, three red on to the shift point (Redline less Shift light before; lower while the oil is cold), the last at it; then all nine flash red.
 - **Middle:** the speed and mph, the gear in a red-lit box (P, R or N out of drive), the outside temperature in the tab at the foot.
 - **Left panel:** oil and coolant temperature and boost, each a slanted bar filled blue to the reading. Past its warning level (Alerts) the bar's track is dark red; a reading over it fills red from there and its number flashes red. Boost marks the pull's peak in orange.
-- **Right panel:** the car from above with its four tyre pressures; each tyre and its lead line green, yellow when low (under 33 psi) or red when much lower. With "Show Waze map inside the theme" on, Waze's map takes the panel instead (off by default).
+- **Right panel:** the car from above with its four tyre pressures; each tyre and its lead line green, yellow when low (under 33 psi) or red when much lower. With "Show Waze map inside the theme" on, Waze's map takes the panel in Comfort (and Efficient); Sport and Sport+ keep the tyres (off by default).
 - **Top:** the drive mode on the left beside two red slashes, the range on the right.
 
 The numbers, speed and gear are Saira Italic at its widest (Notte's faces), the readings and labels Saira Italic, mph and RPM x1000 Barlow. The layout is made by `tools/gen_pista.py`; the still backdrop is four pictures (`tools/gen_pista_pics.py`, hud/pics/pista_*.json); the rev band and shift lights, the left bars and the tyres are three shaders (pitach, pibars, pityre).
