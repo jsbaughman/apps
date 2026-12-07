@@ -2,7 +2,7 @@
   "id": "cluster_themes",
   "title": "Cluster Themes",
   "description": "Redraws the instrument cluster as Apex, a needle rev counter with boost, oil temperature, a G-meter, coolant and fuel; Veloce, a wide arc of lit tiles over a hex backdrop with a big hollow gear and four side scales; or Off for BMW's own cluster",
-  "version": "0.36.6",
+  "version": "0.36.7",
   "autostart": true,
   "vendor": "custom",
   "loggingId": "OAC1",
@@ -370,6 +370,10 @@
         [
           "metric",
           "km/h, °C, bar"
+        ],
+        [
+          "uk",
+          "mph, °C, bar (UK)"
         ]
       ]
     },
@@ -381,7 +385,7 @@
       "options": [
         [
           "speed",
-          "Match speed"
+          "Match Units"
         ],
         [
           "c",
@@ -401,7 +405,7 @@
       "options": [
         [
           "speed",
-          "Match speed"
+          "Match Units"
         ],
         [
           "bar",

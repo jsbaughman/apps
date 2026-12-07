@@ -27,7 +27,9 @@ function imperial(get, kind) {
     const v = kind === 'temp' ? get('tempUnits') : kind === 'pressure' ? get('pressureUnits') : null;
     if (v === 'f' || v === 'psi') return true;
     if (v === 'c' || v === 'bar') return false;
-    return get('units') === 'us';
+    // "uk": mph (and miles) with °C and bar
+    const u = get('units');
+    return u === 'uk' ? kind !== 'temp' && kind !== 'pressure' : u === 'us';
 }
 
 const LIST = [

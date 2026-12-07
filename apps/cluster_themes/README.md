@@ -164,7 +164,7 @@ Since 0.22.0 the app starts by itself when the head unit powers up (autostart), 
 - **Shift lights:** Count in (the default) fills the lights over about the last second before the shift point and flashes early by your reaction time; Fixed rpm band works as before. Ported from Redline (MIT).
 - **Temperatures only when they matter** (off by default): oil and coolant turn blue while cold, yellow while warming, red over their limit; the outside temperature turns blue at 3°C (37°F) and under.
 - **Night colours:** after sunset the theme's whites and greys dim to 60% (Auto, the default), or Off.
-- **Units:** mph, °F, psi or km/h, °C, bar. **Temperature** and **Pressure** can be set on their own (°C or °F, bar or psi), for example mph with °C and psi; Match speed (the default) follows Units.
+- **Units:** mph, °F, psi; km/h, °C, bar; or mph, °C, bar (UK). **Temperature** and **Pressure** can be set on their own (°C or °F, bar or psi), for example mph with °C and psi; Match Units (the default) follows Units.
 - **Clock:** 12-hour or 24-hour (Apex, Veloce, Aero, Giallo).
 - **Time zone (clock):** the head unit's clock runs on UTC, so pick your zone once. Named zones (US Eastern, Central, Mountain, Pacific, Alaska, Hawaii, Arizona, Canada Atlantic, Mexico, UK / Ireland / Portugal, Central Europe, Eastern Europe) change for daylight saving by themselves; for anywhere else, pick your offset from UTC. Night colours uses the same zone to work out sunset.
 - **Fuel tank size:** the fuel gauge asks the engine unit for the level in %. Where the engine unit doesn't answer, it works it out from the litres the car reports and this size (65 L on an X3, 59 L on a 3 Series).

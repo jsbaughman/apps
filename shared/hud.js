@@ -272,7 +272,7 @@
  * {{gFwd}} ("0.31 ACC", "0.31 BRK") {{gBest}} (the most g this drive) {{gMax}} (the G-meter's range, "1.2") {{signal:<car.data() key>}} (raw, 1 decimal).
  * Redline (shift_score.js): {{rpm10}} (rpm to 10) {{shiftAt}} {{lastShift}} {{lastGears}} (4 > 5)
  * {{verdict}} {{shiftPrompt}} (SHIFT at the shift point) {{coldNote}} (only while the oil is cold).
- * Units follow the "units" setting: us = mph, °F, psi; metric = km/h, °C, bar.
+ * Units follow the "units" setting: us = mph, °F, psi; metric = km/h, °C, bar; uk = mph, °C, bar (sensors.imperial).
  * {{intake}} (intake air, from the engine unit: app.json config.dme.intake) {{boostPeak}} (the highest boost since the last
  * 0-60 run started) {{avgSpeed}} (average moving speed this drive, from its first minute) {{run}} (the 0-60 clock running, else the last time, s) {{runBest}} {{runState}} (READY / GO / DONE)
  * {{runLabel}} (0-60 MPH, 0-100 KM/H): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
@@ -2041,7 +2041,7 @@ class HudApp {
         if (kind === 'rpm') { const r = this._raw('rpm'); return isNum(r) ? Math.round(r / 1000) : null; }
         const v = this._raw('speed');
         if (!isNum(v)) return null;
-        const us = this.setting('units') === 'us';
+        const us = this.setting('units') !== 'metric';
         return Math.round(scaleFrac(us ? v * 0.621371 : v, SPEED_SCALE[us ? 'us' : 'metric']) * 8);
     }
 
@@ -2054,7 +2054,7 @@ class HudApp {
 
     /** {{token}} -> display text. */
     _token(tok) {
-        const us = this.setting('units') === 'us', usT = this._us('temp'), usP = this._us('pressure');
+        const us = this.setting('units') !== 'metric', usT = this._us('temp'), usP = this._us('pressure');
         const fix = (v, n) => (isNum(v) ? v.toFixed(n) : '--');
         if (tok.indexOf('slot') === 0 && tok.indexOf(':') > 0) {
             const kind = tok.slice(0, tok.indexOf(':')), sn = this.slotSensor(this.activeName, tok.slice(kind.length + 1), this.layoutSlots);
@@ -2662,7 +2662,7 @@ class HudApp {
             c.uniform(ref, 'u_cum', cum, { type: 'float' });
             c.uniform(ref, 'u_n', [Math.min(32, w.path.length)]);
             c.uniform(ref, 'u_scale', [w.scale[0], w.scale[1], 0, acc]);
-            const us = this.setting('units') === 'us';
+            const us = this.setting('units') !== 'metric';
             c.uniform(ref, 'u_ticks', us ? [10, 2, 8, 2] : [11, 3, 8, 2]);   // a mark every 10 mph / 10 km/h; every 500 rpm
             const [redFrom, orange] = this._redMarks(MVIEW_RPM);
             c.uniform(ref, 'u_redFrom', [redFrom]);
@@ -3533,7 +3533,7 @@ class HudApp {
         this._readingsCheck(now);
         if (now - (this.bumpAt || 0) >= 1000) { this.bumpAt = now; smartTemps.bumpTick(this); }
         // the 0-60 timer only on the car's own data (the demo drive would set a best time)
-        if (!this.car.data().demo) this.runs.update(this.car.data().speed, now, this.setting('units') === 'us' ? 'us' : 'metric');
+        if (!this.car.data().demo) this.runs.update(this.car.data().speed, now, this.setting('units') !== 'metric' ? 'us' : 'metric');
         this._trip(now);
         this._gTick(now);
         const b = this._boost();
@@ -3865,7 +3865,7 @@ class HudApp {
             x.c.uniform(x.ref, 'u_value', [q]);
             if (w.peak) x.c.uniform(x.ref, 'u_peak', [pk > q ? pk : -1]);
         } else if (w.type === 'sdash') {
-            const us = this.setting('units') === 'us';
+            const us = this.setting('units') !== 'metric';
             const sp = this._raw('speed'), rpm = this._raw('rpm'), fuel = this._raw('fuel'), oil = this._raw('oil');
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 500) / 500;
             const vals = [
@@ -4171,7 +4171,7 @@ class HudApp {
             x.c.uniform(x.ref, 'u_vinyl', x.vinyl.concat([on]));
             x.c.uniform(x.ref, 'u_prog', x.prog.concat([pv]));
         } else if (w.type === 'mview') {
-            const us = this.setting('units') === 'us';
+            const us = this.setting('units') !== 'metric';
             const sp = this._raw('speed'), rpm = this._raw('rpm'), fuel = this._raw('fuel'), oil = this._raw('oil');
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
             const vals = [q(isNum(sp) ? (us ? sp * 0.621371 : sp) / MVIEW_SPEED[us ? 'us' : 'metric'] : 0),
