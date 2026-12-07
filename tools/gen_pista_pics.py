@@ -74,7 +74,7 @@ def spline(pts, x):
     return pts[0][1] if x < pts[0][0] else pts[-1][1]
 
 
-img = Image.new('RGBA', (W, H), (0, 0, 0, 0))   # see-through where nothing is drawn: the black fill (and the foot's weave) shows
+img = Image.new('RGBA', (W, H), (0, 0, 0, 0))   # drawn on clear, made opaque black when the pieces are cut (below)
 d = ImageDraw.Draw(img)
 
 # --- the rev band: top edge through measured points; 26 px deep
@@ -351,6 +351,9 @@ import json, base64, zlib
 out = img.resize((RW, RH), Image.LANCZOS)
 pic = Image.new('RGBA', (1920, 660), (0, 0, 0, 0))
 pic.paste(out.resize((1920, int(round(RH * 1920.0 / RW))), Image.LANCZOS), (0, 10))
+# opaque black wherever nothing is drawn, so the Waze map (under the backdrop, in the fill's window) shows only
+# through the right panel's cut below, in its shape (0.36.9: see-through for the carbon, the map spilled past the panel)
+_bg = Image.new('RGBA', pic.size, (2, 2, 3, 255)); _bg.alpha_composite(pic); pic = _bg
 # the right panel's inside see-through (Waze's map, or the black fill under it), 3 px inside its outline
 S = 1920.0 / RW
 RPI = [(1410, 262), (1903, 260), (1918, 266), (2020, 354), (2018, 364), (1928, 573), (1916, 582), (1298, 582)]
