@@ -93,16 +93,28 @@ const SIGNALS = {
 class GearGuess {
     constructor() { this.cl = []; }
     feed(rpm, kmh, gear) {
-        if (!(rpm > 1100 && kmh > 8)) return null;
+        if (!(rpm > 1100 && kmh > 8)) { this.steady = 0; return null; }
         const k = rpm / kmh;
+        // only a ratio that holds for half a second is a gear: a slipping clutch or converter, or a shift, sweeps through
+        // ratios and must not teach clusters of its own (manual gearboxes counted launch slip as a gear, Dec 6 2026)
+        this.steady = this.lastK && Math.abs(k - this.lastK) / this.lastK < 0.01 ? (this.steady || 0) + 1 : 0;
+        this.lastK = k;
         let c = this.cl.find((x) => Math.abs(x.k - k) / x.k < 0.05);
+        // not steady yet: a gear already learnt is still named at once (no lag after a shift), it just isn't taught
+        if (this.steady < 5) return c && c.n > 30 ? this._name(c) : null;
         if (!c) { if (this.cl.length > 24) this.cl.sort((a, b) => b.n - a.n).pop(); c = { k, n: 0, votes: {} }; this.cl.push(c); }
         c.n++; c.k += (k - c.k) / Math.min(c.n, 50);
         if (gear >= 1 && gear <= 10) c.votes[gear] = (c.votes[gear] || 0) + 1;
         if (c.n <= 30) return null;
+        return this._name(c);
+    }
+    _name(c) {
         const named = Object.keys(c.votes);
         if (named.length) return Number(named.reduce((a, b) => (c.votes[b] > c.votes[a] ? b : a)));
-        const gears = this.cl.filter((x) => x.n > 30).sort((a, b) => b.k - a.k);
+        // ranked without the gearbox's word: only clusters seen a fair share of the time, so the passing ratios of a
+        // slipping clutch at a launch (above 1st's) can't push every gear up by one (manual gearboxes, Dec 6 2026)
+        const most = this.cl.reduce((m, x) => Math.max(m, x.n), 0);
+        const gears = this.cl.filter((x) => x.n > 30 && x.n >= most * 0.04).sort((a, b) => b.k - a.k);
         const i = gears.indexOf(c);
         return i < 0 || i >= 10 ? null : i + 1;
     }
@@ -218,6 +230,9 @@ class Car {
         const src = this.demoActive ? this.simData : this.live;
         const d = Object.assign({}, src, { demo: this.demoActive });
         if (d.gear === undefined && !this.demoActive) { d.gear = this.guessed; d.gearGuessed = true; }
+        // a manual gearbox tells P / R / N / D but never the gear it is in (Dec 6 2026): while moving in drive with no
+        // gear from the car, the gear learnt from the rpm / speed ratio stands in (it holds the last one with the clutch in)
+        else if (!this.demoActive && !(d.gear > 0) && d.stage !== 'P' && d.stage !== 'R' && d.stage !== 'N' && d.speed > 8 && this.guessed > 0) { d.gear = this.guessed; d.gearGuessed = true; }
         return d;
     }
 
