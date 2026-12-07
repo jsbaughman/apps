@@ -182,6 +182,9 @@ class Page {
         const playing = hud.demoPlaying(), why = playing ? null : hud.demoBlocked();
         const text = playing ? 'Stop demo' : 'Play demo', h = 36, y = 44;
         const w = cv.textWidth(text, 16, { font: 'bold', literal: true }) + 62, x = CR - w;
+        // a licensed app (Cluster Themes Pro): this car's licence, on every tab, left of the button
+        const lic = this.hud.licenseNote && this.hud.licenseNote();
+        if (lic) cv.text(lic, x - 18, y + 24, 15, this.hud.licensed ? C.label : '#e0a340', { align: 'right', literal: true });
         cv.roundRect(x, y, w, h, h / 2, playing ? '#ffffff14' : why ? '#ffffff12' : C.blue);
         if (playing) cv.strokeRoundRect(x, y, w, h, h / 2, 1, A(C.blueHi, 0.6));
         const ic = why ? C.dim : '#ffffff', ix = x + 22, iy = y + h / 2;
@@ -434,7 +437,7 @@ class Page {
         // live state from waze.js: the map showing, waiting, the Waze app busy, Waze on Cluster missing
         const info = this.hud.waze ? this.hud.waze.info() : { text: 'Not available in this app', up: false, ok: false };
         let text = info.text;
-        if (this.get('mapInTheme') && !this.hud.mapLayout && this.hud.activeName !== 'off') text = 'This theme has no map version (Apex and Aero do)';
+        if (this.get('mapInTheme') && !this.hud.mapLayout && this.hud.activeName !== 'off') text = 'This theme has no map version';
         glass(cv, CX, y, w, 46, false);
         cv.circle(CX + 26, y + 23, 7, info.up ? C.live : info.ok ? C.dim : '#e0a340');
         cv.text(text, CX + 46, y + 30, 18, info.up ? C.live : C.text, { literal: true });
@@ -669,13 +672,6 @@ class Page {
         });
         // what the engine says it is doing (layers, pixel memory, why nothing shows): for checking on the car
         // the readings check on a line of its own over it (on the end of the status line it ran off the screen)
-        // the VIN check (hud.js _vinProbe, Dec 7 2026): top right, cut to fit beside the page arrows
-        if (this.hud.vinNote) {
-            let t = this.hud.vinNote;
-            while (t.length > 12 && cv.textWidth(t, 15, { literal: true }) > CW / 2 - 40) t = t.slice(0, -2);
-            if (t !== this.hud.vinNote) t += '...';
-            cv.text(t, CR, 70, 15, C.label, { align: 'right', literal: true });
-        }
         const stl = (this.hud.lastStatus || '').split('; readings a second: ');
         cv.text(stl[0], CX, bottom - 6, 15, C.label, { literal: true });
         if (stl[1]) cv.text('Readings a second: ' + stl[1], CX, bottom - 28, 15, C.text, { literal: true });

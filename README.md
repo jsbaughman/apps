@@ -4,11 +4,11 @@
 
 <p align="center"><img src="docs/images/cluster-notte.png" width="900" alt="Notte on the instrument cluster"></p>
 
-## Cluster Themes
+## Cluster Themes (free)
 
 <img src="apps/cluster_themes/icon.png" width="72" align="left" alt="Cluster Themes icon">
 
-Redraws the whole instrument cluster in one of eleven themes, or Off for BMW's own cluster. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. [Read more](apps/cluster_themes/README.md)
+Redraws the whole instrument cluster in one of three free themes, or Off for BMW's own cluster. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Eight more themes are in [Cluster Themes Pro](#cluster-themes-pro-paid). [Read more](apps/cluster_themes/README.md)
 
 ### Apex
 
@@ -27,6 +27,12 @@ An Italian supercar style: a wide arc of lit rev tiles round a big red gear, on 
 A German track-car style: three round dials with red number bands on carbon, white type and blue tyre temperatures.
 
 <p align="center"><img src="docs/images/cluster-circuit.png" width="900" alt="Circuit"></p>
+
+## Cluster Themes Pro (paid)
+
+<img src="apps/cluster_themes/icon.png" width="72" align="left" alt="Cluster Themes Pro icon">
+
+Eight more themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Aero, Vetro, Hexa, Giallo, Rosso, Viaggio, Notte and Pista. It works like Cluster Themes, with the same settings and drive mode switching, and the two apps can both be installed: whichever you last picked a theme in draws the cluster. See [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
 
 ### Aero
 
@@ -93,6 +99,16 @@ Each app has its own page on the center screen, opened from the apps menu. Pick 
 3. Open the app from the apps menu on the center screen to pick a theme or layout.
 4. The head unit's clock runs on UTC, so set **Settings, Time zone (clock)** to your zone once (for example US Eastern). Named zones change for daylight saving by themselves.
 
+### Getting Cluster Themes Pro
+
+**$50, one car.**
+
+1. Pay **$50** with PayPal at [paypal.me/jsbaughmanappspro/50USD](https://www.paypal.me/jsbaughmanappspro/50USD), as Goods and Services. In the payment note, put your car's **VIN** (17 characters; iDrive shows it under Mobile devices, Settings) and your **GitHub username** (free to make at github.com).
+2. Once your license is made, GitHub emails you an invitation to the `jsbaughman/apps-pro` repository: accept it. Then, in the Store go to **Settings, Accounts, Sign in with GitHub**, scan the code with your phone and sign in.
+3. Add the source **`jsbaughman/apps-pro`** and install **Cluster Themes Pro**. Its screen shows *License: active for this car*.
+
+The license works in the car whose VIN it was made for, and nowhere else.
+
 The Store builds each app on the car from this repo. No BMW code is in it. Both apps are tested on a 2020 X3 M40i; each app's page says what has been checked on the car and what is still open. Version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Use at your own risk
@@ -107,7 +123,7 @@ These are unofficial apps made by hobbyists. They are not made, approved or supp
 
 ## Support
 
-The apps are free. If you enjoy them and want to say thanks, you can buy me a coffee on [Ko-fi](https://ko-fi.com/jsbaughman). It's never expected, and it helps keep new themes coming.
+Cluster Themes and HUD Widgets are free. If you enjoy them and want to say thanks, you can buy me a coffee on [Ko-fi](https://ko-fi.com/jsbaughman). It's never expected, and it helps keep new themes coming.
 
 ## Credits
 

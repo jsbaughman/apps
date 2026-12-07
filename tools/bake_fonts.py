@@ -243,19 +243,6 @@ CLUSTER_FONTS = [
     ('no_title', 'Barlow-Medium.ttf', 34, ''.join(chr(i) for i in range(32, 127))),
     ('no_artist', 'Barlow-Medium.ttf', 25, ''.join(chr(i) for i in range(32, 127))),
     ('no_time', 'Barlow-Medium.ttf', 20, DIGITS + ':-'),
-    # Pista (tools/gen_pista.py): Notte's faces (Saira Italic at its widest, semi-bold, for the tach's numbers, the speed and
-    # the gear; Saira Italic bold for the readings, labels and units; Barlow for mph and RPM x1000)
-    ('pi_num', 'Saira-Italic[wdth,wght].ttf', 45, DIGITS, 0, [600, 125]),
-    ('pi_spd', 'Saira-Italic[wdth,wght].ttf', 178, DIGITS + '-', 0, [600, 125], None, '', 0.0, 0, True),   # proportional digits
-    ('pi_gear', 'Saira-Italic[wdth,wght].ttf', 112, DIGITS + 'PRNDSM-', 0, [600, 125]),
-    ('pi_mph', 'Barlow-Medium.ttf', 34, LOWER + '/'),
-    ('pi_rpm', 'Barlow-Medium.ttf', 22, UPPER + LOWER + DIGITS + ' '),
-    ('pi_mode', 'Saira-Italic[wdth,wght].ttf', 28, UPPER + DIGITS + ' +-', 0, [800, 100]),
-    ('pi_lab', 'Saira-Italic[wdth,wght].ttf', 25, UPPER + LOWER + ' ', 0, [700, 100]),
-    ('pi_val', 'Saira-Italic[wdth,wght].ttf', 39, DIGITS + '.-', 0, [700, 100]),
-    ('pi_unit', 'Saira-Italic[wdth,wght].ttf', 26, LOWER + UPPER + '\u00b0/%', 0, [700, 100]),
-    ('pi_small', 'Saira-Italic[wdth,wght].ttf', 22, LOWER + UPPER + '\u00b0/%', 0, [700, 100]),
-    ('pi_big', 'Saira-Italic[wdth,wght].ttf', 34, DIGITS + '.-', 0, [700, 100]),
     # Hexa (tools/gen_hexa.py): Saira Italic (SIL OFL), its own slant; weight and width per use ([wght, wdth])
     ('hx_num', 'Saira-Italic[wdth,wght].ttf', 50, DIGITS, 0, [700, 118]),
     ('hx_gear', 'Saira-Italic[wdth,wght].ttf', 165, DIGITS + 'PRNDSM-', 0, [800, 125], None, '', 0.0, 5),   # hollow, red

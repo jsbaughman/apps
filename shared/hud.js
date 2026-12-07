@@ -333,6 +333,7 @@ const calibration = require('./calibration');
 const Car = require('./kit/car');
 const Waze = require('./waze');
 const Screen = require('./screen');
+const license = require('./license');
 const badges = require('./badges');
 const Runs = require('./runs');
 const tz = require('./tz');
@@ -719,7 +720,7 @@ class HudApp {
         this.mapHosting = null;          // cluster-render's "hosting" word on it: { state, reason }
         this.mapLive = false;            // the active layout opens and closes its map window without a rebuild
         // the screen shared with the other app (screen.js): stepping aside while the driver gave it to the other one
-        this.screen = new Screen(this.target === 'panel' ? 'cluster' : 'hud', ctx.dataDir, this.log,
+        this.screen = new Screen(this.target === 'panel' ? (this.config.screenId || 'cluster') : 'hud', ctx.dataDir, this.log,
             () => !!(this.started && this.activeName && this.activeName !== 'off'), () => this._guard('screen', () => this._rebuild()),
             () => this.scenesApart === true);
         // cluster-render 0.5.1+ gives the panel its own scene id, so the cluster and the HUD can show at once; null until
@@ -1206,35 +1207,57 @@ class HudApp {
     }
 
     /**
-     * Whether the car's VIN can be read (Dec 7 2026, a test for a possible licence lock): once, over the read-only link,
-     * UDS 22 F190 from the engine unit then the body unit (BDC 0x40), then OBD 09 02 from the engine unit. The first VIN
-     * found goes to this.vin and the log, its middle masked so a shared log doesn't give it away. Nothing else is done.
+     * A licensed app (config.license: Cluster Themes Pro): the car's VIN, read over the read-only link (UDS 22 F190 from
+     * the engine unit, then the body unit BDC 0x40, then OBD 09 02), checked against the app's licenses.js (license.js).
+     * Asked 5 s after start and every 30 s until a VIN comes (the units may still be asleep). Until then, and when this
+     * car has no licence, nothing is drawn (_layoutName). BENCH_VIN stands in for the car on the bench.
      */
     _vinProbe(link, dmeEcu) {
-        if (this.vin || this.car.data().demo) return;
-        this.vinNote = 'VIN check: asking the car...';
-        const tries = [[dmeEcu, 'DME 22 F190', () => link.read(dmeEcu, 0xF190, 3000), 3],
-            [0x40, 'BDC 22 F190', () => link.read(0x40, 0xF190, 3000), 3],
-            [dmeEcu, 'DME OBD 09 02', () => link.physical(dmeEcu, 0x09, [0x02], 3000, (u) => u[0] === 0x49 || (u[0] === 0x7F && u[1] === 0x09)), 3]];
-        const ascii = (u, from) => Array.prototype.slice.call(u, from).map((b) => (b >= 0x20 && b < 0x7F ? String.fromCharCode(b) : ' ')).join('');
-        const mask = (v) => v.slice(0, 3) + '*'.repeat(10) + v.slice(13);
+        if (this.vin) return;
+        const tries = [['DME 22 F190', () => link.read(dmeEcu, 0xF190, 3000)],
+            ['BDC 22 F190', () => link.read(0x40, 0xF190, 3000)],
+            ['DME OBD 09 02', () => link.physical(dmeEcu, 0x09, [0x02], 3000, (u) => u[0] === 0x49 || (u[0] === 0x7F && u[1] === 0x09))]];
+        const ascii = (u) => Array.prototype.slice.call(u, 3).map((b) => (b >= 0x20 && b < 0x7F ? String.fromCharCode(b) : ' ')).join('');
         const out = [];
         (async () => {
-            for (const [, name, ask, skip] of tries) {
+            let vin = process.env.BENCH_VIN || null, from = 'BENCH_VIN';
+            for (const [name, ask] of vin ? [] : tries) {
                 let u = null;
                 try { u = await ask(); } catch (e) { out.push(name + ': ' + (e && e.message || e)); continue; }
                 if (!u) { out.push(name + ': no answer'); continue; }
                 if (u[0] === 0x7F) { out.push(name + ': refused (NRC ' + u[2].toString(16) + ')'); continue; }
-                const m = /[A-HJ-NPR-Z0-9]{17}/.exec(ascii(u, skip));
-                if (!m) { out.push(name + ': answered, no VIN in it (' + u.length + ' bytes)'); continue; }
-                this.vin = m[0];
-                this.vinNote = 'VIN check: readable, ' + mask(m[0]) + ' (' + name + ')';
-                this.log.info('VIN: readable from ' + name + ': ' + mask(m[0]) + (out.length ? ' (before it: ' + out.join('; ') + ')' : ''));
+                const m = /[A-HJ-NPR-Z0-9]{17}/.exec(ascii(u));
+                if (!m) { out.push(name + ': no VIN in the answer'); continue; }
+                vin = m[0]; from = name;
+                break;
+            }
+            if (!vin) {
+                if (!this.vinMissLogged) { this.vinMissLogged = true; this.log.info('licence: the VIN is not readable yet (' + out.join('; ') + '), asked again every 30 s'); }
+                this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, dmeEcu)), 30000);
                 return;
             }
-            this.vinNote = 'VIN check: not readable (' + out.join('; ') + ')';
-            this.log.info('VIN: not readable (' + out.join('; ') + ')');
-        })().catch((e) => { this.vinNote = 'VIN check: failed (' + (e && e.message || e) + ')'; this.log.info(this.vinNote); });
+            this.vin = vin;
+            this._licenseCheck(from);
+        })().catch((e) => this.log.info('licence: VIN check failed (' + (e && e.message || e) + ')'));
+    }
+
+    /** The VIN is known: is this car licensed? Draws (rebuild) when it is. */
+    _licenseCheck(from) {
+        const L = this.config.license;
+        let table = {};
+        try { table = require('./licenses'); } catch (e) { this.log.warn('licence: no licenses.js (' + e.message + ')'); }
+        this.licensed = license.check(L, this.vin, table);
+        const tail = this.vin.slice(-4);
+        this.log.info('licence: VIN ...' + tail + ' (' + from + ') ' + (this.licensed ? 'is licensed' : 'has no licence for ' + L.product));
+        this._rebuild();
+    }
+
+    /** One line for the page: the licence of this car, or null when the app needs none. */
+    licenseNote() {
+        if (!this.config.license) return null;
+        if (!this.vin) return 'License: reading this car\'s VIN...';
+        return this.licensed ? 'License: active for this car (VIN ending ' + this.vin.slice(-4) + ')'
+            : 'License: none for this car (VIN ending ' + this.vin.slice(-4) + ')';
     }
 
     /** Boost, intake, fuel % and hybrid battery from the car's units (config.dme), over the read-only link. */
@@ -1255,7 +1278,7 @@ class HudApp {
             tuneLink = link;
             Promise.resolve().then(() => link.init()).catch((e) => this.log.info('engine unit link not available: ' + (e && e.message || e)));
             rd = new DidReader(link, { ecu: (dme && dme.ecu) || 18 });
-            this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, (dme && dme.ecu) || 18)), 15000);
+            if (this.config.license) this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, (dme && dme.ecu) || 18)), 5000);
         } catch (e) { this.log.info('engine unit boost off: ' + (e && e.message || e)); return; }
         this.dmeTimer = setInterval(() => this._guard('engine unit boost', () => {
             const now = Date.now();
@@ -1472,6 +1495,7 @@ class HudApp {
 
     /** The layout name to show now: per drive mode when that's on and known, else the plain setting. */
     _layoutName() {
+        if (this.config.license && this.licensed !== true) return 'off';     // a licensed app: nothing until this car's licence checks out
         if (this.screen && this.screen.yielded) return 'off';
         if (this.claimBy) return 'off';
         if (this.vstate.hold()) return 'off';           // the switch-off guard (_vehKeep keeps what is up at 8)
@@ -1599,6 +1623,9 @@ class HudApp {
             let there = false;
             try { there = fs.existsSync(this.socketPath); } catch (e) { /* treat as missing */ }
             return there ? this.label + ': connecting to cluster-render' : this.label + ' off: cluster-render is not installed or not running';
+        }
+        if (this.config.license && this.licensed !== true) {
+            return this.label + ' off: ' + (this.vin ? 'no license for this car (VIN ending ' + this.vin.slice(-4) + ')' : 'reading this car\'s VIN to check the license');
         }
         if (this.problem) return this.label + ': ' + this.problem;
         const byMode = this.setting('byMode') === true;
