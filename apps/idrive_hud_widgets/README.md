@@ -156,7 +156,7 @@ BMW keeps drawing its own HUD content over ours, bottom left: the speed and spee
 
 ## On the car
 
-Tested on a 2020 X3 M40i. It runs, a HUD layout and a cluster theme show together, the rpm is smooth at idle, the layouts are fitted to the window BMW's own height-adjust frame shows, and Redline and Warm-up were checked on the glass in Sport, next to BMW's own rev band. Still to be checked:
+Tested on a 2020 X3 M40i and a 2022 G82 M4. It runs, a HUD layout and a cluster theme show together, the rpm is smooth at idle, the layouts are fitted to the window BMW's own height-adjust frame shows, and Redline and Warm-up were checked on the glass in Sport, next to BMW's own rev band. Still to be checked:
 
 - the other layouts on the glass: nothing cut off on the right, nothing under BMW's speed or sign;
 - the clock with a named time zone, and the fuel % from the engine unit;

@@ -98,7 +98,7 @@ Since 0.22.0 the app starts by itself when the head unit powers up (autostart), 
 
 ## On the car
 
-Tested on a 2020 X3 M40i. Checked on the car: GT3 and Dyno draw complete, the Waze map shows inside GT3 and Sport, and a theme and a HUD layout show together. Still to be checked:
+Tested on a 2020 X3 M40i and a 2022 G82 M4. Checked on the car: GT3 and Dyno draw complete, the Waze map shows inside GT3 and Sport, and a theme and a HUD layout show together. Still to be checked:
 
 - the other themes on the real screen, including M since its 0.10.0 rework;
 - whether BMW's warning lights still show over the dash (start the car with a seat belt off and look);

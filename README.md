@@ -109,7 +109,7 @@ Each app has its own page on the center screen, opened from the apps menu. Pick 
 
 The license works in the car whose VIN it was made for, and nowhere else.
 
-The Store builds each app on the car from this repo. No BMW code is in it. Both apps are tested on a 2020 X3 M40i; each app's page says what has been checked on the car and what is still open. Version history is in [CHANGELOG.md](CHANGELOG.md).
+The Store builds each app on the car from this repo. No BMW code is in it. Both apps are tested on a 2020 X3 M40i and a 2022 G82 M4, as is Cluster Themes Pro; each app's page says what has been checked on the car and what is still open. Version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Use at your own risk
 
