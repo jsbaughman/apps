@@ -1205,6 +1205,35 @@ class HudApp {
         this.waze.note(note);
     }
 
+    /**
+     * Whether the car's VIN can be read (Dec 7 2026, a test for a possible licence lock): once, over the read-only link,
+     * UDS 22 F190 from the engine unit then the body unit (BDC 0x40), then OBD 09 02 from the engine unit. The first VIN
+     * found goes to this.vin and the log, its middle masked so a shared log doesn't give it away. Nothing else is done.
+     */
+    _vinProbe(link, dmeEcu) {
+        if (this.vin || this.car.data().demo) return;
+        const tries = [[dmeEcu, 'engine unit, 22 F190', () => link.read(dmeEcu, 0xF190, 3000), 3],
+            [0x40, 'body unit (BDC), 22 F190', () => link.read(0x40, 0xF190, 3000), 3],
+            [dmeEcu, 'engine unit, OBD 09 02', () => link.physical(dmeEcu, 0x09, [0x02], 3000, (u) => u[0] === 0x49 || (u[0] === 0x7F && u[1] === 0x09)), 3]];
+        const ascii = (u, from) => Array.prototype.slice.call(u, from).map((b) => (b >= 0x20 && b < 0x7F ? String.fromCharCode(b) : ' ')).join('');
+        const mask = (v) => v.slice(0, 3) + '*'.repeat(10) + v.slice(13);
+        const out = [];
+        (async () => {
+            for (const [, name, ask, skip] of tries) {
+                let u = null;
+                try { u = await ask(); } catch (e) { out.push(name + ': ' + (e && e.message || e)); continue; }
+                if (!u) { out.push(name + ': no answer'); continue; }
+                if (u[0] === 0x7F) { out.push(name + ': refused (NRC ' + u[2].toString(16) + ')'); continue; }
+                const m = /[A-HJ-NPR-Z0-9]{17}/.exec(ascii(u, skip));
+                if (!m) { out.push(name + ': answered, no VIN in it (' + u.length + ' bytes)'); continue; }
+                this.vin = m[0];
+                this.log.info('VIN: readable from the ' + name + ': ' + mask(m[0]) + (out.length ? ' (before it: ' + out.join('; ') + ')' : ''));
+                return;
+            }
+            this.log.info('VIN: not readable (' + out.join('; ') + ')');
+        })().catch((e) => this.log.info('VIN: check failed (' + (e && e.message || e) + ')'));
+    }
+
     /** Boost, intake, fuel % and hybrid battery from the car's units (config.dme), over the read-only link. */
     _startDme() {
         const dme = this.config.dme;
@@ -1223,6 +1252,7 @@ class HudApp {
             tuneLink = link;
             Promise.resolve().then(() => link.init()).catch((e) => this.log.info('engine unit link not available: ' + (e && e.message || e)));
             rd = new DidReader(link, { ecu: (dme && dme.ecu) || 18 });
+            this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, (dme && dme.ecu) || 18)), 15000);
         } catch (e) { this.log.info('engine unit boost off: ' + (e && e.message || e)); return; }
         this.dmeTimer = setInterval(() => this._guard('engine unit boost', () => {
             const now = Date.now();
@@ -1294,7 +1324,7 @@ class HudApp {
         clearInterval(this.tickTimer); clearInterval(this.tachTimer);
         clearInterval(this.themeTimer);
         clearInterval(this.statusTimer);
-        clearInterval(this.dmeTimer);
+        clearInterval(this.dmeTimer); clearTimeout(this.vinTimer);
         clearInterval(this.claimTimer);
         clearTimeout(this.statusAskT);
         clearTimeout(this.diagTimer); this.diagTimer = null;
