@@ -1212,9 +1212,10 @@ class HudApp {
      */
     _vinProbe(link, dmeEcu) {
         if (this.vin || this.car.data().demo) return;
-        const tries = [[dmeEcu, 'engine unit, 22 F190', () => link.read(dmeEcu, 0xF190, 3000), 3],
-            [0x40, 'body unit (BDC), 22 F190', () => link.read(0x40, 0xF190, 3000), 3],
-            [dmeEcu, 'engine unit, OBD 09 02', () => link.physical(dmeEcu, 0x09, [0x02], 3000, (u) => u[0] === 0x49 || (u[0] === 0x7F && u[1] === 0x09)), 3]];
+        this.vinNote = 'VIN check: asking the car...';
+        const tries = [[dmeEcu, 'DME 22 F190', () => link.read(dmeEcu, 0xF190, 3000), 3],
+            [0x40, 'BDC 22 F190', () => link.read(0x40, 0xF190, 3000), 3],
+            [dmeEcu, 'DME OBD 09 02', () => link.physical(dmeEcu, 0x09, [0x02], 3000, (u) => u[0] === 0x49 || (u[0] === 0x7F && u[1] === 0x09)), 3]];
         const ascii = (u, from) => Array.prototype.slice.call(u, from).map((b) => (b >= 0x20 && b < 0x7F ? String.fromCharCode(b) : ' ')).join('');
         const mask = (v) => v.slice(0, 3) + '*'.repeat(10) + v.slice(13);
         const out = [];
@@ -1227,11 +1228,13 @@ class HudApp {
                 const m = /[A-HJ-NPR-Z0-9]{17}/.exec(ascii(u, skip));
                 if (!m) { out.push(name + ': answered, no VIN in it (' + u.length + ' bytes)'); continue; }
                 this.vin = m[0];
-                this.log.info('VIN: readable from the ' + name + ': ' + mask(m[0]) + (out.length ? ' (before it: ' + out.join('; ') + ')' : ''));
+                this.vinNote = 'VIN check: readable, ' + mask(m[0]) + ' (' + name + ')';
+                this.log.info('VIN: readable from ' + name + ': ' + mask(m[0]) + (out.length ? ' (before it: ' + out.join('; ') + ')' : ''));
                 return;
             }
+            this.vinNote = 'VIN check: not readable (' + out.join('; ') + ')';
             this.log.info('VIN: not readable (' + out.join('; ') + ')');
-        })().catch((e) => this.log.info('VIN: check failed (' + (e && e.message || e) + ')'));
+        })().catch((e) => { this.vinNote = 'VIN check: failed (' + (e && e.message || e) + ')'; this.log.info(this.vinNote); });
     }
 
     /** Boost, intake, fuel % and hybrid battery from the car's units (config.dme), over the read-only link. */

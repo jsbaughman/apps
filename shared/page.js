@@ -669,6 +669,13 @@ class Page {
         });
         // what the engine says it is doing (layers, pixel memory, why nothing shows): for checking on the car
         // the readings check on a line of its own over it (on the end of the status line it ran off the screen)
+        // the VIN check (hud.js _vinProbe, Dec 7 2026): top right, cut to fit beside the page arrows
+        if (this.hud.vinNote) {
+            let t = this.hud.vinNote;
+            while (t.length > 12 && cv.textWidth(t, 15, { literal: true }) > CW / 2 - 40) t = t.slice(0, -2);
+            if (t !== this.hud.vinNote) t += '...';
+            cv.text(t, CR, 70, 15, C.label, { align: 'right', literal: true });
+        }
         const stl = (this.hud.lastStatus || '').split('; readings a second: ');
         cv.text(stl[0], CX, bottom - 6, 15, C.label, { literal: true });
         if (stl[1]) cv.text('Readings a second: ' + stl[1], CX, bottom - 28, 15, C.text, { literal: true });
