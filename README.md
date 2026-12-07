@@ -103,7 +103,7 @@ Each app has its own page on the center screen, opened from the apps menu. Pick 
 
 **$50, one car.**
 
-1. Pay **$50** with PayPal at [paypal.me/jsbaughmanappspro/50USD](https://www.paypal.me/jsbaughmanappspro/50USD), as Goods and Services. In the payment note, put your car's **VIN** (17 characters; iDrive shows it under Mobile devices, Settings) and your **GitHub username** (free to make at github.com).
+1. Pay **$50** at [Buy Cluster Themes Pro](https://www.paypal.com/ncp/payment/HA783JZ25EXBA), with PayPal or a debit or credit card. Give your car's **VIN** (17 characters; iDrive shows it under Mobile devices, Settings) and your **GitHub username** (free to make at github.com) at checkout. If the checkout had no place for them, email them to the seller address on your PayPal receipt.
 2. Once your license is made, GitHub emails you an invitation to the `jsbaughman/apps-pro` repository: accept it. Then, in the Store go to **Settings, Accounts, Sign in with GitHub**, scan the code with your phone and sign in.
 3. Add the source **`jsbaughman/apps-pro`** and install **Cluster Themes Pro**. Its screen shows *License: active for this car*.
 
