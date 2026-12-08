@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cluster Works · Custom instrument cluster themes for BMW iDrive 7</title>
+<meta name="description" content="Eleven custom instrument cluster themes for BMW iDrive 7 cars. Three free, eight more in Cluster Themes Pro.">
+<meta property="og:title" content="Cluster Works">
+<meta property="og:description" content="Custom instrument cluster themes for BMW iDrive 7. Three free, eight more in Pro.">
+<meta property="og:image" content="images/cluster-pista.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@0,400;0,600;1,700;1,800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050507; --panel: #0d0e12; --line: #1d1f26; --text: #e9ebf0; --dim: #9aa0ad;
+    --red: #e8262a; --red-soft: rgba(232, 38, 42, 0.16); --chrome: linear-gradient(90deg, #6b707a, #f4f5f8 50%, #6b707a);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 Barlow, system-ui, sans-serif; }
+  a { color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+  /* top bar */
+  header.bar { position: sticky; top: 0; z-index: 10; background: rgba(5, 5, 7, 0.86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header.bar .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+  .logo { font: italic 800 22px/1 Saira, sans-serif; letter-spacing: 0.02em; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+  .logo .slash { display: inline-flex; gap: 4px; }
+  .logo .slash i { width: 7px; height: 22px; background: var(--red); transform: skewX(-20deg); display: block; }
+  nav { margin-left: auto; display: flex; gap: 24px; font-weight: 500; color: var(--dim); }
+  nav a { text-decoration: none; } nav a:hover { color: var(--text); }
+  @media (max-width: 700px) { nav { display: none; } }
+
+  /* hero */
+  .hero { padding-top: 64px; padding-bottom: 40px; text-align: center; }
+  .hero h1 { font: italic 800 clamp(38px, 6vw, 72px)/1.02 Saira, sans-serif; margin: 0 0 16px; letter-spacing: -0.01em; }
+  .hero h1 em { font-style: italic; color: var(--red); }
+  .hero p.lead { color: var(--dim); font-size: 20px; max-width: 720px; margin: 0 auto 32px; }
+  .cta { display: inline-flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  .btn { display: inline-block; padding: 13px 26px; border-radius: 999px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); }
+  .btn.red { background: var(--red); border-color: var(--red); color: #fff; }
+  .btn.red:hover { filter: brightness(1.1); }
+  .btn.ghost:hover { border-color: var(--dim); }
+  .hero-shot { margin: 48px auto 0; max-width: 1100px; position: relative; }
+  .hero-shot img { width: 100%; display: block; border-radius: 22px; border: 1px solid var(--line); box-shadow: 0 30px 120px rgba(232, 38, 42, 0.18); }
+  .chrome { height: 2px; background: var(--chrome); opacity: 0.8; margin: 0 auto; max-width: 820px; box-shadow: 0 0 18px rgba(255, 255, 255, 0.35); }
+
+  /* sections */
+  section { padding: 72px 0 24px; }
+  .kicker { font: italic 700 14px/1 Saira, sans-serif; letter-spacing: 0.18em; text-transform: uppercase; color: var(--red); }
+  h2 { font: italic 800 clamp(30px, 4vw, 44px)/1.1 Saira, sans-serif; margin: 10px 0 12px; }
+  .sub { color: var(--dim); max-width: 760px; margin: 0 0 34px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 22px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+  .card img { width: 100%; aspect-ratio: 1920 / 720; object-fit: cover; display: block; border-bottom: 1px solid var(--line); cursor: zoom-in; }
+  .card .body { padding: 16px 20px 20px; }
+  .card h3 { font: italic 800 24px/1 Saira, sans-serif; margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
+  .tag { font: 600 11px/1 Barlow, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; padding: 5px 9px; border-radius: 6px; }
+  .tag.free { background: rgba(70, 200, 120, 0.14); color: #6fdc9a; }
+  .tag.pro { background: var(--red-soft); color: #ff6b6e; }
+  .card p { margin: 0; color: var(--dim); font-size: 15.5px; }
+
+  /* pro / buy */
+  .buy { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 28px; align-items: start; }
+  @media (max-width: 900px) { .buy { grid-template-columns: 1fr; } }
+  .price-card { background: linear-gradient(160deg, #15161b, #0b0b0e); border: 1px solid #2a2c35; border-radius: 22px; padding: 30px; position: relative; overflow: hidden; }
+  .price-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: linear-gradient(90deg, transparent, var(--red), transparent); }
+  .price { font: italic 800 64px/1 Saira, sans-serif; margin: 6px 0 2px; }
+  .price small { font-size: 20px; color: var(--dim); font-weight: 600; }
+  .price-card ul { padding-left: 20px; color: var(--dim); margin: 16px 0 22px; }
+  .price-card li { margin: 4px 0; }
+  #paypal-box { background: #fff; border-radius: 14px; padding: 16px; min-height: 60px; }
+  .fallback { font-size: 14px; color: var(--dim); margin-top: 10px; }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  ol.steps li { counter-increment: s; position: relative; padding: 0 0 22px 58px; }
+  ol.steps li::before { content: counter(s); position: absolute; left: 0; top: -2px; width: 40px; height: 40px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); font: italic 800 19px/38px Saira, sans-serif; text-align: center; color: var(--red); }
+  ol.steps b { color: var(--text); }
+  ol.steps li { color: var(--dim); }
+  code { background: #16181e; border: 1px solid var(--line); padding: 2px 7px; border-radius: 6px; font-size: 0.92em; color: var(--text); }
+
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+  .fact { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .fact h4 { margin: 0 0 6px; font: italic 700 18px/1.2 Saira, sans-serif; }
+  .fact p { margin: 0; color: var(--dim); font-size: 15.5px; }
+
+  .risk { background: #0b0b0e; border: 1px solid var(--line); border-left: 3px solid var(--red); border-radius: 12px; padding: 18px 22px; color: var(--dim); font-size: 15px; }
+  footer { border-top: 1px solid var(--line); margin-top: 72px; padding: 30px 0 46px; color: var(--dim); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; }
+
+  /* lightbox */
+  #lb { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); display: none; align-items: center; justify-content: center; z-index: 50; padding: 24px; cursor: zoom-out; }
+  #lb.on { display: flex; }
+  #lb img { max-width: 100%; max-height: 100%; border-radius: 14px; }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="logo" href="#top"><span class="slash"><i></i><i></i></span>Cluster Works</a>
+    <nav>
+      <a href="#themes">Themes</a>
+      <a href="#pro">Pro</a>
+      <a href="#install">Install</a>
+      <a href="#faq">Details</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <div class="kicker">For BMW iDrive 7 cars</div>
+    <h1>Your instrument cluster,<br><em>redrawn.</em></h1>
+    <p class="lead">Eleven custom themes for the digital instrument cluster, live with your real revs, speed, gear, temperatures, boost and tyre pressures. Three are free. Eight more come with Cluster Themes Pro.</p>
+    <div class="cta">
+      <a class="btn red" href="#pro">Get Pro, $50</a>
+      <a class="btn ghost" href="#themes">See the themes</a>
+    </div>
+    <div class="hero-shot"><img src="images/cluster-pista.png" alt="The Pista theme on the instrument cluster"></div>
+    <div class="chrome"></div>
+  </div>
+
+  <section id="themes">
+    <div class="wrap">
+      <div class="kicker">Free</div>
+      <h2>Three themes, free</h2>
+      <p class="sub">In the free Cluster Themes app. Pick one on the center screen, or let each drive mode have its own.</p>
+      <div class="grid" id="free"></div>
+
+      <div style="height:56px"></div>
+      <div class="kicker">Cluster Themes Pro</div>
+      <h2>Eight more in Pro</h2>
+      <p class="sub">Same settings and drive mode switching, eight more looks, licensed to your car.</p>
+      <div class="grid" id="paid"></div>
+    </div>
+  </section>
+
+  <section id="pro">
+    <div class="wrap">
+      <div class="kicker">Cluster Themes Pro</div>
+      <h2>Get Pro</h2>
+      <div class="buy">
+        <div class="price-card">
+          <div style="color:var(--dim);font-weight:600">One car, yours to keep</div>
+          <div class="price">$50 <small>USD</small></div>
+          <ul>
+            <li>All eight Pro themes: Aero, Vetro, Hexa, Giallo, Rosso, Viaggio, Notte and Pista</li>
+            <li>Updates and new Pro themes as they come out</li>
+            <li>Works alongside the free app: whichever you last picked a theme in draws</li>
+          </ul>
+          <div id="paypal-box"><div id="paypal-container-HA783JZ25EXBA"></div></div>
+          <div class="fallback">Button not showing? <a href="https://www.paypal.com/ncp/payment/HA783JZ25EXBA">Pay on PayPal's page</a>. PayPal or a debit or credit card.</div>
+        </div>
+        <div>
+          <ol class="steps">
+            <li><b>Pay $50</b> and give your car's <b>VIN</b> and your <b>GitHub username</b> at checkout. The VIN is 17 characters; iDrive shows it under Mobile devices, Settings. A GitHub account is free at github.com. If the checkout had no place for them, email them to the seller address on your PayPal receipt.</li>
+            <li><b>Accept the invitation.</b> Once your license is made, GitHub emails you an invitation to <code>jsbaughman/apps-pro</code>.</li>
+            <li><b>Sign in on the car.</b> In the MGU Store, go to Settings, Accounts, <b>Sign in with GitHub</b>, and scan the code with your phone.</li>
+            <li><b>Install.</b> Add the source <code>jsbaughman/apps-pro</code> and install Cluster Themes Pro. Its screen shows <i>License: active for this car</i>.</li>
+          </ol>
+          <p style="color:var(--dim);font-size:15px;margin:0">The license is tied to your car's VIN: it works in that car and nowhere else.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="kicker">Getting started</div>
+      <h2>Install the free app</h2>
+      <ol class="steps" style="max-width:820px">
+        <li>Install <b>cluster-render</b> from the <code>robertnisipeanu/idrive-apps</code> Store source. The themes draw through it.</li>
+        <li>In the MGU Store, go to Settings, <b>Add source</b>, enter <code>jsbaughman/apps</code> and install <b>Cluster Themes</b>.</li>
+        <li>Open it from the apps menu on the center screen and pick a theme. Set your time zone once under Settings, since the head unit's clock runs on UTC.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="kicker">Details</div>
+      <h2>Good to know</h2>
+      <div class="facts">
+        <div class="fact"><h4>Which cars</h4><p>BMW cars with iDrive 7 (the MGU head unit) and the digital cluster, set up for the MGU Store. Tested on a 2022 G82 M4 and a 2020 X3 M40i.</p></div>
+        <div class="fact"><h4>Live readouts</h4><p>Revs, speed, gear, oil and coolant temperature, boost, tyre pressures, range and outside temperature, from the car's own data.</p></div>
+        <div class="fact"><h4>Drive modes</h4><p>Give Comfort, Sport and Eco Pro their own theme. Pista shows the tyres in Sport and Waze's map in Comfort.</p></div>
+        <div class="fact"><h4>Units</h4><p>US (mph, °F, psi), metric (km/h, °C, bar) or UK (mph, °C, bar).</p></div>
+        <div class="fact"><h4>Read only</h4><p>The apps only read data from the car. They never write to or change any control unit. Pick Off and BMW's own cluster is back.</p></div>
+        <div class="fact"><h4>Also free: HUD Widgets</h4><p>Your own readouts on the windshield HUD: gear, shift lights, boost, temperatures and a G-meter.</p></div>
+      </div>
+      <div style="height:28px"></div>
+      <div class="risk"><b style="color:var(--text)">Use at your own risk.</b> These are unofficial apps made by an enthusiast. They are not made, approved or supported by BMW. Installing apps that don't come from BMW is at your own risk and may affect your warranty. Readouts are for information only: always follow BMW's own warnings, and don't change settings while driving. BMW, iDrive and M are trademarks of BMW AG, used here only to say which cars these themes are for.</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Cluster Works · Built on the open-source <a href="https://github.com/bimmer-lab/apps">bimmer-lab apps</a> kit (MIT)</span>
+    <span><a href="https://github.com/jsbaughman/apps">Free apps on GitHub</a> · <a href="https://ko-fi.com/jsbaughman">Tip on Ko-fi</a></span>
+  </div>
+</footer>
+
+<div id="lb"><img alt=""></div>
+
+<script>
+  const THEMES = [
+    ['Apex', 'free', 'A needle dash in a mid-engine supercar style: boost and oil temperature bars on the left, tyre pressures on the right, all on carbon with a muted red glow.'],
+    ['Veloce', 'free', 'An Italian supercar style: a wide arc of lit rev tiles round a big red gear, on a dark hex-cell backdrop.'],
+    ['Circuit', 'free', 'A German track-car style: three round dials with red number bands on carbon, white type and blue tyre temperatures.'],
+    ['Pista', 'pro', 'A race-car rev band with shift lights over a big speed: oil, coolant and boost bars on the left, tyre pressures on the right, or Waze\'s map in Comfort.'],
+    ['Notte', 'pro', 'A chrome-ringed rev counter between a map or readout panel and a now playing panel, on deep navy with blue edge light.'],
+    ['Aero', 'pro', 'A British hypercar style: a silver rev rail across the top of deep navy, with orange accents and a big gear in the middle.'],
+    ['Vetro', 'pro', 'An Italian GT style: a round dial under glass on a perforated metal floor, framed by blue glass panels.'],
+    ['Hexa', 'pro', 'A wide glass rev arc over a floor of raised hex tiles lit cyan, with readouts in angled glass panels on both sides.'],
+    ['Giallo', 'pro', 'A hooded rev counter with a yellow face, lit through like the classic yellow dials, between two round pods.'],
+    ['Rosso', 'pro', 'A round rev counter with the gear in its middle, between two lens-shaped panels on red carbon.'],
+    ['Viaggio', 'pro', 'A touring layout: Waze\'s map across the whole cluster, with a small rev counter at the left and the speed up top.'],
+  ];
+  for (const [name, kind, text] of THEMES) {
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = '<img loading="lazy" alt="' + name + ' theme" src="images/cluster-' + name.toLowerCase() + '.png">' +
+      '<div class="body"><h3>' + name + '<span class="tag ' + kind + '">' + (kind === 'pro' ? 'Pro' : 'Free') + '</span></h3><p>' + text + '</p></div>';
+    document.getElementById(kind === 'pro' ? 'paid' : 'free').appendChild(el);
+  }
+  const lb = document.getElementById('lb');
+  document.addEventListener('click', (e) => {
+    if (e.target.matches('.card img, .hero-shot img')) { lb.querySelector('img').src = e.target.src; lb.classList.add('on'); }
+    else if (e.target.closest('#lb')) lb.classList.remove('on');
+  });
+</script>
+<script src="https://www.paypal.com/sdk/js?client-id=BAA6c3yxCgZUhR1h_8TC95XUUGLV6v5TxWVMnLmO31W8GwYK5rb0367M8jWza-ufE-RaKru8xnCAxyH2KI&components=hosted-buttons&enable-funding=venmo&currency=USD"></script>
+<script>
+  try {
+    paypal.HostedButtons({ hostedButtonId: 'HA783JZ25EXBA' }).render('#paypal-container-HA783JZ25EXBA');
+  } catch (e) {
+    document.getElementById('paypal-box').style.display = 'none';
+  }
+</script>
+</body>
+</html>
