@@ -1,6 +1,6 @@
 <h1 align="center">bimmer-lab apps</h1>
 
-<p align="center">Apps for BMW iDrive 7 head units (MGU), installed through the community MGU Store.</p>
+<p align="center">Apps for BMW iDrive 7 head units (MGU), installed through the community MGU Store.<br>See all the themes at <a href="https://cluster-works.com">cluster-works.com</a>.</p>
 
 <p align="center"><img src="docs/images/cluster-notte.png" width="900" alt="Notte on the instrument cluster"></p>
 
@@ -103,7 +103,7 @@ Each app has its own page on the center screen, opened from the apps menu. Pick 
 
 **$50, one car.**
 
-1. Pay **$50** at [Buy Cluster Themes Pro](https://www.paypal.com/ncp/payment/HA783JZ25EXBA), with PayPal or a debit or credit card. Give your car's **VIN** (17 characters; iDrive shows it under Mobile devices, Settings) and your **GitHub username** (free to make at github.com) at checkout. If the checkout had no place for them, email them to the seller address on your PayPal receipt.
+1. Pay **$50** at [cluster-works.com](https://cluster-works.com/#pro) or [PayPal's page](https://www.paypal.com/ncp/payment/HA783JZ25EXBA), with PayPal or a debit or credit card. Give your car's **VIN** (17 characters; iDrive shows it under Mobile devices, Settings) and your **GitHub username** (free to make at github.com) at checkout. If the checkout had no place for them, email them to the seller address on your PayPal receipt.
 2. Once your license is made, GitHub emails you an invitation to the `jsbaughman/apps-pro` repository: accept it. Then, in the Store go to **Settings, Accounts, Sign in with GitHub**, scan the code with your phone and sign in.
 3. Add the source **`jsbaughman/apps-pro`** and install **Cluster Themes Pro**. Its screen shows *License: active for this car*.
 
