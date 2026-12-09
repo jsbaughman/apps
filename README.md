@@ -116,8 +116,8 @@ Each app has its own page on the center screen, opened from the apps menu. Pick 
 **$50, one car.**
 
 1. Pay **$50** at [cluster-works.com](https://cluster-works.com/#pro) or [PayPal's page](https://www.paypal.com/ncp/payment/HA783JZ25EXBA), with PayPal or a debit or credit card. Give your car's **VIN** (17 characters; iDrive shows it under Mobile devices, Settings) and your **GitHub username** (free to make at github.com) at checkout. If the checkout had no place for them, email them to the seller address on your PayPal receipt.
-2. Once your license is made, GitHub emails you an invitation to the `jsbaughman/apps-pro` repository: accept it. Then, in the Store go to **Settings, Accounts, Sign in with GitHub**, scan the code with your phone and sign in.
-3. Add the source **`jsbaughman/apps-pro`** and install **Cluster Themes Pro**. Its screen shows *License: active for this car*.
+2. Once your license is made, GitHub emails you an invitation to the `Cluster-Works/apps-pro` repository: accept it. Then, in the Store go to **Settings, Accounts, Sign in with GitHub**, scan the code with your phone and sign in.
+3. Add the source **`Cluster-Works/apps-pro`** and install **Cluster Themes Pro**. Its screen shows *License: active for this car*.
 
 The license works in the car whose VIN it was made for, and nowhere else.
 
