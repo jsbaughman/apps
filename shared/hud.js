@@ -2926,7 +2926,7 @@ class HudApp {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_geo', [T[0] - w.x, T[1] - w.y, T[2], 0]);
             c.uniform(ref, 'u_band', [w.band[0], w.band[1], Z[0] / 8000, Z[1] / 8000]);
-            c.uniform(ref, 'u_needle', [w.needle[0], w.needle[1], w.needle[2], 0]);
+            c.uniform(ref, 'u_needle', [w.needle[0], w.needle[1], w.needle[2], w.candy ? 1 : 0]);
             c.uniform(ref, 'u_ang', [A[0] * Math.PI / 180, A[1] * Math.PI / 180]);
             c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
             c.uniform(ref, 'u_shift', [0, 0]);

@@ -4650,7 +4650,7 @@ varying vec2 v_uv;
 uniform vec2 u_size;
 uniform vec4 u_geo;      // centre x, y, the face's radius, 0
 uniform vec4 u_band;     // band radius, width, yellow from, red from (fractions of the scale)
-uniform vec4 u_needle;   // tip radius, tail length, width, 0
+uniform vec4 u_needle;   // tip radius, tail length, width, 1 = a candy-cane needle (red and white stripes), 0 = the yellow bar
 uniform vec2 u_ang;      // the angle at 0 and at the scale's end
 uniform vec4 u_rev;      // the shift point / scale, 0, 0, the revs / scale
 uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
@@ -4694,8 +4694,21 @@ void main() {
     float along = dot(q, nu), perp = abs(q.x * nu.y - q.y * nu.x);
     float inLen = smoothstep(-u_needle.y - 0.5, -u_needle.y + 0.5, along) * (1.0 - smoothstep(u_needle.x - 0.5, u_needle.x + 0.5, along));
     float gl = smoothstep(-u_needle.y - 8.0, -u_needle.y + 2.0, along) * (1.0 - smoothstep(u_needle.x - 2.0, u_needle.x + 8.0, along));
+    if (u_needle.w > 0.5) {
+        // a candy cane: slanted red and white stripes, a glossy edge on the lit side, a soft warm glow
+        float sp = q.x * nu.y - q.y * nu.x;
+        float stripe = step(0.5, fract((along + sp * 0.9) / (u_needle.z * 2.4)));
+        vec3 k = mix(vec3(0.86, 0.07, 0.1), vec3(0.98, 0.97, 0.96), stripe);
+        float edge = clamp(u_needle.z * 0.5 - perp, 0.0, 1.0);
+        float rim = smoothstep(u_needle.z * 0.5, u_needle.z * 0.5 - 1.5, perp);
+        k *= 0.78 + 0.22 * smoothstep(-u_needle.z * 0.5, u_needle.z * 0.25, -sp);                  // round: darker on the far side
+        k += 0.28 * exp(-pow((sp + u_needle.z * 0.22) / (u_needle.z * 0.12), 2.0));                 // a gloss line near the lit side
+        over(c, al, vec3(1.0, 0.45, 0.4), 0.32 * gl * exp(-pow(max(perp - u_needle.z * 0.5, 0.0), 2.0) / 26.0));
+        over(c, al, min(k, vec3(1.0)), inLen * clamp(u_needle.z * 0.5 - perp + 0.5, 0.0, 1.0));
+    } else {
     over(c, al, YEL, 0.45 * gl * exp(-pow(max(perp - u_needle.z * 0.5, 0.0), 2.0) / 30.0));
     over(c, al, YEL, inLen * clamp(u_needle.z * 0.5 - perp + 0.5, 0.0, 1.0));
+    }
     gl_FragColor = vec4(c, al);
 }
 `;

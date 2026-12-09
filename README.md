@@ -8,7 +8,7 @@
 
 <img src="apps/cluster_themes/icon.png" width="72" align="left" alt="Cluster Themes icon">
 
-Redraws the whole instrument cluster in one of three free themes, or Off for BMW's own cluster. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Nine more themes are in [Cluster Themes Pro](#cluster-themes-pro-paid). [Read more](apps/cluster_themes/README.md)
+Redraws the whole instrument cluster in one of three free themes, or Off for BMW's own cluster. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Ten more themes are in [Cluster Themes Pro](#cluster-themes-pro-paid). [Read more](apps/cluster_themes/README.md)
 
 ### Apex
 
@@ -32,13 +32,19 @@ A German track-car style: three round dials with red number bands on carbon, whi
 
 <img src="apps/cluster_themes/icon.png" width="72" align="left" alt="Cluster Themes Pro icon">
 
-Nine more themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Cromo, Aero, Vetro, Hexa, Giallo, Rosso, Viaggio, Notte and Pista. It works like Cluster Themes, with the same settings and drive mode switching, and the two apps can both be installed: whichever you last picked a theme in draws the cluster. See [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
+Ten more themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Cromo, Cromo Holiday, Aero, Vetro, Hexa, Giallo, Rosso, Viaggio, Notte and Pista. It works like Cluster Themes, with the same settings and drive mode switching, and the two apps can both be installed: whichever you last picked a theme in draws the cluster. See [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
 
 ### Cromo
 
 Five dials in polished dark chrome: a yellow needle over a rev band that lights to the revs and flashes at the shift point, the speed in a chrome-framed window, the tyres' pressures and temperatures round the car, fuel and range, coolant, oil and boost bars that turn red when hot, and a live G-force meter.
 
 <p align="center"><img src="docs/images/cluster-cromo.png" width="900" alt="Cromo"></p>
+
+### Cromo Holiday
+
+Cromo for the season: a snowy village at night behind the tach with Santa waving over the speed window, snow on every dial, holly, presents at its foot, a sleigh for the car and a candy-cane needle. Cromo itself is unchanged.
+
+<p align="center"><img src="docs/images/cluster-cromo-holiday.png" width="900" alt="Cromo Holiday"></p>
 
 ### Aero
 
