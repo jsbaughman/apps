@@ -344,6 +344,7 @@ const smartTemps = require('./smart_temps');        // "showWhen": "abnormal", t
 const hudHoliday = require('./hud_holiday');
 const DemoShow = require('./demo_script');
 const Garland = require('./garland');               // the holiday light string (widget type "garland")
+const { BcButton, LIGHT_IF: BC_IF } = require('./bc_button');   // the BC button on the left stalk ("bcAlt")
 const DEMO_AMBER = [255, 176, 40];      // the DEMO tag's colour
 const CAL_LAYOUTS = { grid: true, wincal: true, mapcal: true };
 // sharing the HUD with other kit apps (Redline, issue #4): kit/runtime/hud_claim.js, from cauliflowermossgrape's kit
@@ -713,6 +714,11 @@ class HudApp {
             if (this.mapLayout && this.setting('mapUp') !== this.mapShown) { if (this.mapLive) this._mapLive(); else this._rebuild(); } else this._status();
         })) : null;
         this.mapShown = false;           // "mapUp" when the layout was built (or last opened / closed, mapLive)
+        // "bcAlt" (not saved): each BC press on the left stalk flips it, in a layout that uses it (Pista's left panel:
+        // the readings or now playing); back off when another layout is built. bc_button.js
+        this.bcAlt = false;
+        this.bcLayout = false;           // the active layout has a widget shown or hidden by "bcAlt"
+        this.bc = new BcButton(() => this._guard('bc', () => this._bcPress()));
         this.mapWin = null;              // the layout's widget with the map window
         this.mapHostKey = '';            // the host sent (connection and rect), '' for none
         this.mapHostCi = -1;             // its connection
@@ -889,6 +895,8 @@ class HudApp {
             && !(this.mapNotIn && this.driveMode && this.mapNotIn.indexOf(this.driveMode) >= 0);
         // "mapHere": not saved, the map is up and this layout has a window for it now (a window with "holeIf" may be off)
         if (key === 'mapHere') return !!this.mapLayout && this.setting('mapUp');
+        // "bcAlt": not saved, flipped by the BC button on the left stalk (the layout's other view, Pista's now playing)
+        if (key === 'bcAlt') return this.bcAlt === true;
         // "uTemp" / "uPress": not saved, 'us' or 'metric' for temperatures / pressures as the readings show them (the
         // Temperature and Pressure settings, "Match speed" following Units): the gauges' scale numbers toggle on these
         if (key === 'uTemp') return this._us('temp') ? 'us' : 'metric';
@@ -1003,6 +1011,12 @@ class HudApp {
         // now playing (the Vector layouts' music panel): the head unit's own media state, front screen only. Optional
         // (app.json): not every unit may have it, and whether CarPlay fills it is not known yet. Added last, so the
         // one-at-a-time SOME/IP setup (signals.js) reaches every vehicle signal before it, whatever this one does
+        // the BC button (bc_button.js): the left stalk's switches. Optional (app.json): read only, the cluster still does
+        // its own BC step
+        extra[BC_IF] = {
+            IndicatorSteeringColumn: (v) => this.bc.value(v),
+            IndicatorSteeringColumnComplete: (v) => this.bc.value(v),
+        };
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
@@ -2419,6 +2433,7 @@ class HudApp {
         this.activeName = name;
         this.holidayAt = this._holidayNow();     // the light string's holiday (garland.js); the minute timer rebuilds when it changes
         this.mapLayout = false;
+        this.bcLayout = false;
         this.mapWin = null;
         this.mapNotIn = null;
         this.mapShown = this.setting('mapUp');
@@ -2444,6 +2459,8 @@ class HudApp {
         // "mapLive" holds only while nothing else changes with the map (a widget toggled on mapUp needs the rebuild)
         this.mapLive = layout.mapLive === true && !layout.widgets.some((w) => typeof w.toggle === 'string' && w.toggle.indexOf('mapUp') >= 0);
         this._wazeWant();
+        this.bcLayout = layout.widgets.some((w) => typeof w.showWhen === 'string' && w.showWhen.indexOf('bcAlt') >= 0);
+        if (!this.bcLayout) this.bcAlt = false;          // a press in another theme doesn't carry over
         this.layoutSlots = layout.slots || [];
         this.layoutPicks = layout.picks || {};
         this.layoutTheme = layout.theme && THEMES[layout.theme] ? layout.theme : null;
@@ -2700,6 +2717,7 @@ class HudApp {
         else if (w.type === 'icon' && w.icon === 'carXray') this._blit(x, null, paintCarXray(w.w, w.h));   // Vetro's x-ray car
         else if (w.type === 'icon' && w.icon === 'hexaPanel') this._blit(x, null, paintHexaPanel(w.w, w.h, w.pts.map((p) => [p[0] - w.x, p[1] - w.y])));   // Hexa's HV panel
         else if (w.type === 'icon' && w.icon === 'picture') this._blit(x, null, paintPicture(w.pic, w.w, w.h, w.flip === true));
+        else if (w.type === 'icon' && w.showWhen) { x.iconOn = this._shownNow(w); this._blit(x, null, x.iconOn ? paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')) : Buffer.alloc(w.w * w.h * 4)); }
         else if (w.type === 'icon') this._blit(x, null, paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')));
         if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'gdash' || w.type === 'adash' || w.type === 'rdash' || w.type === 'gibase' || w.type === 'robase') this._dashLook(x);
         if (w.type === 'sdash') {
@@ -3542,9 +3560,33 @@ class HudApp {
         return Math.min(m.total, m.elapsed + run);
     }
 
-    /** "showWhen": "media" / "!media" (the music panel or what shows instead), "mapUp" / "!mapUp": empty otherwise. */
+    /**
+     * A BC press on the left stalk (bc_button.js): in a layout that uses "bcAlt", flip it and repaint what it shows or hides
+     * at once (texts, icons, effects with "showWhen"); nothing is made or dropped, so it is quick on the car. Elsewhere
+     * nothing (the cluster's own BC step still happens either way).
+     */
+    _bcPress() {
+        if (!this.bcLayout) { this.log.info('BC pressed (this theme does nothing with it)'); return; }
+        this.bcAlt = !this.bcAlt;
+        this.log.info('BC pressed: ' + (this.bcAlt ? 'the other view' : 'back to the usual view'));
+        if (!this.client.ready) return;
+        const now = Date.now();
+        this.widgets.forEach((x) => {
+            if (!x.w.showWhen) return;
+            x.last = null; x.lastCheck = 0; x.lastPaint = 0;
+            this._guard('widget ' + x.w.id, () => this._update(x, now, true));
+        });
+    }
+
+    /**
+     * "showWhen": "media" / "!media" (the music panel or what shows instead), "mapUp" / "!mapUp", "bcAlt" / "!bcAlt" (the BC
+     * button's other view), "a&b" both: empty otherwise.
+     */
     _shownNow(w) {
         const sw = w.showWhen;
+        if (typeof sw === 'string' && sw.indexOf('&') > 0) return sw.split('&').every((p) => this._shownNow({ showWhen: p }));   // "a&b": both
+        if (sw === 'bcAlt') return this.bcAlt === true;
+        if (sw === '!bcAlt') return this.bcAlt !== true;
         if (sw === 'media') return this._mediaOn();
         if (sw === '!media') return !this._mediaOn();
         if (sw === 'mapUp') return this.setting('mapUp') === true;
@@ -3855,6 +3897,12 @@ class HudApp {
             };
             const buf = cachedText(w.w, w.h, s, opts);
             this._blitDiff(x, buf);
+        } else if (w.type === 'icon' && w.showWhen) {
+            // an icon with "showWhen" (Pista's left panel: the readings' icons or the note): painted or cleared as it changes
+            const on = this._shownNow(w);
+            if (!force && on === x.iconOn) return;
+            x.iconOn = on;
+            this._blit(x, null, on ? paintIcon(w.icon, w.w, w.h, color(this.theme, w.color || 'fg')) : Buffer.alloc(w.w * w.h * 4));
         } else if (w.type === 'badge') {
             if (!force && now - x.lastPaint < TEXT_MS) return;
             const s = (w.navHide && this.navShown) || (w.tone === 'demo' && !(this.demo && this.demo.playing())) ? '' : this._resolve(w.text);
@@ -4062,10 +4110,11 @@ class HudApp {
             const wv = B.map((b) => { const l = b.warn ? Number(this.setting(b.warn)) : 0; return l > 0 ? q((l - b.min) / (b.max - b.min)) : 2; });
             const bi = B.findIndex((b) => b.signal === 'boost'), pk = this._pullShown();
             const pv = bi >= 0 && pk !== null ? q((pk - B[bi].min) / (B[bi].max - B[bi].min)) : -1;
-            const key = bv.concat(wv, [pv]).join('|');
+            const on = this._shownNow(w);          // "showWhen" (Pista: "!bcAlt"): hidden, the bars moved off the layer
+            const key = bv.concat(wv, [pv, on]).join('|');
             if (!force && key === x.last) return;
             x.last = key;
-            B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0 - w.x, b.x1 - w.x, b.y - w.y, bv[i]]));
+            B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0 - w.x, b.x1 - w.x, on ? b.y - w.y : -1000, bv[i]]));
             x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], wv[2], pv]);
         } else if (w.type === 'crfuel') {
             // Cromo: the fuel level

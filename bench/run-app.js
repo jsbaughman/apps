@@ -110,6 +110,12 @@ setInterval(() => {
     hu.feed('de.bmw.infotainment.misc.MDrive', 'dataDisplayGearbox', { displayProgramGearbox: manual.program === 'S' ? 'S_MINUS_PROGRAMM' : manual.program === 'M' ? 'M_MINUS_PROGRAMM' : 'D_PROGRAMM' });
     // now playing (HmiMediaState, as the head unit sends it), only when the POST carries `mediaTitle`;
     // mediaElapsed / mediaTotal in seconds, sent as ms
+    // the BC button on the left stalk (de.bmw.body.Light, shared/bc_button.js): `bc` is the stalk number the car sends
+    // (64 while BC is held, 0 let go), only when the POST carries it
+    if (typeof manual.bc === 'number') {
+        hu.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: manual.bc });
+        hu.feed('de.bmw.body.Light', 'IndicatorSteeringColumnComplete', { operationColumnStalks: manual.bc });
+    }
     if (typeof manual.mediaTitle === 'string') {
         const MS = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';
         hu.feed(MS, 'playerMetadata', { sink: 'FRONT', menuEntry: 1, trackId: 7, uiType: 'TWO_LINES', firstLineText: manual.mediaTitle,
