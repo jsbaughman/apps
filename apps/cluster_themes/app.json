@@ -38,7 +38,8 @@
     "car_top.js",
     "nav.js",
     "hud_nav.js",
-    "license.js"
+    "license.js",
+    "bc_button.js"
   ],
   "signals": {
     "de.bmw.infotainment.vehicle.CDS": {
