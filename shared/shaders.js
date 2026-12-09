@@ -4640,4 +4640,150 @@ void main() {
 }
 `;
 
-module.exports = { pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+const CRTACH = `// The Cromo theme's live tach (GLSL ES 1.00), layout made by tools/gen_cromo.py: the rev band along the face's edge
+// (yellow from u_band.z, red from u_band.w of the scale), dim until the needle reaches it, then lit and glowing; at the
+// shift flash the whole band lights bright with a red wash round the dial. And the needle: yellow, glowing, its soft
+// shadow on the face. The face, ticks, numbers and hub are pictures (tools/gen_cromo_pics.py); the hub is over this.
+// Geometry in this layer's px, y down; angles in radians counter-clockwise from 3 o'clock (u_ang: 0 rpm, the scale's end).
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_geo;      // centre x, y, the face's radius, 0
+uniform vec4 u_band;     // band radius, width, yellow from, red from (fractions of the scale)
+uniform vec4 u_needle;   // tip radius, tail length, width, 0
+uniform vec2 u_ang;      // the angle at 0 and at the scale's end
+uniform vec4 u_rev;      // the shift point / scale, 0, 0, the revs / scale
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+
+const vec3 YEL = vec3(1.0, 0.8235, 0.0);
+const vec3 RED = vec3(0.9412, 0.1176, 0.0941);
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 px = v_uv * u_size;
+    vec2 q = vec2(px.x - u_geo.x, u_geo.y - px.y);
+    float d = length(q);
+    float a = atan(q.y, q.x);
+    if (a < -1.5707963) a += 6.2831853;
+    float t = (u_ang.x - a) / (u_ang.x - u_ang.y);            // 0 at 0 rpm, 1 at the scale's end
+    bool flash = u_shift.y > 0.5;
+    float rev = u_rev.w;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    // the needle's angle and frame
+    float na = u_ang.x + (u_ang.y - u_ang.x) * rev;
+    vec2 nu = vec2(cos(na), sin(na));
+    // its shadow: offset down and right, soft
+    vec2 qs = q - vec2(6.0, -8.0);
+    float sAlong = dot(qs, nu), sPerp = abs(qs.x * nu.y - qs.y * nu.x);
+    float sIn = smoothstep(-u_needle.y - 4.0, -u_needle.y + 4.0, sAlong) * (1.0 - smoothstep(u_needle.x - 4.0, u_needle.x + 4.0, sAlong));
+    over(c, al, vec3(0.0), 0.55 * sIn * (1.0 - smoothstep(0.0, u_needle.z * 0.5 + 6.0, sPerp)));
+    // the band: dim past the needle, lit up to it, all lit and brighter at the flash
+    float bd = abs(d - u_band.x) - u_band.y * 0.5;
+    bool inBand = t >= u_band.z && t <= 1.0;
+    vec3 bc = t >= u_band.w ? RED : YEL;
+    bool lit = flash || t <= rev;
+    if (inBand) {
+        vec3 k = lit ? (flash ? min(bc + 0.24, vec3(1.0)) : bc) : bc * 0.22;
+        over(c, al, k, clamp(0.5 - bd, 0.0, 1.0));
+        if (lit) over(c, al, bc, (flash ? 0.75 : 0.5) * exp(-max(bd, 0.0) * max(bd, 0.0) / (flash ? 120.0 : 45.0)));
+    }
+    // the wash round the dial at the flash
+    if (flash && t >= -0.02 && t <= 1.02) over(c, al, RED, 0.28 * exp(-pow(d - u_geo.z - 4.0, 2.0) / 90.0));
+    // the needle: a glow, then the bar
+    float along = dot(q, nu), perp = abs(q.x * nu.y - q.y * nu.x);
+    float inLen = smoothstep(-u_needle.y - 0.5, -u_needle.y + 0.5, along) * (1.0 - smoothstep(u_needle.x - 0.5, u_needle.x + 0.5, along));
+    float gl = smoothstep(-u_needle.y - 8.0, -u_needle.y + 2.0, along) * (1.0 - smoothstep(u_needle.x - 2.0, u_needle.x + 8.0, along));
+    over(c, al, YEL, 0.45 * gl * exp(-pow(max(perp - u_needle.z * 0.5, 0.0), 2.0) / 30.0));
+    over(c, al, YEL, inLen * clamp(u_needle.z * 0.5 - perp + 0.5, 0.0, 1.0));
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+const CRFUEL = `// The Cromo theme's fuel gauge (GLSL ES 1.00), tools/gen_cromo.py: a segmented arc round the left of the dial, E at the
+// bottom right to F at the top right, lit from E to the fuel level (the first u_arc.w segments red, the rest yellow,
+// with a soft glow), the rest dark grey. The dial, F, E and the pump are the picture under it.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_geo;      // centre x, y (layer px), the segments' middle radius, their width
+uniform vec4 u_arc;      // E and F (degrees clockwise from 3 o'clock, screen), segments, red segments
+uniform vec2 u_lvl;      // the fuel 0..1 (below 0: unknown), 0
+
+const vec3 YEL = vec3(1.0, 0.8235, 0.0);
+const vec3 RED = vec3(0.9216, 0.1098, 0.0863);
+const vec3 OFF = vec3(0.18, 0.184, 0.204);
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size - u_geo.xy;
+    float d = length(p);
+    float pa = degrees(atan(p.y, p.x));
+    if (pa < 0.0) pa += 360.0;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    float span = u_arc.y - u_arc.x, step_ = span / u_arc.z;
+    float rel = pa - u_arc.x;
+    if (rel >= -6.0 && rel <= span + 6.0) {
+        float seg = clamp(floor(rel / step_), 0.0, u_arc.z - 1.0);
+        float local = rel - seg * step_;
+        float gapPx = min(local, step_ - local) * 0.0174533 * d;          // px from the segment's ends
+        float radial = abs(d - u_geo.z) - u_geo.w * 0.5;
+        float on = (seg + 0.5) / u_arc.z <= u_lvl.x ? 1.0 : 0.0;
+        vec3 k = seg < u_arc.w ? RED : YEL;
+        float cover = clamp(0.5 - radial, 0.0, 1.0) * clamp(gapPx - 1.6, 0.0, 1.0) * step(0.0, rel) * step(rel, span);
+        if (on > 0.5) over(c, al, k, 0.35 * exp(-pow(max(radial, 0.0), 2.0) / 40.0) * step(0.0, rel) * step(rel, span));
+        over(c, al, on > 0.5 ? k : OFF, cover);
+    }
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+const CRBARS = `// The Cromo theme's readings bars (GLSL ES 1.00), tools/gen_cromo.py: three bars, each the reading as one solid yellow bar
+// with a slanted end, the rest six dark grey slanted segments; past its warning level the bar is red with a red glow.
+// The labels, the lines under the bars and the values are the picture and text layers.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_x;        // the bars' left x, right x (layer px), the slant px, the height
+uniform vec4 u_y;        // the three bars' top y (layer px), 0
+uniform vec4 u_v;        // the three readings 0..1 (below 0: unknown), 0
+uniform vec4 u_warn;     // the three warning levels 0..1 (over 1: none), 0
+
+const vec3 YEL = vec3(1.0, 0.8235, 0.0);
+const vec3 HOT = vec3(1.0, 0.1725, 0.1333);
+const vec3 OFF = vec3(0.2745, 0.2824, 0.3059);
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void bar(vec2 px, float y0, float v, float warn, inout vec3 c, inout float al) {
+    float h = u_x.w, sl = u_x.z, x0 = u_x.x, x1 = u_x.y;
+    float yy = px.y - y0;
+    float xs = px.x - sl * (h - clamp(yy, 0.0, h)) / h;                  // slanted x: the top leans right
+    float xf = v < 0.0 ? x0 - 3.0 : x0 + (x1 - x0) * clamp(v, 0.0, 1.0);
+    bool hot = v >= 0.0 && v >= warn;
+    vec3 k = hot ? HOT : YEL;
+    float inY = clamp(yy + 0.5, 0.0, 1.0) * clamp(h - yy + 0.5, 0.0, 1.0);
+    if (hot) {   // the glow round the red bar
+        float dx = max(max(x0 - px.x, xs - xf), 0.0), dy = max(max(-yy, yy - h), 0.0);
+        over(c, al, HOT, 0.6 * exp(-(dx * dx + dy * dy) / 50.0));
+    }
+    if (v >= 0.0) over(c, al, k, inY * clamp(px.x - x0 + 0.5, 0.0, 1.0) * clamp(xf - xs + 0.5, 0.0, 1.0));
+    float rs = xf + 3.0, w = (x1 - rs) / 6.0;
+    if (xs >= rs && xs <= x1 && w > 2.0) {
+        float local = mod(xs - rs, w);
+        over(c, al, OFF, inY * clamp(w - 2.0 - local + 0.5, 0.0, 1.0) * clamp(local + 0.5, 0.0, 1.0));
+    }
+}
+
+void main() {
+    vec2 px = v_uv * u_size;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    bar(px, u_y.x, u_v.x, u_warn.x, c, al);
+    bar(px, u_y.y, u_v.y, u_warn.y, c, al);
+    bar(px, u_y.z, u_v.z, u_warn.z, c, al);
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+module.exports = { crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };

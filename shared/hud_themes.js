@@ -189,6 +189,20 @@ const THEMES = {
         hot: [240, 24, 34, 255], red8: [255, 86, 72, 255], cool: [200, 206, 218, 255], icon: [240, 244, 250, 255],
         numWhite: [244, 246, 250, 255],
     },
+    // Cromo (Cluster Themes Pro, layout cromo.json, tools/gen_cromo.py): five dials in polished dark chrome, a yellow needle,
+    // yellow accents, white type.
+    cromo: {
+        name: 'Cromo',
+        fg: [244, 246, 250, 255], dim: [150, 154, 164, 255], track: [38, 42, 52, 255], arc: [255, 210, 0, 255],
+        glow: 0.85, stripe: false,
+        bar: { low: [255, 210, 0], mid: [255, 210, 0], high: [240, 30, 24], midAt: 'shift' },
+        rev: { from: [240, 30, 24], to: [240, 30, 24] },
+        bg: [12, 12, 14, 255], panel: [10, 10, 12, 255], line: [160, 164, 176, 255], head: [244, 246, 250, 255],
+        ink: [12, 14, 19, 255], accent: [255, 210, 0, 255], well: [4, 4, 6, 255], faint: [130, 136, 148, 255],
+        soft: [214, 216, 222, 255], label: [244, 246, 250, 255], muted: [190, 192, 200, 255], times: [244, 246, 250, 255],
+        hot: [240, 30, 24, 255], red8: [255, 70, 60, 255], cool: [200, 206, 218, 255], icon: [240, 244, 250, 255],
+        numWhite: [244, 246, 250, 255], yellow: [255, 210, 0, 255],
+    },
     // Notte (layout notte.json, tools/gen_notte.py): a chrome-ringed rev counter between a map panel and a now playing
     // panel, temperature pods at the sides, the fuel and two gauges along the bottom; deep navy, blue edge light, white type.
     notte: {

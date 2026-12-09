@@ -269,7 +269,7 @@
  * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
  * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
- * {{gFwd}} ("0.31 ACC", "0.31 BRK") {{gBest}} (the most g this drive) {{gMax}} (the G-meter's range, "1.2") {{signal:<car.data() key>}} (raw, 1 decimal).
+ * {{gFwd}} ("0.31 ACC", "0.31 BRK") {{gNow}} (the g now, 1 decimal) {{stageP}} .. {{stageD}} (that letter while the selector is on it) {{gBest}} (the most g this drive) {{gMax}} (the G-meter's range, "1.2") {{signal:<car.data() key>}} (raw, 1 decimal).
  * Redline (shift_score.js): {{rpm10}} (rpm to 10) {{shiftAt}} {{lastShift}} {{lastGears}} (4 > 5)
  * {{verdict}} {{shiftPrompt}} (SHIFT at the shift point) {{coldNote}} (only while the oil is cold).
  * Units follow the "units" setting: us = mph, °F, psi; metric = km/h, °C, bar; uk = mph, °C, bar (sensors.imperial).
@@ -376,7 +376,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -2213,6 +2213,7 @@ class HudApp {
                 return a + ((v > 0) !== (this.setting('gFlipLat') === true) ? ' L' : ' R');
             }
             case 'gBest': return this.gBest.total > 0 ? this.gBest.total.toFixed(2) : '--';
+            case 'gNow': { const la = this._raw('gLat'), lo = this._raw('gLong'); return isNum(la) || isNum(lo) ? Math.hypot(la || 0, lo || 0).toFixed(1) : '--'; }
             case 'gMax': return this._gRange(null).toFixed(1);
             case 'rpm': case 'rpm10': return isNum(this.rpmShown) ? String(this.rpmShown) : (tok === 'rpm' ? '--' : '----');
             case 'shiftAt': return String(this._shift().rpm);
@@ -2244,6 +2245,11 @@ class HudApp {
             case 'progAM': {         // the same as one letter, A or M (Hexa, beside the gear)
                 const w = this._token('progWord');
                 return w ? w.charAt(0) : '';
+            }
+            case 'stageP': case 'stageR': case 'stageN': case 'stageD': {   // that letter while the selector is on it, else nothing (Cromo's P R N D)
+                const d = this.car.data(), want = tok.slice(5);
+                const at = d.stage === 'D' || (!d.stage && isNum(d.gear) && d.gear > 0) ? 'D' : d.stage;
+                return at === want ? want : '';
             }
             case 'stage': {          // the selector letter alone: P R N, or D / S / M by the shifter programme
                 const d = this.car.data();
@@ -2913,6 +2919,32 @@ class HudApp {
             c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
             c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
             c.uniform(ref, 'u_shift', [0, 0]);
+        } else if (w.type === 'crtach') {
+            // Cromo's rev band and needle (tools/gen_cromo.py): "tach" [cx, cy, the face's radius], "band" [radius, width],
+            // "needle" [tip radius, tail, width], "ang" [degrees at 0 rpm, at 8000], "zones" [yellow from, red from] rpm
+            const T = w.tach, Z = w.zones || [6500, 7200], A = w.ang || [212, -32];
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_geo', [T[0] - w.x, T[1] - w.y, T[2], 0]);
+            c.uniform(ref, 'u_band', [w.band[0], w.band[1], Z[0] / 8000, Z[1] / 8000]);
+            c.uniform(ref, 'u_needle', [w.needle[0], w.needle[1], w.needle[2], 0]);
+            c.uniform(ref, 'u_ang', [A[0] * Math.PI / 180, A[1] * Math.PI / 180]);
+            c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+        } else if (w.type === 'crfuel') {
+            // Cromo's fuel arc: "arc" [cx, cy, the segments' radius, width, E, F (degrees clockwise from 3 o'clock), segments, red]
+            const A = w.arc;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_geo', [A[0] - w.x, A[1] - w.y, A[2], A[3]]);
+            c.uniform(ref, 'u_arc', [A[4], A[5], A[6], A[7]]);
+            c.uniform(ref, 'u_lvl', [-1, 0]);
+        } else if (w.type === 'crbars') {
+            // Cromo's readings: "bars" { x0, x1, slant, h, rows: [{ y, signal, min, max, warn }] x 3 } on the panel
+            const B = w.bars;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_x', [B.x0 - w.x, B.x1 - w.x, B.slant, B.h]);
+            c.uniform(ref, 'u_y', [B.rows[0].y - w.y, B.rows[1].y - w.y, B.rows[2].y - w.y, 0]);
+            c.uniform(ref, 'u_v', [-1, -1, -1, 0]);
+            c.uniform(ref, 'u_warn', [2, 2, 2, 0]);
         } else if (w.type === 'pibars') {
             // Pista's left gauges: "bars" (3: { x0, x1, y, signal, min, max, warn }) on the panel
             const B = w.bars;
@@ -3587,7 +3619,7 @@ class HudApp {
         if (w.type === 'vdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(VDASH_RPM)]]; }
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
-        if (w.type === 'pitach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        if (w.type === 'pitach' || w.type === 'crtach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         if (w.type === 'ropod') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Hexa: the last pull's peak and its fade, then the revs
         if (w.type === 'hdash') { const rv = f(w.ang[2] * 1000), pv = this._revPeak(Date.now(), rv, HEXA_PEAK_HOLD); return ['u_rev', [pv[0], pv[1], 0, rv]]; }
@@ -4035,6 +4067,23 @@ class HudApp {
             x.last = key;
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0 - w.x, b.x1 - w.x, b.y - w.y, bv[i]]));
             x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], wv[2], pv]);
+        } else if (w.type === 'crfuel') {
+            // Cromo: the fuel level
+            const fuel = this._raw('fuel'), fl = isNum(fuel) ? Math.round(Math.min(1, Math.max(0, fuel)) * 400) / 400 : -1;
+            if (!force && fl === x.last) return;
+            x.last = fl;
+            x.c.uniform(x.ref, 'u_lvl', [fl, 0]);
+        } else if (w.type === 'crbars') {
+            // Cromo: the three readings and their warning levels ("warnOil", "warnCoolant" C, "warnBoost" bar; 0 = off)
+            const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400;
+            const R = w.bars.rows;
+            const bv = R.map((b) => { const v = this._raw(b.signal); return isNum(v) ? q((v - b.min) / (b.max - b.min)) : -1; });
+            const wv = R.map((b) => { const l = b.warn ? Number(this.setting(b.warn)) : 0; return l > 0 ? q((l - b.min) / (b.max - b.min)) : 2; });
+            const key = bv.concat(wv).join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_v', [bv[0], bv[1], bv[2], 0]);
+            x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], wv[2], 0]);
         } else if (w.type === 'pityre') {
             // Pista: each tyre fine (1), low (2: under "tyreLow" psi, 33), much lower (3: 4 psi under that); hidden under the map
             const low = isNum(w.tyreLow) ? w.tyreLow : 33;
