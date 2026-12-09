@@ -2459,7 +2459,8 @@ class HudApp {
         // "mapLive" holds only while nothing else changes with the map (a widget toggled on mapUp needs the rebuild)
         this.mapLive = layout.mapLive === true && !layout.widgets.some((w) => typeof w.toggle === 'string' && w.toggle.indexOf('mapUp') >= 0);
         this._wazeWant();
-        this.bcLayout = layout.widgets.some((w) => typeof w.showWhen === 'string' && w.showWhen.indexOf('bcAlt') >= 0);
+        this.bcLayout = layout.widgets.some((w) => (typeof w.showWhen === 'string' && w.showWhen.indexOf('bcAlt') >= 0)
+            || (w.alt && JSON.stringify(w.alt).indexOf('bcAlt') >= 0));
         if (!this.bcLayout) this.bcAlt = false;          // a press in another theme doesn't carry over
         this.layoutSlots = layout.slots || [];
         this.layoutPicks = layout.picks || {};
@@ -2717,7 +2718,11 @@ class HudApp {
         else if (w.type === 'icon' && w.icon === 'carXray') this._blit(x, null, paintCarXray(w.w, w.h));   // Vetro's x-ray car
         else if (w.type === 'icon' && w.icon === 'hexaPanel') this._blit(x, null, paintHexaPanel(w.w, w.h, w.pts.map((p) => [p[0] - w.x, p[1] - w.y])));   // Hexa's HV panel
         else if (w.type === 'icon' && w.icon === 'picture') this._blit(x, null, paintPicture(w.pic, w.w, w.h, w.flip === true));
-        else if (w.type === 'icon' && w.showWhen) { x.iconOn = this._shownNow(w); this._blit(x, null, x.iconOn ? paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')) : Buffer.alloc(w.w * w.h * 4)); }
+        else if (w.type === 'icon' && (w.showWhen || w.alt)) {
+            const a = this._alt(w), on = this._shownNow(a);
+            x.iconOn = on + '|' + a.icon + '|' + a.color;
+            this._blit(x, null, on ? paintIcon(a.icon, w.w, w.h, color(t, a.color || 'fg')) : Buffer.alloc(w.w * w.h * 4));
+        }
         else if (w.type === 'icon') this._blit(x, null, paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')));
         if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'gdash' || w.type === 'adash' || w.type === 'rdash' || w.type === 'gibase' || w.type === 'robase') this._dashLook(x);
         if (w.type === 'sdash') {
@@ -3561,6 +3566,22 @@ class HudApp {
     }
 
     /**
+     * A widget's "alt": [{ when, ...fields }] (or one such object): the first whose "when" holds (a "showWhen" value) has
+     * its fields drawn in the widget's own box instead (text, font, color, align, rate, icon ...; not x, y, w, h). Other
+     * content in the same slot, so a view that swaps (the BC button's) costs no layer or pixel memory of its own: a
+     * second widget over the first would need a sheet of its own (_plan), and on the car, next to Waze's map, that
+     * sheet was refused (cluster-render's 16 MiB), which left Pista's now playing blank (1.4.0).
+     */
+    _alt(w) {
+        const list = Array.isArray(w.alt) ? w.alt : [w.alt];
+        const a = list.find((e) => e && this._shownNow({ showWhen: e.when }));
+        if (!a) return w;
+        const o = Object.assign({}, w, a);
+        delete o.alt; delete o.when; o.x = w.x; o.y = w.y; o.w = w.w; o.h = w.h;
+        return o;
+    }
+
+    /**
      * A BC press on the left stalk (bc_button.js): in a layout that uses "bcAlt", flip it and repaint what it shows or hides
      * at once (texts, icons, effects with "showWhen"); nothing is made or dropped, so it is quick on the car. Elsewhere
      * nothing (the cluster's own BC step still happens either way).
@@ -3572,7 +3593,7 @@ class HudApp {
         if (!this.client.ready) return;
         const now = Date.now();
         this.widgets.forEach((x) => {
-            if (!x.w.showWhen) return;
+            if (!x.w.showWhen && !x.w.alt) return;
             x.last = null; x.lastCheck = 0; x.lastPaint = 0;
             this._guard('widget ' + x.w.id, () => this._update(x, now, true));
         });
@@ -3823,7 +3844,7 @@ class HudApp {
     }
 
     _update(x, now, force) {
-        const w = x.w;
+        const w = x.w.alt ? this._alt(x.w) : x.w;       // "alt": other content in the same box (the BC view)
         if (w.type === 'atext') {
             if (!force && now - x.lastPaint < (w.rate || TEXT_MS)) return;
             const s = this._resolve(w.text);
@@ -3897,11 +3918,11 @@ class HudApp {
             };
             const buf = cachedText(w.w, w.h, s, opts);
             this._blitDiff(x, buf);
-        } else if (w.type === 'icon' && w.showWhen) {
-            // an icon with "showWhen" (Pista's left panel: the readings' icons or the note): painted or cleared as it changes
-            const on = this._shownNow(w);
-            if (!force && on === x.iconOn) return;
-            x.iconOn = on;
+        } else if (w.type === 'icon' && (w.showWhen || x.w.alt)) {
+            // an icon with "showWhen" or "alt" (Pista's left panel: a reading's icon or the note): painted or cleared as it changes
+            const on = this._shownNow(w), key = on + '|' + w.icon + '|' + w.color;
+            if (!force && key === x.iconOn) return;
+            x.iconOn = key;
             this._blit(x, null, on ? paintIcon(w.icon, w.w, w.h, color(this.theme, w.color || 'fg')) : Buffer.alloc(w.w * w.h * 4));
         } else if (w.type === 'badge') {
             if (!force && now - x.lastPaint < TEXT_MS) return;
