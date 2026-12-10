@@ -1,0 +1,79 @@
+// The theme updates shown on cluster-works.com/updates.html, newest first.
+//
+// To add a release, copy the first entry, put it at the top and fill it in:
+//   date:    the day it went out, 'YYYY-MM-DD'
+//   app:     'pro' (Cluster Themes Pro) or 'free' (Cluster Themes)
+//   version: the app's version, like '1.6.0'
+//   title:   one short line on what changed
+//   themes:  the themes it touches; the first one's picture (images/cluster-<name>.png) is shown
+//   kind:    'new' (a new theme), 'feature', 'look' (a visual change) or 'fix'
+//   text:    a sentence or two for drivers; HTML is allowed
+//   car:     optional, true once it has been seen working on a car
+window.UPDATES = [
+  {
+    date: '2026-12-10', app: 'pro', version: '1.6.0', kind: 'feature',
+    themes: ['Cromo', 'Cromo Holiday'],
+    title: 'The BC button puts now playing in Cromo\'s G-Force dial',
+    text: 'Press the BC button on the end of the left stalk and the G-Force dial turns into Now Playing: the song title, the artist and the elapsed time. Press it again to get the G-meter back.',
+  },
+  {
+    date: '2026-12-10', app: 'pro', version: '1.5.2', kind: 'look',
+    themes: ['Cromo', 'Cromo Holiday'],
+    title: 'Gauge labels 20% larger',
+    text: 'Tyres, F and E, Coolant, Oil, Boost, G-Force, 1/min x 1000, MPH and P R N D are all 20% larger, so they read at a glance. The numbers stay the same size.',
+  },
+  {
+    date: '2026-12-09', app: 'pro', version: '1.5.0', kind: 'new',
+    themes: ['Polare'],
+    title: 'New theme: Polare',
+    text: 'Blue on the left, red on the right: a tach with a live rev band and a speed sweep round its ring, the drive mode, speed and a big gear in the middle, and seven gauges for oil pressure, oil temperature, coolant, intake air, fuel, boost and the outside temperature. The chevron lights flare at the shift point.',
+  },
+  {
+    date: '2026-12-09', app: 'pro', version: '1.4.1', kind: 'fix', car: true,
+    themes: ['Pista'],
+    title: 'Now playing shows next to Waze\'s map',
+    text: 'Fixes the blank Now Playing panel from 1.4.0 when Waze\'s map is on the cluster.',
+  },
+  {
+    date: '2026-12-09', app: 'pro', version: '1.4.0', kind: 'feature',
+    themes: ['Pista'],
+    title: 'The BC button switches Pista\'s left panel to now playing',
+    text: 'Press the BC button on the end of the left stalk and the oil, coolant and boost bars give way to the song that is playing: title, artist and elapsed time. Press it again to bring them back.',
+  },
+  {
+    date: '2026-12-09', app: 'pro', version: '1.3.0', kind: 'new',
+    themes: ['Cromo Holiday'],
+    title: 'New theme: Cromo Holiday',
+    text: 'Cromo for the season: a snowy village at night behind the tach with Santa waving over the speed window, snow and holly on every dial, presents at its foot, a sleigh for the car and a candy-cane needle.',
+  },
+  {
+    date: '2026-12-08', app: 'pro', version: '1.2.1', kind: 'look',
+    themes: ['Cromo'],
+    title: 'Larger type on the tyre dial and readings',
+    text: 'The tyre pressures and temperatures and the coolant, oil and boost readings are about 15% larger.',
+  },
+  {
+    date: '2026-12-08', app: 'pro', version: '1.2.0', kind: 'new',
+    themes: ['Cromo'],
+    title: 'New theme: Cromo',
+    text: 'Five dials in polished dark chrome: a yellow needle and a rev band that flashes at the shift point, tyre pressures and temperatures, fuel and range, coolant, oil and boost bars, and a live G-force meter.',
+  },
+  {
+    date: '2026-12-07', app: 'pro', version: '1.1.0', kind: 'new',
+    themes: ['Notte', 'Aero', 'Vetro', 'Hexa', 'Giallo', 'Rosso', 'Viaggio'],
+    title: 'Seven more themes join Pro',
+    text: 'Aero, Vetro, Hexa, Giallo, Rosso, Viaggio and Notte join Pista in Cluster Themes Pro.',
+  },
+  {
+    date: '2026-12-07', app: 'pro', version: '1.0.0', kind: 'new', car: true,
+    themes: ['Pista'],
+    title: 'Cluster Themes Pro launches with Pista',
+    text: 'The Pro app, licensed to your car by its VIN, starting with Pista: a race-car rev band with shift lights over a big speed, oil, coolant and boost bars on the left, and tyre pressures on the right or Waze\'s map in Comfort.',
+  },
+  {
+    date: '2026-12-07', app: 'free', version: '0.37.0', kind: 'feature',
+    themes: ['Apex', 'Veloce', 'Circuit'],
+    title: 'Apex, Veloce and Circuit stay free',
+    text: 'The free Cluster Themes app keeps Apex, Veloce and Circuit, with the same settings and drive mode switching as Pro.',
+  },
+];
