@@ -8,7 +8,7 @@
 
 <img src="apps/cluster_themes/icon.png" width="72" align="left" alt="Cluster Themes icon">
 
-Redraws the whole instrument cluster in one of three free themes, or Off for BMW's own cluster. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Ten more themes are in [Cluster Themes Pro](#cluster-themes-pro-paid). [Read more](apps/cluster_themes/README.md)
+Redraws the whole instrument cluster in one of three free themes, or Off for BMW's own cluster. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Eleven more themes are in [Cluster Themes Pro](#cluster-themes-pro-paid). [Read more](apps/cluster_themes/README.md)
 
 ### Apex
 
@@ -32,7 +32,13 @@ A German track-car style: three round dials with red number bands on carbon, whi
 
 <img src="apps/cluster_themes/icon.png" width="72" align="left" alt="Cluster Themes Pro icon">
 
-Ten more themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Cromo, Cromo Holiday, Aero, Vetro, Hexa, Giallo, Rosso, Viaggio, Notte and Pista. It works like Cluster Themes, with the same settings and drive mode switching, and the two apps can both be installed: whichever you last picked a theme in draws the cluster. See [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
+Eleven more themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Polare, Cromo, Cromo Holiday, Aero, Vetro, Hexa, Giallo, Rosso, Viaggio, Notte and Pista. It works like Cluster Themes, with the same settings and drive mode switching, and the two apps can both be installed: whichever you last picked a theme in draws the cluster. See [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
+
+### Polare
+
+Blue on the left, red on the right: a tach with a live rev band and a speed sweep round its ring, the speed and a big gear in the middle, and seven gauges round it (oil pressure, oil temperature, coolant, intake air, fuel, boost, outside temperature). At the shift point the band and the gear turn red and the chevron lights flare.
+
+<p align="center"><img src="docs/images/cluster-polare.png" width="900" alt="Polare"></p>
 
 ### Cromo
 
