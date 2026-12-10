@@ -377,7 +377,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -2953,6 +2953,23 @@ class HudApp {
             c.uniform(ref, 'u_ang', [A[0] * Math.PI / 180, A[1] * Math.PI / 180]);
             c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
             c.uniform(ref, 'u_shift', [0, 0]);
+        } else if (w.type === 'potach') {
+            // Polare's tach over the artwork (tools/gen_polare.py): the geometry is the shader's own, in panel px;
+            // "ticks": the speed ring's angle (degrees) at each of "speedMax" / (ticks - 1) mph
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            c.uniform(ref, 'u_spd', [-1, 0, 0, 0]);
+        } else if (w.type === 'pobars') {
+            // Polare's bars: "bars" (up to 3: { x0, x1, y, h, slant, segs, signal, min, max, warn, fuel }) on the panel,
+            // "side" 1 / 2: the left / right chevron's shift flare
+            const B = w.bars, Z = { x0: 0, x1: 0, y: 0, h: 1, slant: 0, segs: 1 };
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, w.side || 0, 0]);
+            [0, 1, 2].forEach((i) => { const b = B[i] || Z; c.uniform(ref, 'u_b' + i, [b.x0, b.x1, b.y, -1]); c.uniform(ref, 'u_cfg' + i, [b.h, b.slant, b.segs, b.fuel ? 1 : 0]); });
+            c.uniform(ref, 'u_warn', [2, 2, 2, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
         } else if (w.type === 'crfuel') {
             // Cromo's fuel arc: "arc" [cx, cy, the segments' radius, width, E, F (degrees clockwise from 3 o'clock), segments, red]
             const A = w.arc;
@@ -3682,7 +3699,7 @@ class HudApp {
         if (w.type === 'vdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(VDASH_RPM)]]; }
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
-        if (w.type === 'pitach' || w.type === 'crtach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         if (w.type === 'ropod') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Hexa: the last pull's peak and its fade, then the revs
         if (w.type === 'hdash') { const rv = f(w.ang[2] * 1000), pv = this._revPeak(Date.now(), rv, HEXA_PEAK_HOLD); return ['u_rev', [pv[0], pv[1], 0, rv]]; }
@@ -4137,6 +4154,28 @@ class HudApp {
             x.last = key;
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0 - w.x, b.x1 - w.x, on ? b.y - w.y : -1000, bv[i]]));
             x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], wv[2], pv]);
+        } else if (w.type === 'potach') {
+            // Polare: the speed's angle on the ring, between the artwork's tick angles (the ring's scale is in mph)
+            const sp = this._raw('speed'), T = w.ticks, mx = w.speedMax || 200;
+            let ang = -1;
+            if (isNum(sp)) {
+                const f = Math.min(1, Math.max(0, sp * 0.621371 / mx)) * (T.length - 1), i = Math.min(T.length - 2, Math.floor(f));
+                ang = Math.round((T[i] + (T[i + 1] - T[i]) * (f - i)) * 10) / 10;
+            }
+            if (!force && ang === x.last) return;
+            x.last = ang;
+            x.c.uniform(x.ref, 'u_spd', [ang, 0, 0, 0]);
+        } else if (w.type === 'pobars') {
+            // Polare: the bars' readings and warning levels (the fuel: its level)
+            const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400;
+            const B = w.bars;
+            const bv = [0, 1, 2].map((i) => { const b = B[i]; if (!b) return -1; const v = this._raw(b.signal); return isNum(v) ? q((v - b.min) / (b.max - b.min)) : -1; });
+            const wv = [0, 1, 2].map((i) => { const b = B[i]; const l = b && b.warn ? Number(this.setting(b.warn)) : 0; return l > 0 ? q((l - b.min) / (b.max - b.min)) : 2; });
+            const key = bv.concat(wv).join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            [0, 1, 2].forEach((i) => { const b = B[i]; if (b) x.c.uniform(x.ref, 'u_b' + i, [b.x0, b.x1, b.y, bv[i]]); });
+            x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], wv[2], 0]);
         } else if (w.type === 'crfuel') {
             // Cromo: the fuel level
             const fuel = this._raw('fuel'), fl = isNum(fuel) ? Math.round(Math.min(1, Math.max(0, fuel)) * 400) / 400 : -1;

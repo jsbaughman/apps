@@ -50,6 +50,8 @@ const TYPES = {
     pitach: [],
     pibars: ['bars'],
     pityre: ['car'],
+    potach: ['ticks'],
+    pobars: ['bars'],
     crtach: ['tach', 'band', 'needle'],
     crfuel: ['arc'],
     crbars: ['bars'],

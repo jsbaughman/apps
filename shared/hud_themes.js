@@ -189,6 +189,19 @@ const THEMES = {
         hot: [240, 24, 34, 255], red8: [255, 86, 72, 255], cool: [200, 206, 218, 255], icon: [240, 244, 250, 255],
         numWhite: [244, 246, 250, 255],
     },
+    // Polare (Cluster Themes Pro, layout polare.json, tools/gen_polare.py): the owner's artwork as the plate, blue on the
+    // left and red on the right, white type.
+    polare: {
+        name: 'Polare',
+        fg: [245, 248, 252, 255], dim: [150, 200, 255, 255], track: [26, 29, 35, 255], arc: [70, 215, 255, 255],
+        glow: 0.85, stripe: false,
+        bar: { low: [70, 215, 255], mid: [70, 215, 255], high: [240, 30, 24], midAt: 'shift' },
+        rev: { from: [240, 30, 24], to: [240, 30, 24] },
+        bg: [0, 0, 0, 255], panel: [3, 4, 7, 255], line: [150, 160, 176, 255], head: [245, 248, 252, 255],
+        soft: [245, 248, 252, 255], label: [245, 248, 252, 255], muted: [150, 200, 255, 255], times: [245, 248, 252, 255],
+        hot: [255, 48, 40, 255], red8: [255, 48, 40, 255], cool: [200, 206, 218, 255], icon: [245, 248, 252, 255],
+        numWhite: [245, 248, 252, 255],
+    },
     // Cromo (Cluster Themes Pro, layout cromo.json, tools/gen_cromo.py): five dials in polished dark chrome, a yellow needle,
     // yellow accents, white type.
     cromo: {

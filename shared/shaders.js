@@ -4799,4 +4799,139 @@ void main() {
 }
 `;
 
-module.exports = { crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+const POTACH = `// The Polare theme's live tach (GLSL ES 1.00), layout made by tools/gen_polare.py over the owner's artwork (the
+// plate pictures): the rev band (blue to the revs, the red zone dim until the revs reach it, all red at the shift flash),
+// the needle, the gear's oval (red at the flash), and the speed sweep: the speed ring's ticks and glow are dimmed past
+// the speed, with a bright marker at it (the bezel stays lit). The geometry is the artwork's, in panel px (u_org: this
+// layer's corner); angles in degrees clockwise from 3 o'clock, y down.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_spd;      // the speed's angle on the ring (degrees), below 0: unknown; 0, 0, 0
+
+const vec2 RC = vec2(960.0, 321.33);       // the rev ring's centre
+const vec2 SC = vec2(960.0, 337.70);       // the speed ring's centre
+const float R0 = 186.0, RK = 168.0;        // the rev scale: 0 at 186 degrees, 168 degrees to 8000
+const vec3 RED = vec3(0.94, 0.086, 0.063);
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+float ang(vec2 q) { float a = degrees(atan(q.y, q.x)); if (a < 90.0) a += 360.0; return a; }   // 90 .. 450
+float ringR(float a) {                     // the speed ring's tick radius by angle (it is not quite round)
+    float t = abs(a - 270.0);
+    if (t < 23.1) return mix(293.3, 297.7, t / 23.1);
+    if (t < 44.8) return mix(297.7, 303.5, (t - 23.1) / 21.7);
+    if (t < 65.0) return mix(303.5, 300.7, (t - 44.8) / 20.2);
+    if (t < 84.5) return mix(300.7, 293.3, (t - 65.0) / 19.5);
+    return mix(293.3, 279.6, clamp((t - 84.5) / 20.8, 0.0, 1.0));
+}
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    bool flash = u_shift.y > 0.5;
+    // the speed sweep
+    vec2 qs = px - SC;
+    float rs = length(qs), asp = ang(qs), rt = ringR(asp);
+    if (u_spd.x >= 0.0 && px.y < 451.0) {
+        float band = clamp((rs - (rt - 9.0)) / 2.5, 0.0, 1.0) * clamp((rt + 15.0 - rs) / 4.5, 0.0, 1.0);
+        over(c, al, vec3(0.0), 0.70 * band * clamp((asp - u_spd.x) / 1.2, 0.0, 1.0));
+        float dq = (asp - u_spd.x) / 0.75;
+        float tip = exp(-dq * dq) * clamp((rs - (rt - 14.0)) / 2.5, 0.0, 1.0) * clamp((rt + 12.0 - rs) / 2.5, 0.0, 1.0);
+        float dg = (asp - u_spd.x) / 2.4, dr = (rs - rt) / 14.0;
+        over(c, al, vec3(0.6, 0.8, 1.0), 0.35 * exp(-dg * dg) * exp(-dr * dr));
+        over(c, al, vec3(1.0), tip);
+    }
+    // the rev band
+    vec2 q = px - RC;
+    float d = length(q), a = ang(q);
+    float f = (a - R0) / RK;                                   // 0 .. 1 along the scale
+    float radial = clamp((d - 174.3) / 4.0, 0.0, 1.0) * clamp((204.4 - d) / 2.0, 0.0, 1.0);
+    float t = clamp((d - 174.3) / 30.0, 0.0, 1.0);
+    float rev = u_rev.w;
+    if (radial > 0.0 && f >= 0.0 && f <= 1.004) {
+        float da = RK / 0.7;                                   // one degree of anti-aliasing, in scale fractions
+        float lit = clamp((min(rev, 0.875) - f) * da, 0.0, 1.0);
+        vec3 k = flash ? mix(vec3(0.745, 0.055, 0.047), vec3(1.0, 0.275, 0.22), t) : mix(vec3(0.031, 0.353, 0.941), vec3(0.275, 0.843, 1.0), t);
+        if (f < 0.875) over(c, al, k, radial * lit * (0.35 + 0.65 * t * sqrt(t)));
+        else over(c, al, RED, radial * (0.28 + 0.72 * clamp((rev - f) * da, 0.0, 1.0)) * (0.55 + 0.45 * t));
+    }
+    // the gear's oval
+    vec2 e = (px - vec2(960.0, 437.2)) / vec2(69.0, 33.6);
+    float el = length(e), ew = 3.2 / 50.0;
+    over(c, al, flash ? vec3(1.0, 0.19, 0.157) : vec3(0.96, 0.97, 0.99), clamp((ew - abs(el - 1.0)) / (1.0 / 50.0) + 0.5, 0.0, 1.0));
+    // the needle: a red wedge from the centre disc's edge to just short of the ticks
+    float an = radians(R0 + clamp(rev, 0.0, 1.0) * RK);
+    vec2 dir = vec2(cos(an), sin(an));
+    float along = dot(q, dir), side = dot(q, vec2(-dir.y, dir.x));
+    float hw = mix(7.0, 0.9, clamp((along - 115.0) / 74.0, 0.0, 1.0));
+    float nd = clamp(along - 115.0 + 0.5, 0.0, 1.0) * clamp(189.0 - along + 0.5, 0.0, 1.0) * clamp(hw - abs(side) + 0.5, 0.0, 1.0);
+    over(c, al, side < -hw * 0.25 ? vec3(1.0, 0.28, 0.235) : vec3(0.88, 0.086, 0.07), nd);
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+const POBARS = `// The Polare theme's bars (GLSL ES 1.00), tools/gen_polare.py: up to three glossy slanted bars, each lit to its
+// reading in cyan with joined segments and a thin frame, red from its warning level up; mode 1 (the fuel) starts with a
+// low red step and is red up to its reserve. And the shift cue: the red light in the chevron beside the gauges flares at
+// the shift flash (u_side: 1 the left chevron, 2 the right, 0 none). Panel px through u_org.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, the side, 0
+uniform vec4 u_b0;       // bar: x0, x1, y0 (panel px), the reading 0..1 (below 0: unknown)
+uniform vec4 u_b1;
+uniform vec4 u_b2;
+uniform vec4 u_cfg0;     // bar: height, slant px, segments, the mode (0 plain, 1 fuel)
+uniform vec4 u_cfg1;
+uniform vec4 u_cfg2;
+uniform vec4 u_warn;     // the three warning levels 0..1 (over 1: none), 0
+uniform vec2 u_shift;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+
+void bar(vec2 px, vec4 b, vec4 cfg, float warn, inout vec3 c, inout float al) {
+    float h = cfg.x, sl = cfg.y, x0 = b.x, x1 = b.y;
+    if (x1 <= x0) return;
+    float yy = px.y - b.z, v = clamp(yy / h, 0.0, 1.0);
+    float xs = px.x - sl * (1.0 - v);                       // slanted x: the top leans right
+    float u = (xs - x0) / (x1 - x0);
+    float inY = clamp(yy + 0.5, 0.0, 1.0) * clamp(h - yy + 0.5, 0.0, 1.0);
+    float inX = clamp(xs - x0 + 0.5, 0.0, 1.0) * clamp(x1 - xs + 0.5, 0.0, 1.0);
+    if (inY * inX <= 0.0) return;
+    float g = 1.0 - abs(v - 0.3) * 1.5;
+    vec3 cyan = vec3(0.04 + 0.235 * g, 0.55 + 0.314 * g, 1.0);
+    vec3 red = vec3(0.843 + 0.157 * g, 0.07 + 0.216 * g, 0.055 + 0.176 * g);
+    bool fuel = cfg.w > 0.5;
+    float val = clamp(b.w, 0.0, 1.0);
+    vec3 k = vec3(0.102, 0.114, 0.137);
+    if (b.w >= 0.0 && u <= val) k = (fuel ? u < 0.2 : u >= warn) ? red : cyan;
+    if (fuel && u < 0.1 && v < 0.5) { return; }             // the fuel's low first step
+    float w = 1.0 / cfg.z, lu = mod(u, w) * (x1 - x0);
+    if (u > w * 0.5 && lu < 1.6) k = vec3(0.016, 0.03, 0.063);   // the joints
+    float edge = min(min(yy, h - yy), min(xs - x0, x1 - xs));
+    if (edge < 1.0) k = mix(k, vec3(0.59, 0.63, 0.69), 0.8);     // the frame
+    over(c, al, k, inY * inX);
+}
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    if (u_shift.y > 0.5 && u_org.z > 0.5) {
+        float sx = u_org.z > 1.5 ? 1920.0 - px.x : px.x;
+        vec2 p = vec2(sx, px.y);
+        float d = min(seg(p, vec2(205.3, 270.9), vec2(164.6, 332.8)), seg(p, vec2(164.6, 332.8), vec2(189.3, 389.5)));
+        over(c, al, vec3(1.0, 0.1, 0.08), 0.85 * exp(-d * d / 260.0) + 0.6 * exp(-d * d / 16.0));
+    }
+    bar(px, u_b0, u_cfg0, u_warn.x, c, al);
+    bar(px, u_b1, u_cfg1, u_warn.y, c, al);
+    bar(px, u_b2, u_cfg2, u_warn.z, c, al);
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+module.exports = { potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
