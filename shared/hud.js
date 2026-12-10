@@ -166,6 +166,7 @@
  *             drawing, a layout's "flipX" / "flipY" swap again. g is averaged over 150 ms and a sample over 3 g is
  *             dropped (also for the tokens). The envelope and the bests (tokens, the page's G-meter tab) last until
  *             resetG(), the app's restart or the switch between demo and car data.
+ *             "showWhen" ("!bcAlt"): the meter draws nothing while it doesn't hold (Cromo's now playing in its place).
  *   revarc    effect layer (shaders.js revarc): a segmented rev arc, the Rally theme's: centre "center" [x, y] (layer px, may
  *             sit below the layer), outer radius "r", "band" px (40), "start" / "sweep" degrees clockwise from 12 o'clock,
  *             "segments" (30); colours, flash and scale as the shiftbar.
@@ -3991,8 +3992,12 @@ class HudApp {
             const max = this._gRange(w), step = max > 1.2 ? 0.5 : 0.25;
             const envKey = this.gEnvAt + '|' + S.join(',') + '|' + max;
             const tr = this.gTrail, trKey = tr.length ? qx + ',' + qy + '|' + tr[0][0] + '|' + tr.length + '|' + S.join(',') : 'none';
-            const key = qx + '|' + qy + '|' + max + '|' + envKey + '|' + trKey;
+            // "showWhen" (Cromo: "!bcAlt", now playing in its place): hidden, the meter gets a size of 0, so the
+            // shader draws nothing; shown again, the size, envelope and trail go again (their keys were cleared)
+            const on = this._shownNow(w);
+            const key = qx + '|' + qy + '|' + max + '|' + envKey + '|' + trKey + '|' + on;
             if (!force && key === x.last) return;
+            if (!on) { x.last = key; x.gMax = null; x.gEnvKey = null; x.gTrKey = null; x.c.uniform(x.ref, 'u_geo', [0, 0, 1, 0.25]); return; }
             x.last = key;
             const n = tr.length ? tr.length + 1 : 0;
             x.c.uniform(x.ref, 'u_dot', [qx, qy, n, x.w.envelope === false ? 0 : 1]);
