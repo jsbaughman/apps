@@ -4801,8 +4801,9 @@ void main() {
 
 const POTACH = `// The Polare theme's live tach (GLSL ES 1.00), layout made by tools/gen_polare.py over the owner's artwork (the
 // plate pictures): the rev band (blue to the revs, the red zone dim until the revs reach it, all red at the shift flash),
-// the needle, the gear's oval (red at the flash), and the speed sweep: the speed ring's ticks and glow are dimmed past
-// the speed, with a bright marker at it (the bezel stays lit). The geometry is the artwork's, in panel px (u_org: this
+// the needle, the gear's oval (red at the flash), and the speed sweep: a thin lit band on the speed ring's tick line
+// from 0 to the speed (icy blue, red past about 100 mph), the ticks dimmed past the speed up to the 200 tick (a thin
+// strip that keeps off the numbers), with a bright marker at the speed (the bezel stays lit). The geometry is the artwork's, in panel px (u_org: this
 // layer's corner); angles in degrees clockwise from 3 o'clock, y down.
 precision mediump float;
 varying vec2 v_uv;
@@ -4836,8 +4837,16 @@ void main() {
     vec2 qs = px - SC;
     float rs = length(qs), asp = ang(qs), rt = ringR(asp);
     if (u_spd.x >= 0.0 && px.y < 451.0) {
-        float band = clamp((rs - (rt - 9.0)) / 2.5, 0.0, 1.0) * clamp((rt + 15.0 - rs) / 4.5, 0.0, 1.0);
-        over(c, al, vec3(0.0), 0.70 * band * clamp((asp - u_spd.x) / 1.2, 0.0, 1.0));
+        float band = clamp((rs - (rt - 3.0)) / 1.5, 0.0, 1.0) * clamp((rt + 12.0 - rs) / 3.0, 0.0, 1.0) * clamp((376.8 - asp) / 0.8, 0.0, 1.0);   // ends at the 200 tick (375.3)
+        over(c, al, vec3(0.0), 0.88 * band * clamp((asp - u_spd.x) / 1.2, 0.0, 1.0));
+        // the lit sweep: a glowing band along the ring from 0 to the speed, blue on the left turning red on the right
+        float lit = clamp((u_spd.x - asp) / 1.2, 0.0, 1.0) * step(164.0, asp);
+        float sf = clamp((asp - 164.7) / 210.6, 0.0, 1.0);
+        vec3 sk = mix(vec3(0.62, 0.80, 0.98), vec3(1.0, 0.22, 0.16), smoothstep(0.42, 0.62, sf));
+        float dr2 = (rs - (rt + 2.0)) / 4.0;
+        float core = clamp((rs - (rt - 2.0)) / 1.5, 0.0, 1.0) * clamp((rt + 6.0 - rs) / 1.5, 0.0, 1.0);
+        over(c, al, sk, lit * clamp(0.35 * exp(-dr2 * dr2 * 0.5) + 0.7 * core, 0.0, 0.9));
+        over(c, al, mix(sk, vec3(1.0), 0.6), lit * 0.6 * exp(-dr2 * dr2 * 3.0));
         float dq = (asp - u_spd.x) / 0.75;
         float tip = exp(-dq * dq) * clamp((rs - (rt - 14.0)) / 2.5, 0.0, 1.0) * clamp((rt + 12.0 - rs) / 2.5, 0.0, 1.0);
         float dg = (asp - u_spd.x) / 2.4, dr = (rs - rt) / 14.0;
