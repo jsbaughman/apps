@@ -202,6 +202,19 @@ const THEMES = {
         hot: [255, 48, 40, 255], red8: [255, 48, 40, 255], cool: [200, 206, 218, 255], icon: [245, 248, 252, 255],
         numWhite: [245, 248, 252, 255],
     },
+    // Corsa (Cluster Themes Pro, layout corsa.json, tools/gen_corsa.py): the owner's artwork as the plate, an arched blue
+    // rev band with a red zone, a big red-ringed gear, white type.
+    corsa: {
+        name: 'Corsa',
+        fg: [246, 248, 252, 255], dim: [150, 200, 255, 255], track: [20, 40, 60, 255], arc: [10, 180, 248, 255],
+        glow: 0.9, stripe: false,
+        bar: { low: [10, 180, 248], mid: [10, 180, 248], high: [253, 34, 40], midAt: 'shift' },
+        rev: { from: [253, 34, 40], to: [253, 34, 40] },
+        bg: [0, 0, 0, 255], panel: [3, 8, 16, 255], line: [120, 190, 240, 255], head: [246, 248, 252, 255],
+        ink: [3, 5, 9, 255], soft: [246, 248, 252, 255], label: [246, 248, 252, 255], muted: [150, 200, 255, 255],
+        times: [246, 248, 252, 255], hot: [255, 38, 36, 255], red8: [255, 38, 36, 255], cool: [200, 206, 218, 255],
+        icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255],
+    },
     // Cromo (Cluster Themes Pro, layout cromo.json, tools/gen_cromo.py): five dials in polished dark chrome, a yellow needle,
     // yellow accents, white type.
     cromo: {

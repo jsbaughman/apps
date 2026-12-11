@@ -378,7 +378,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -929,9 +929,10 @@ class HudApp {
             // fuel and range (cauliflowermossgrape's live_data, MIT): litres (255 = none) and km (4095 = none)
             'de.bmw.infotainment.KombiIF': {
                 statusRangeTankStatus: (v) => {
-                    const f = v && v.fluidLevelFuelTank, r = v && v.range;
+                    const f = v && v.fluidLevelFuelTank, r = v && v.range, o = v && v.mileageKilometre;
                     this.fuelL = isNum(f) && f >= 0 && f < 255 ? f : null;
                     this.rangeKm = isNum(r) && r >= 0 && r < 4095 ? r : null;
+                    this.odoKm = isNum(o) && o >= 0 && o < 16777215 ? o : null;    // the odometer (km; live_data's "odo")
                 },
             },
             // tyre pressure and temperature per corner, in the car's own display units (_tyreBar / _tyreC).
@@ -1494,6 +1495,26 @@ class HudApp {
         const n = codes.length;
         while (codes.length < 32) { codes.push(-1); xs.push(1e5); }
         return { codes, xs, n };
+    }
+
+    /**
+     * A mask picture (hud/pics/<name>.json, one byte a pixel: { w, h, z }) as an R8 asset on a connection, kept like the
+     * glyph atlases (and counted with them); an effect layer samples it (Corsa's rev band outline). Null if refused.
+     */
+    _maskAsset(name, ci) {
+        const key = ci + ':mask:' + name;
+        if (this.atlases.has(key)) return this.atlases.get(key);
+        const p = hudData.json('pics/' + name + '.json') || {};
+        if (!(p.z && p.w && p.h)) { this.log.warn('mask "' + name + '": no picture'); return null; }
+        const buf = zlib.inflateSync(Buffer.from(p.z, 'base64'));
+        const c = this._clientAt(ci);
+        const ref = c.asset({ target: this.target, format: 'r8', w: p.w, h: p.h, sampling: 'bilinear' });
+        if (!ref) { this.log.warn('mask "' + name + '": asset refused (' + p.w + 'x' + p.h + ')'); return null; }
+        c.pixels(ref, null, buf.slice(0, p.w * p.h));
+        const a = { ref, c, ci, bytes: p.w * p.h * 2 };
+        this.atlases.set(key, a);
+        this.log.info('mask "' + name + '"' + (ci ? ' on connection ' + (ci + 1) : '') + ': ' + p.w + 'x' + p.h + ' R8 asset, ' + mib(a.bytes) + ' of pixel memory');
+        return a;
     }
 
     _atlasBytes() {
@@ -2260,6 +2281,27 @@ class HudApp {
                 if (tok === 'gFwd') return a + (v > 0 ? ' ACC' : ' BRK');
                 return a + ((v > 0) !== (this.setting('gFlipLat') === true) ? ' L' : ' R');
             }
+            case 'gAcc': case 'gBrk': case 'gLeft': case 'gRight': {
+                // one direction's g, 1 decimal, 0.0 while the car pulls the other way (Corsa's G-meter: speeding up on top)
+                const lat = tok === 'gLeft' || tok === 'gRight', v = this._raw(lat ? 'gLat' : 'gLong');
+                if (!isNum(v)) return '--';
+                const left = (v > 0) !== (this.setting('gFlipLat') === true);
+                const on = lat ? (tok === 'gLeft') === left : (tok === 'gAcc') === (v > 0);
+                return on ? Math.abs(v).toFixed(1) : '0.0';
+            }
+            case 'odo': {            // the odometer, 6 digits, in mi / km (KombiIF statusRangeTankStatus.mileageKilometre)
+                const km = isNum(this.odoKm) ? this.odoKm : this.car.data().demo ? 92 : null;
+                if (!isNum(km)) return '------';
+                const n = Math.floor(us ? km * 0.621371 : km);
+                return n > 999999 ? String(n) : ('00000' + n).slice(-6);
+            }
+            case 'gearPre': case 'gearPost': {
+                // the gears before / after the one now on R N 1 .. 7 (Corsa's strip round its big gear): "R" and "1234567"
+                // in N, "R N 12" and "4567" in 3; P or an unknown gear: everything after
+                const seq = ['R', 'N', '1', '2', '3', '4', '5', '6', '7'], i = seq.indexOf(this._token('gearnum'));
+                const part = tok === 'gearPre' ? (i < 0 ? [] : seq.slice(0, i)) : seq.slice(i + 1);
+                return part.reduce((t, g, k) => t + (k && !(/\d/.test(g) && /\d/.test(part[k - 1])) ? ' ' : '') + g, '');
+            }
             case 'gBest': return this.gBest.total > 0 ? this.gBest.total.toFixed(2) : '--';
             case 'gNow': { const la = this._raw('gLat'), lo = this._raw('gLong'); return isNum(la) || isNum(lo) ? Math.hypot(la || 0, lo || 0).toFixed(1) : '--'; }
             case 'gMax': return this._gRange(null).toFixed(1);
@@ -2751,11 +2793,12 @@ class HudApp {
         else if (w.type === 'icon' && w.icon === 'carTop') this._blit(x, null, paintCarTop(w.w, w.h));   // the tyre panel's car (car_top.js)
         else if (w.type === 'icon' && w.icon === 'carXray') this._blit(x, null, paintCarXray(w.w, w.h));   // Vetro's x-ray car
         else if (w.type === 'icon' && w.icon === 'hexaPanel') this._blit(x, null, paintHexaPanel(w.w, w.h, w.pts.map((p) => [p[0] - w.x, p[1] - w.y])));   // Hexa's HV panel
-        else if (w.type === 'icon' && w.icon === 'picture') this._blit(x, null, paintPicture(w.pic, w.w, w.h, w.flip === true));
+        else if (w.type === 'icon' && w.icon === 'picture' && !w.showWhen && !w.alt) this._blit(x, null, paintPicture(w.pic, w.w, w.h, w.flip === true));
         else if (w.type === 'icon' && (w.showWhen || w.alt)) {
+            // "alt" on a picture (Corsa's G-meter, its BC view the gauges): another picture in the same layer
             const a = this._alt(w), on = this._shownNow(a);
-            x.iconOn = on + '|' + a.icon + '|' + a.color;
-            this._blit(x, null, on ? paintIcon(a.icon, w.w, w.h, color(t, a.color || 'fg')) : Buffer.alloc(w.w * w.h * 4));
+            x.iconOn = on + '|' + a.icon + '|' + a.color + '|' + a.pic;
+            this._blit(x, null, !on ? Buffer.alloc(w.w * w.h * 4) : a.icon === 'picture' ? paintPicture(a.pic, w.w, w.h, a.flip === true) : paintIcon(a.icon, w.w, w.h, color(t, a.color || 'fg')));
         }
         else if (w.type === 'icon') this._blit(x, null, paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')));
         if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'gdash' || w.type === 'adash' || w.type === 'rdash' || w.type === 'gibase' || w.type === 'robase') this._dashLook(x);
@@ -2995,6 +3038,32 @@ class HudApp {
             c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
             c.uniform(ref, 'u_shift', [0, 0]);
             c.uniform(ref, 'u_spd', [-1, 0, 0, 0]);
+        } else if (w.type === 'cotach') {
+            // Corsa's rev band over the artwork (tools/gen_corsa.py): the geometry is the shader's own, in panel px; "mask":
+            // the band's outline, an R8 picture (hud/pics) at half this layer's size, bound to u_mask
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            const m = this._maskAsset(w.mask, x.ci);
+            if (m) c.bind(ref, 'u_mask', m.ref);
+        } else if (w.type === 'cobars') {
+            // Corsa's BC view gauges: "bars" (2: { x0, x1, y, signal, min, max, warn }) on the panel, "cfg" [height, slant,
+            // segments, gap]; "showWhen" ("bcAlt"): hidden, the bars moved off the layer
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            c.uniform(ref, 'u_cfg', w.cfg);
+            c.uniform(ref, 'u_b0', [0, 0, -1000, -1]);
+            c.uniform(ref, 'u_b1', [0, 0, -1000, -1]);
+            c.uniform(ref, 'u_warn', [2, 2, 0, 0]);
+        } else if (w.type === 'cotyre') {
+            // Corsa's tyres: "mask" the wheels' shading (R8, this layer's size), "mid" [x, y] the car's middle on the panel,
+            // "low" bar (green at or over it, red under)
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_mid', [w.mid[0] - w.x, w.mid[1] - w.y]);
+            c.uniform(ref, 'u_tyre', [-1, -1, -1, -1]);
+            const m = this._maskAsset(w.mask, x.ci);
+            if (m) c.bind(ref, 'u_mask', m.ref);
         } else if (w.type === 'pobars') {
             // Polare's bars: "bars" (up to 3: { x0, x1, y, h, slant, segs, signal, min, max, warn, fuel }) on the panel,
             // "side" 1 / 2: the left / right chevron's shift flare
@@ -3733,7 +3802,7 @@ class HudApp {
         if (w.type === 'vdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(VDASH_RPM)]]; }
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
-        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         if (w.type === 'ropod') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Hexa: the last pull's peak and its fade, then the revs
         if (w.type === 'hdash') { const rv = f(w.ang[2] * 1000), pv = this._revPeak(Date.now(), rv, HEXA_PEAK_HOLD); return ['u_rev', [pv[0], pv[1], 0, rv]]; }
@@ -3971,10 +4040,11 @@ class HudApp {
             this._blitDiff(x, buf);
         } else if (w.type === 'icon' && (w.showWhen || x.w.alt)) {
             // an icon with "showWhen" or "alt" (Pista's left panel: a reading's icon or the note): painted or cleared as it changes
-            const on = this._shownNow(w), key = on + '|' + w.icon + '|' + w.color;
+            const on = this._shownNow(w), key = on + '|' + w.icon + '|' + w.color + '|' + w.pic;
             if (!force && key === x.iconOn) return;
             x.iconOn = key;
-            this._blit(x, null, on ? paintIcon(w.icon, w.w, w.h, color(this.theme, w.color || 'fg')) : Buffer.alloc(w.w * w.h * 4));
+            this._blit(x, null, !on ? Buffer.alloc(w.w * w.h * 4) : w.icon === 'picture' ? paintPicture(w.pic, w.w, w.h, w.flip === true)
+                : paintIcon(w.icon, w.w, w.h, color(this.theme, w.color || 'fg')));
         } else if (w.type === 'badge') {
             if (!force && now - x.lastPaint < TEXT_MS) return;
             const s = (w.navHide && this.navShown) || (w.tone === 'demo' && !(this.demo && this.demo.playing())) ? '' : this._resolve(w.text);
@@ -4192,6 +4262,23 @@ class HudApp {
             x.last = key;
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0 - w.x, b.x1 - w.x, on ? b.y - w.y : -1000, bv[i]]));
             x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], wv[2], pv]);
+        } else if (w.type === 'cobars') {
+            // Corsa: the BC view's two readings and their warning levels, or hidden
+            const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, B = w.bars, on = this._shownNow(w);
+            const bv = B.map((b) => { const v = this._raw(b.signal); return isNum(v) ? q((v - b.min) / (b.max - b.min)) : -1; });
+            const wv = B.map((b) => { const l = b.warn ? Number(this.setting(b.warn)) : 0; return l > 0 ? q((l - b.min) / (b.max - b.min)) : 2; });
+            const key = bv.concat(wv, [on]).join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0, b.x1, on ? b.y : -1000, bv[i]]));
+            x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], 0, 0]);
+        } else if (w.type === 'cotyre') {
+            // Corsa: each tyre at or over "low" bar (1), under it (0), no reading (-1)
+            const lo = w.low || 2.07, s = TYRE_CORNERS.map((k) => { const p = this.tyres.p[k]; return isNum(p) ? (p >= lo ? 1 : 0) : -1; });
+            const key = s.join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_tyre', s);
         } else if (w.type === 'potach') {
             // Polare: the speed's angle on the ring, between the artwork's tick angles (the ring's scale is in mph)
             const sp = this._raw('speed'), T = w.ticks, mx = w.speedMax || 200;
