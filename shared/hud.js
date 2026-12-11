@@ -509,6 +509,7 @@ const HV_SOC = { ecu: 0x07, did: 'DDBC', bytes: 2, at: 0, factor: 0.1, offset: 0
 // signal is litres only. Whether BMW engine units answer it is not known yet (Nov 11 2026): without an answer the
 // gauge falls back to litres / the "tankLitres" setting.
 const FUEL_OBD = { obd: '2F', bytes: 1, at: 0, factor: 100 / 255, offset: 0, min: 0, max: 100, timeoutMs: 1000 };
+const VIN_FIRST_MS = 1000, VIN_RETRY_MS = [3000, 5000, 10000, 30000];   // a licensed app's VIN read (_vinProbe): first ask, then the waits after a miss
 const FUEL_EVERY_MS = 10000, FUEL_RETRY_MS = 300000, FUEL_STALE_MS = 60000;
 const HV_EVERY_MS = 5000, HV_RETRY_MS = 60000, HV_STALE_MS = 20000;
 // The electric range ("evRange"): the charge times km per % of it, learned from this car's electric driving (engine off,
@@ -665,6 +666,8 @@ class HudApp {
         this.needsOilP = false;          // a shown widget uses the oil pressure
         this.layoutPicks = {};           // the layout's "picks": what a bar with "pick" shows per setting value
         this.hvSoc = null; this.hvSocAt = 0;  // %, a plug-in hybrid's battery charge (HV_SOC)
+        this.licenseFile = path.join(ctx.dataDir || '.', 'license.json');   // a licensed app: the VIN licensed last time (_licenseCached)
+        if (this.config.license) this._licenseCached();
         this.evFile = path.join(ctx.dataDir || '.', 'evrange.json');
         this.ev = { km: 0, pct: 0 };         // electric driving learned: km, % of charge it used
         try { const e = JSON.parse(fs.readFileSync(this.evFile, 'utf8')); if (isNum(e.km) && isNum(e.pct)) this.ev = { km: e.km, pct: e.pct }; } catch (e) { /* none yet */ }
@@ -1224,11 +1227,15 @@ class HudApp {
     /**
      * A licensed app (config.license: Cluster Themes Pro): the car's VIN, read over the read-only link (UDS 22 F190 from
      * the engine unit, then the body unit BDC 0x40, then OBD 09 02), checked against the app's licenses.js (license.js).
-     * Asked 5 s after start and every 30 s until a VIN comes (the units may still be asleep). Until then, and when this
-     * car has no licence, nothing is drawn (_layoutName). BENCH_VIN stands in for the car on the bench.
+     * Asked 1 s after start, then after 3, 5 and 10 s, then every 30 s until a VIN comes (the units may still be asleep
+     * at power-up). A VIN that checked out before is kept in data/license.json and draws at once on the next start
+     * (_licenseCached): the probe then only confirms it, and a different VIN or a withdrawn licence turns it off again.
+     * Until then, and when this car has no licence, nothing is drawn (_layoutName). BENCH_VIN stands in for the car on
+     * the bench.
      */
     _vinProbe(link, dmeEcu) {
-        if (this.vin) return;
+        if (this.vinConfirmed) return;
+        this.vinTries = (this.vinTries || 0) + 1;
         const tries = [['DME 22 F190', () => link.read(dmeEcu, 0xF190, 3000)],
             ['BDC 22 F190', () => link.read(0x40, 0xF190, 3000)],
             ['DME OBD 09 02', () => link.physical(dmeEcu, 0x09, [0x02], 3000, (u) => u[0] === 0x49 || (u[0] === 0x7F && u[1] === 0x09))]];
@@ -1247,10 +1254,13 @@ class HudApp {
                 break;
             }
             if (!vin) {
-                if (!this.vinMissLogged) { this.vinMissLogged = true; this.log.info('licence: the VIN is not readable yet (' + out.join('; ') + '), asked again every 30 s'); }
-                this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, dmeEcu)), 30000);
+                const wait = VIN_RETRY_MS[Math.min(this.vinTries - 1, VIN_RETRY_MS.length - 1)];
+                if (!this.vinMissLogged) { this.vinMissLogged = true; this.log.info('licence: the VIN is not readable yet (' + out.join('; ') + '), asked again in ' + (wait / 1000) + ' s and then every 30 s'); }
+                this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, dmeEcu)), wait);
                 return;
             }
+            this.vinConfirmed = true;
+            if (vin === this.vin && this.licensed === true) { this.log.info('licence: VIN ...' + vin.slice(-4) + ' (' + from + ') confirms the saved licence'); return; }
             this.vin = vin;
             this._licenseCheck(from);
         })().catch((e) => this.log.info('licence: VIN check failed (' + (e && e.message || e) + ')'));
@@ -1264,7 +1274,30 @@ class HudApp {
         this.licensed = license.check(L, this.vin, table);
         const tail = this.vin.slice(-4);
         this.log.info('licence: VIN ...' + tail + ' (' + from + ') ' + (this.licensed ? 'is licensed' : 'has no licence for ' + L.product));
+        // the next start draws at once with this VIN (_licenseCached); a car without a licence keeps no file
+        try {
+            if (this.licensed) fs.writeFileSync(this.licenseFile, JSON.stringify({ vin: this.vin, at: Date.now() }));
+            else if (fs.existsSync(this.licenseFile)) fs.unlinkSync(this.licenseFile);
+        } catch (e) { this.log.warn('licence: ' + path.basename(this.licenseFile) + ': ' + e.message); }
         this._rebuild();
+    }
+
+    /**
+     * At start: the VIN that was licensed last time (data/license.json), checked against licenses.js again, so the theme
+     * draws right after power-up instead of after the first VIN read (which can take the units half a minute or more to
+     * answer). _vinProbe still reads the car's VIN and confirms it, or turns the theme off when it is another car's.
+     */
+    _licenseCached() {
+        const L = this.config.license;
+        if (!L || process.env.BENCH_VIN) return;
+        let o = null;
+        try { o = JSON.parse(fs.readFileSync(this.licenseFile, 'utf8')); } catch (e) { return; }      // none yet: wait for the VIN
+        let table = {};
+        try { table = require('./licenses'); } catch (e) { return; }
+        if (!o || typeof o.vin !== 'string' || !license.check(L, o.vin, table)) { this.log.info('licence: the saved VIN has no licence now, reading the car\'s'); return; }
+        this.vin = license.clean(o.vin);
+        this.licensed = true;
+        this.log.info('licence: VIN ...' + this.vin.slice(-4) + ' licensed last time, drawing now; confirming with the car');
     }
 
     /** One line for the page: the licence of this car, or null when the app needs none. */
@@ -1293,7 +1326,7 @@ class HudApp {
             tuneLink = link;
             Promise.resolve().then(() => link.init()).catch((e) => this.log.info('engine unit link not available: ' + (e && e.message || e)));
             rd = new DidReader(link, { ecu: (dme && dme.ecu) || 18 });
-            if (this.config.license) this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, (dme && dme.ecu) || 18)), 5000);
+            if (this.config.license) this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, (dme && dme.ecu) || 18)), VIN_FIRST_MS);
         } catch (e) { this.log.info('engine unit boost off: ' + (e && e.message || e)); return; }
         this.dmeTimer = setInterval(() => this._guard('engine unit boost', () => {
             const now = Date.now();
