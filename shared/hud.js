@@ -465,7 +465,9 @@ const G_SECTORS = 48, G_SPREAD = 3, G_TRAIL = 16;
 const G_ENV_TEX = 64;                   // the envelope asset's width (R8, 64 x 1; sectors in texels 0..47)
 // warnings (page.js Alerts): a readout of oil / coolant / boost over its limit flashes in the shift red
 const WARN = { oil: 'warnOil', coolant: 'warnCoolant', boost: 'warnBoost', intake: 'warnIntake', oilP: 'warnOilP' };
-const WARN_LOW = { oilP: true };   // these warn UNDER their limit (oil pressure: only with the engine running)
+const WARN_LOW = { oilP: true };
+const DIM_LEAD_SLANT = 0.22;    // Corsa's italic digits lean about this much ("dimLead")
+const TYRE_LOW_BAR = 2.068;      // 30 psi: Corsa's tyres turn red under it ({{tyreLow:..}}, cotyre "low")   // these warn UNDER their limit (oil pressure: only with the engine running)
 const WARN_FLASH_MS = 300;
 // a tile's bar (the Dyno theme's "tiles") per sensor (sensors.js id): the raw reading (hud _raw) between min and
 // max, "z" for a zoned bar (blue, dark blue, red past u_at); a sensor not here has no bar. rpm runs to the bar max.
@@ -731,7 +733,11 @@ class HudApp {
         this.mapShown = false;           // "mapUp" when the layout was built (or last opened / closed, mapLive)
         // "bcAlt" (not saved): each BC press on the left stalk flips it, in a layout that uses it (Pista's left panel:
         // the readings or now playing); back off when another layout is built. bc_button.js
+        // A layout that also uses "bc2" has three views the presses cycle through: usual, "bcAlt", "bc2" (Corsa's G-meter,
+        // boost + oil temp, coolant + oil pressure); "bcAlt" is on in the second view only
         this.bcAlt = false;
+        this.bcView = 0;                 // 0 the usual view, 1 "bcAlt", 2 "bc2"
+        this.bcViews = 2;
         this.bcLayout = false;           // the active layout has a widget shown or hidden by "bcAlt"
         this.bc = new BcButton(() => this._guard('bc', () => this._bcPress()));
         this.mapWin = null;              // the layout's widget with the map window
@@ -912,6 +918,7 @@ class HudApp {
         if (key === 'mapHere') return !!this.mapLayout && this.setting('mapUp');
         // "bcAlt": not saved, flipped by the BC button on the left stalk (the layout's other view, Pista's now playing)
         if (key === 'bcAlt') return this.bcAlt === true;
+        if (key === 'bc2') return this.bcView === 2;
         // "uTemp" / "uPress": not saved, 'us' or 'metric' for temperatures / pressures as the readings show them (the
         // Temperature and Pressure settings, "Match speed" following Units): the gauges' scale numbers toggle on these
         if (key === 'uTemp') return this._us('temp') ? 'us' : 'metric';
@@ -2211,6 +2218,8 @@ class HudApp {
             if (kind === 'slotSuffix') return sn && sn.suffix ? sn.suffix : '';
         }
         if (tok.indexOf('tyreP:') === 0) { const v = this._tyre('p', tok.slice(6)); return isNum(v) ? (usP ? fix(v * 14.5038, 0) : fix(v, 1)) : '--'; }
+        // Corsa: a tyre's pressure with its unit only while it is under TYRE_LOW_BAR (30 psi, the car's tyre turning red), else ''
+        if (tok.indexOf('tyreLow:') === 0) { const v = this._tyre('p', tok.slice(8)); return isNum(v) && v < TYRE_LOW_BAR ? (usP ? fix(v * 14.5038, 0) + ' psi' : fix(v, 1) + ' bar') : ''; }
         if (tok.indexOf('tyreT:') === 0) { const v = this._tyre('t', tok.slice(6)); return isNum(v) ? String(Math.round(usT ? v * 9 / 5 + 32 : v)) : '--'; }
         switch (tok) {
             case 'u:pressure': return usP ? 'psi' : 'bar';
@@ -2242,6 +2251,12 @@ class HudApp {
             case 'oil': case 'coolant': { const v = this._raw(tok); return fix(isNum(v) ? (usT ? v * 9 / 5 + 32 : v) : v, 0); }
             case 'boost': { const v = this._raw('boost'); return usP ? fix(isNum(v) ? v * 14.5038 : v, 1) : fix(v, 2); }
             case 'oilP': { const v = this._raw('oilP'); return usP ? fix(isNum(v) ? v * 14.5038 : v, 0) : fix(v, 1); }
+            case 'oilPRun': {                   // Corsa: oil pressure with its unit, '' until the engine runs (over 500 rpm)
+                const r = this._raw('rpm');
+                if (!(isNum(r) && r > 500)) return '';
+                const v = this._raw('oilP');
+                return (usP ? fix(isNum(v) ? v * 14.5038 : v, 0) : fix(v, 1)) + ' ' + (usP ? 'psi' : 'bar');
+            }
             case 'u:boost': return usP ? 'PSI' : 'BAR';
             case 'u:boostLc': return usP ? 'psi' : 'bar';
             case 'holiday': return this.theme.greeting || '';
@@ -2546,9 +2561,12 @@ class HudApp {
         // "mapLive" holds only while nothing else changes with the map (a widget toggled on mapUp needs the rebuild)
         this.mapLive = layout.mapLive === true && !layout.widgets.some((w) => typeof w.toggle === 'string' && w.toggle.indexOf('mapUp') >= 0);
         this._wazeWant();
-        this.bcLayout = layout.widgets.some((w) => (typeof w.showWhen === 'string' && w.showWhen.indexOf('bcAlt') >= 0)
-            || (w.alt && JSON.stringify(w.alt).indexOf('bcAlt') >= 0));
-        if (!this.bcLayout) this.bcAlt = false;          // a press in another theme doesn't carry over
+        const bcUses = (k) => layout.widgets.some((w) => (typeof w.showWhen === 'string' && w.showWhen.indexOf(k) >= 0)
+            || (w.alt && JSON.stringify(w.alt).indexOf(k) >= 0));
+        this.bcLayout = bcUses('bcAlt');
+        const views = this.bcLayout && bcUses('bc2') ? 3 : 2;
+        if (!this.bcLayout || views !== this.bcViews) { this.bcAlt = false; this.bcView = 0; }   // a press in another theme doesn't carry over
+        this.bcViews = views;
         this.layoutSlots = layout.slots || [];
         this.layoutPicks = layout.picks || {};
         this.layoutTheme = layout.theme && THEMES[layout.theme] ? layout.theme : null;
@@ -3716,14 +3734,46 @@ class HudApp {
     }
 
     /**
+     * "dimLead": a role: a left-aligned text's leading zeros (an odometer's 000057) in that colour, the rest as usual. Drawn
+     * twice and joined at the zeros' end, the join leaning with the italic (DIM_LEAD_SLANT px per px of height).
+     */
+    _dimLead(w, s, opts, buf) {
+        const m = /^0+(?=\d)/.exec(s);
+        if (!m || w.align !== 'left') return buf;
+        const dim = cachedText(w.w, w.h, s, Object.assign({}, opts, { color: color(this.theme, w.dimLead), color2: null }));
+        const out = Buffer.from(buf), base = textRaster.loadFont(opts.font).metrics.baseline + (opts.offsetY || 0);
+        const xb = (opts.x || 0) + textRaster.measure(m[0], opts.font, w.spacing) - 1;
+        for (let y = 0; y < w.h; y++) {
+            const edge = Math.max(0, Math.min(w.w, Math.round(xb + (base - y) * DIM_LEAD_SLANT)));
+            dim.copy(out, y * w.w * 4, y * w.w * 4, (y * w.w + edge) * 4);
+        }
+        return out;
+    }
+
+    /**
+     * "below": { "signal": raw id, "levels": [[limit, role], ...] }: the role of the lowest limit the signal is under (Corsa's
+     * miles to empty: amber under 80.5 km, red under 40.2), else null; no reading: null.
+     */
+    _belowRole(w) {
+        const b = w.below;
+        if (!b || !Array.isArray(b.levels)) return null;
+        const v = this._raw(b.signal);
+        if (!isNum(v)) return null;
+        let role = null, lim = Infinity;
+        b.levels.forEach((l) => { if (v < l[0] && l[0] < lim) { lim = l[0]; role = l[1]; } });
+        return role;
+    }
+
+    /**
      * A BC press on the left stalk (bc_button.js): in a layout that uses "bcAlt", flip it and repaint what it shows or hides
      * at once (texts, icons, effects with "showWhen"); nothing is made or dropped, so it is quick on the car. Elsewhere
      * nothing (the cluster's own BC step still happens either way).
      */
     _bcPress() {
         if (!this.bcLayout) { this.log.info('BC pressed (this theme does nothing with it)'); return; }
-        this.bcAlt = !this.bcAlt;
-        this.log.info('BC pressed: ' + (this.bcAlt ? 'the other view' : 'back to the usual view'));
+        this.bcView = (this.bcView + 1) % this.bcViews;
+        this.bcAlt = this.bcView === 1;
+        this.log.info('BC pressed: ' + (this.bcView ? 'view ' + (this.bcView + 1) + ' of ' + this.bcViews : 'back to the usual view'));
         if (!this.client.ready) return;
         const now = Date.now();
         this.widgets.forEach((x) => {
@@ -3742,6 +3792,8 @@ class HudApp {
         if (typeof sw === 'string' && sw.indexOf('&') > 0) return sw.split('&').every((p) => this._shownNow({ showWhen: p }));   // "a&b": both
         if (sw === 'bcAlt') return this.bcAlt === true;
         if (sw === '!bcAlt') return this.bcAlt !== true;
+        if (sw === 'bc2') return this.bcView === 2;
+        if (sw === '!bc2') return this.bcView !== 2;
         if (sw === 'media') return this._mediaOn();
         if (sw === '!media') return !this._mediaOn();
         if (sw === 'mapUp') return this.setting('mapUp') === true;
@@ -4023,6 +4075,7 @@ class HudApp {
             // "litBand" [from, to] rpm: the colour "litColor" while the revs are in that band (Aero's scale numbers)
             if (w.litBand) { const r = isNum(this.rpmF) ? this.rpmF : this._raw('rpm'); if (isNum(r) && r >= w.litBand[0] && r < w.litBand[1]) role = w.litColor || 'fg'; }
             role = smartTemps.role(this, w, role);       // temperature bands (cold, warming, hot), outside ice
+            role = this._belowRole(w) || role;           // "below": a colour under a level (Corsa's range: amber, then red)
             // over its warning limit: the value flashes in the shift red
             // ("warnFlash": false: not on a tile that turns red itself, the Dyno theme's)
             if (w.warnFlash !== false && this._warning(w) && Math.floor(now / WARN_FLASH_MS) % 2 === 0) role = 'hot';
@@ -4050,15 +4103,17 @@ class HudApp {
                 color2: w.color2 && role !== 'hot' ? color(this.theme, w.color2) : null,
                 glow: w.glow ? this.theme.glow : 0,
             };
-            const buf = cachedText(w.w, w.h, s, opts);
+            let buf = cachedText(w.w, w.h, s, opts);
+            if (w.dimLead) buf = this._dimLead(w, s, opts, buf);
             this._blitDiff(x, buf);
-        } else if (w.type === 'icon' && (w.showWhen || x.w.alt)) {
-            // an icon with "showWhen" or "alt" (Pista's left panel: a reading's icon or the note): painted or cleared as it changes
-            const on = this._shownNow(w), key = on + '|' + w.icon + '|' + w.color + '|' + w.pic;
+        } else if (w.type === 'icon' && (w.showWhen || x.w.alt || w.below)) {
+            // an icon with "showWhen" or "alt" (Pista's left panel: a reading's icon or the note): painted or cleared as it changes;
+            // with "below" (Corsa's fuel pump) recoloured as its signal crosses a level
+            const on = this._shownNow(w), role = this._belowRole(w) || w.color || 'fg', key = on + '|' + w.icon + '|' + role + '|' + w.pic;
             if (!force && key === x.iconOn) return;
             x.iconOn = key;
             this._blit(x, null, !on ? Buffer.alloc(w.w * w.h * 4) : w.icon === 'picture' ? paintPicture(w.pic, w.w, w.h, w.flip === true)
-                : paintIcon(w.icon, w.w, w.h, color(this.theme, w.color || 'fg')));
+                : paintIcon(w.icon, w.w, w.h, color(this.theme, role)));
         } else if (w.type === 'badge') {
             if (!force && now - x.lastPaint < TEXT_MS) return;
             const s = (w.navHide && this.navShown) || (w.tone === 'demo' && !(this.demo && this.demo.playing())) ? '' : this._resolve(w.text);
@@ -4279,7 +4334,8 @@ class HudApp {
         } else if (w.type === 'cobars') {
             // Corsa: the BC view's two readings and their warning levels, or hidden
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, B = w.bars, on = this._shownNow(w);
-            const bv = B.map((b) => { const v = this._raw(b.signal); return isNum(v) ? q((v - b.min) / (b.max - b.min)) : -1; });
+            const rpm = this._raw('rpm'), running = isNum(rpm) && rpm > 500;    // a bar with "run": empty until the engine runs (oil pressure)
+            const bv = B.map((b) => { const v = this._raw(b.signal); return isNum(v) && (!b.run || running) ? q((v - b.min) / (b.max - b.min)) : -1; });
             const wv = B.map((b) => { const l = b.warn ? Number(this.setting(b.warn)) : 0; return l > 0 ? q((l - b.min) / (b.max - b.min)) : 2; });
             const key = bv.concat(wv, [on]).join('|');
             if (!force && key === x.last) return;
