@@ -214,6 +214,7 @@ const THEMES = {
         ink: [3, 5, 9, 255], soft: [246, 248, 252, 255], label: [246, 248, 252, 255], muted: [150, 200, 255, 255],
         times: [246, 248, 252, 255], hot: [255, 38, 36, 255], red8: [255, 38, 36, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255],
+        amber: [255, 170, 30, 255], odoDim: [70, 98, 130, 255],   // low fuel; the odometer's leading zeros
     },
     // Cromo (Cluster Themes Pro, layout cromo.json, tools/gen_cromo.py): five dials in polished dark chrome, a yellow needle,
     // yellow accents, white type.
