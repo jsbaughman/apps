@@ -328,6 +328,17 @@ function paintPicture(name, w, h, flip) {
     PICS[key] = out;
     return out;
 }
+/**
+ * An own picture layer (icon "picture", no "alt" / "showWhen") whose hud/pics file is smaller than the widget's box: the
+ * image is the picture's own size and cluster-render scales it into the box (bilinear), so it costs only its own pixels
+ * of the 16 MiB (Corsa's side plates, 1.7.1). Null when the picture is the box's size or missing.
+ */
+function picImage(w) {
+    if (w.type !== 'icon' || w.icon !== 'picture' || w.alt || w.showWhen || !w.pic) return null;
+    const p = hudData.json('pics/' + w.pic + '.json') || {};
+    if (!(p.w > 0 && p.h > 0) || (p.w === w.w && p.h === w.h)) return null;
+    return { iw: p.w, ih: p.h, sampling: 'bilinear' };
+}
 const { paintCarTop, paintCarXray, paintHexaPanel } = require('./car_top');
 const shaders = require('./shaders');
 const calibration = require('./calibration');
@@ -2624,7 +2635,7 @@ class HudApp {
         plan.forEach((e) => {
             if (e.kind === 'sheet') { sheets++; bytes += e.w * e.h * 4; px += e.w * e.h * 8; this._guard('sheet ' + e.members[0].id, () => this._createSheet(e)); }
             else {
-                if (IMAGE_TYPES[e.w.type]) { own++; px += e.w.w * e.w.h * 8; } else effects++;
+                if (IMAGE_TYPES[e.w.type]) { const im = picImage(e.w); own++; px += (im ? im.iw * im.ih : e.w.w * e.w.h) * 8; } else effects++;
                 this._guard('widget ' + e.w.id, () => this._create(e.w, null));
             }
         });
@@ -2752,7 +2763,7 @@ class HudApp {
         else {
             c = this._clientAt(this._connOf(w));
             const base = { target: this.target, klass: w.class || 'content', z: w.z || 0, x: w.x, y: w.y, w: w.w, h: w.h };
-            if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : null, base));
+            if (IMAGE_TYPES[w.type]) ref = c.image(Object.assign({ iw: w.w, ih: w.h }, w.type === 'nav' ? this._navImage(w) : picImage(w), base));
             else ref = c.effect(Object.assign({ fs: w.type === 'swatch' ? calibration.SWATCH : shaders[w.type] }, base));
             if (!ref) { this.log.warn('widget "' + w.id + '": layer refused'); return; }
             this.placed.push({ c, ref, x: w.x, y: w.y, w: w.w, h: w.h });
@@ -2793,7 +2804,10 @@ class HudApp {
         else if (w.type === 'icon' && w.icon === 'carTop') this._blit(x, null, paintCarTop(w.w, w.h));   // the tyre panel's car (car_top.js)
         else if (w.type === 'icon' && w.icon === 'carXray') this._blit(x, null, paintCarXray(w.w, w.h));   // Vetro's x-ray car
         else if (w.type === 'icon' && w.icon === 'hexaPanel') this._blit(x, null, paintHexaPanel(w.w, w.h, w.pts.map((p) => [p[0] - w.x, p[1] - w.y])));   // Hexa's HV panel
-        else if (w.type === 'icon' && w.icon === 'picture' && !w.showWhen && !w.alt) this._blit(x, null, paintPicture(w.pic, w.w, w.h, w.flip === true));
+        else if (w.type === 'icon' && w.icon === 'picture' && !w.showWhen && !w.alt) {
+            const im = sheet ? null : picImage(w);   // a picture stored smaller than its box: sent at its own size, scaled up
+            this._blit(x, null, im ? paintPicture(w.pic, im.iw, im.ih, w.flip === true) : paintPicture(w.pic, w.w, w.h, w.flip === true));
+        }
         else if (w.type === 'icon' && (w.showWhen || w.alt)) {
             // "alt" on a picture (Corsa's G-meter, its BC view the gauges): another picture in the same layer
             const a = this._alt(w), on = this._shownNow(a);
