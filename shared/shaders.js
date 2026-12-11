@@ -4799,6 +4799,144 @@ void main() {
 }
 `;
 
+const COBARS = `// The Corsa theme's BC view gauges (GLSL ES 1.00), tools/gen_corsa.py: two slanted bars of glass segments in the G-meter's
+// style (a pale blue rim, nothing inside until lit, a gap between segments), lit to the reading in the rev band's blue and red from the
+// warning level up. Panel px through u_org; a bar whose y is below -100 is hidden (the BC view is off).
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_b0;       // bar: x0, x1, y0 (panel px), the reading 0..1 (below 0: unknown)
+uniform vec4 u_b1;
+uniform vec4 u_cfg;      // height, slant px, segments, gap px
+uniform vec4 u_warn;     // the two warning levels 0..1 (over 1: none), 0, 0
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void bar(vec2 px, vec4 b, float warn, inout vec3 c, inout float al) {
+    float h = u_cfg.x, sl = u_cfg.y, n = u_cfg.z, gap = u_cfg.w;
+    float yy = px.y - b.z;
+    if (b.z < -100.0 || yy < -1.0 || yy > h + 1.0) return;
+    float v = clamp(yy / h, 0.0, 1.0);
+    float xs = px.x - sl * (1.0 - v);                       // slanted: the top leans right
+    float L = b.y - b.x, sw = L / n;
+    float u = (xs - b.x) / L;
+    if (u < -0.01 || u > 1.01) return;
+    float k = floor((xs - b.x) / sw), lx = xs - b.x - k * sw;
+    float e = min(min(yy, h - yy), min(lx - gap * 0.5, sw - gap * 0.5 - lx));   // px inside this segment
+    float inside = clamp(e + 0.5, 0.0, 1.0) * step(0.0, k) * step(k, n - 1.0);
+    if (inside <= 0.0) return;
+    float mid = (k + 0.5) / n;
+    bool lit = b.w >= 0.0 && mid <= b.w + 0.5 / n;
+    vec3 fill = vec3(0.02, 0.07, 0.13);
+    if (lit) {
+        fill = mid >= warn ? mix(vec3(1.0, 0.55, 0.5), vec3(0.95, 0.1, 0.1), smoothstep(0.0, 0.5, v))
+                           : mix(vec3(0.6, 0.88, 1.0), mix(vec3(0.04, 0.6, 0.98), vec3(0.0, 0.25, 0.85), v), smoothstep(0.0, 0.25, v));
+    }
+    if (lit) over(c, al, fill, inside);                      // an unlit segment is its rim alone, over the card
+    over(c, al, lit ? vec3(0.85, 0.96, 1.0) : vec3(0.45, 0.78, 0.96), inside * clamp(1.6 - e, 0.0, 1.0) * (lit ? 0.7 : 0.9));   // the rim
+}
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    bar(px, u_b0, u_warn.x, c, al);
+    bar(px, u_b1, u_warn.y, c, al);
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+const COTYRE = `// The Corsa theme's tyres (GLSL ES 1.00), tools/gen_corsa.py: the car's four wheels tinted green while their pressure is
+// at or over the layout's "low" (30 psi), red under it; a wheel without a reading keeps the artwork's white. The wheels'
+// shading is the R8 asset u_mask (this layer's size); which wheel by its quarter round u_mid.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_tyre;     // FL, FR, RL, RR: 1 at or over, 0 under, below 0 unknown
+uniform vec2 u_mid;      // the car's middle in this layer (px): left / right, front / rear
+uniform sampler2D u_mask;
+
+void main() {
+    float v = texture2D(u_mask, v_uv).r;
+    vec2 p = v_uv * u_size;
+    float s = p.y < u_mid.y ? (p.x < u_mid.x ? u_tyre.x : u_tyre.y) : (p.x < u_mid.x ? u_tyre.z : u_tyre.w);
+    if (v < 0.01 || s < -0.5) { gl_FragColor = vec4(0.0); return; }
+    vec3 k = s > 0.5 ? vec3(0.18, 0.92, 0.32) : vec3(1.0, 0.16, 0.13);
+    vec3 col = k * (0.45 + 0.6 * v) + vec3(1.0) * 0.28 * smoothstep(0.85, 1.0, v);
+    gl_FragColor = vec4(col, smoothstep(0.02, 0.25, v));
+}
+`;
+
+const COTACH = `// The Corsa theme's live rev band (GLSL ES 1.00), layout made by tools/gen_corsa.py over the owner's artwork (the
+// plate pictures, tools/gen_corsa_pics.py, which draws the band unlit with the same segments): the segments lit in blue
+// from 0 to the revs (red at the shift flash), a red marker at the revs, the red zone (6400 up) brighter where the revs
+// reach it. The band is an ellipse's ring: a pixel's phi (degrees, 0 at the top) and s (1 on the rim) place it; its
+// outline (the plates' notches) is the R8 asset u_mask, this layer at half size. Panel px through u_org.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform sampler2D u_mask;
+
+const vec2 C = vec2(948.13, 622.34);       // the rim's ellipse: centre, half axes (gen_corsa_pics.py's, shrunk by its FIT 0.97
+const vec2 A = vec2(916.19, 621.26);       // toward x 960, y 720)
+const float PHI0 = -70.9, K = 17.9375;     // 0 rpm (degrees), degrees per 1000 rpm
+const float RED = 6.4, SEG = 0.2;          // the red zone (thousands), a segment
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+vec3 blue(float u) {                       // the lit segment's colour, from its top (u 0) down
+    vec3 k = mix(vec3(0.60, 0.88, 1.0), vec3(0.04, 0.71, 0.97), smoothstep(0.05, 0.09, u));
+    k = mix(k, vec3(0.0, 0.59, 0.99), smoothstep(0.09, 0.35, u));
+    k = mix(k, vec3(0.0, 0.39, 0.98), smoothstep(0.35, 0.55, u));
+    k = mix(k, vec3(0.0, 0.22, 0.86), smoothstep(0.55, 0.8, u));
+    return mix(k, vec3(0.0, 0.13, 0.63), smoothstep(0.8, 1.0, u));
+}
+vec3 red(float u) {
+    vec3 k = mix(vec3(1.0, 0.62, 0.56), vec3(1.0, 0.25, 0.20), smoothstep(0.05, 0.09, u));
+    k = mix(k, vec3(1.0, 0.13, 0.12), smoothstep(0.09, 0.45, u));
+    return mix(k, vec3(0.55, 0.03, 0.06), smoothstep(0.6, 1.0, u));
+}
+
+void main() {
+    float cov = texture2D(u_mask, v_uv).r;
+    if (cov < 0.004) { gl_FragColor = vec4(0.0); return; }
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec2 n = (px - C) / A;
+    float s = length(n);
+    float phi = degrees(atan(n.x, -n.y));
+    float r = (phi - PHI0) / K;                                // thousands of rpm along the band
+    float rev = clamp(u_rev.w, 0.0, 1.0) * 8.0;
+    float st = 1.56833e-06 * phi * phi - 2.2784e-05 * phi + 0.975288;
+    float u = clamp((st - s) / 0.135, 0.0, 1.0);
+    float rad = radians(phi);
+    float lp = s * length(vec2(A.x * cos(rad), A.y * sin(rad)));   // px per radian along the band
+    float tip = radians((rev - r) * K) * lp;                  // px from here to the revs (> 0: lit)
+    bool flash = u_shift.y > 0.5;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    if (rev > 0.02) {
+        float lit = clamp(tip + 0.5, 0.0, 1.0);
+        if (r < RED) over(c, al, flash ? red(u) : blue(u), lit);
+        else over(c, al, mix(red(u), vec3(1.0, 0.78, 0.70), 0.32 * (1.0 - u)), lit);   // the red zone lit: hotter, paler on top
+        // the dividers over the lit part
+        float dd = radians((r / SEG - floor(r / SEG + 0.5)) * SEG * K) * lp;
+        over(c, al, vec3(0.012, 0.03, 0.055), lit * clamp(2.1 - abs(dd), 0.0, 1.0));
+        // the marker: a bright line just past the revs, red (white in the red zone)
+        vec3 mk = r < RED ? vec3(1.0, 0.16, 0.14) : vec3(1.0, 0.94, 0.90);
+        float m = clamp(tip + 4.5, 0.0, 1.0) * clamp(0.5 - tip, 0.0, 1.0);
+        over(c, al, mk, m);
+        over(c, al, mk, 0.35 * exp(-(tip + 2.0) * (tip + 2.0) / 18.0));
+    }
+    gl_FragColor = vec4(c, al * cov);
+}
+`;
+
 const POTACH = `// The Polare theme's live tach (GLSL ES 1.00), layout made by tools/gen_polare.py over the owner's artwork (the
 // plate pictures): the rev band (blue to the revs, the red zone dim until the revs reach it, all red at the shift flash),
 // the needle, the gear's oval (red at the flash), and the speed sweep: a thin lit band on the speed ring's tick line
@@ -4943,4 +5081,4 @@ void main() {
 }
 `;
 
-module.exports = { potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+module.exports = { cotach: COTACH, cobars: COBARS, cotyre: COTYRE, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
