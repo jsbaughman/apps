@@ -734,7 +734,8 @@ class HudApp {
         // "bcAlt" (not saved): each BC press on the left stalk flips it, in a layout that uses it (Pista's left panel:
         // the readings or now playing); back off when another layout is built. bc_button.js
         // A layout that also uses "bc2" has three views the presses cycle through: usual, "bcAlt", "bc2" (Corsa's G-meter,
-        // boost + oil temp, coolant + oil pressure); "bcAlt" is on in the second view only
+        // boost + oil temp, coolant + oil pressure), and "bc3" a fourth while its "bc3If" setting is on (Corsa: HV charge and
+        // electric range, "vetroHv"); "bcAlt" is on in the second view only
         this.bcAlt = false;
         this.bcView = 0;                 // 0 the usual view, 1 "bcAlt", 2 "bc2"
         this.bcViews = 2;
@@ -919,6 +920,7 @@ class HudApp {
         // "bcAlt": not saved, flipped by the BC button on the left stalk (the layout's other view, Pista's now playing)
         if (key === 'bcAlt') return this.bcAlt === true;
         if (key === 'bc2') return this.bcView === 2;
+        if (key === 'bc3') return this.bcView === 3;
         // "uTemp" / "uPress": not saved, 'us' or 'metric' for temperatures / pressures as the readings show them (the
         // Temperature and Pressure settings, "Match speed" following Units): the gauges' scale numbers toggle on these
         if (key === 'uTemp') return this._us('temp') ? 'us' : 'metric';
@@ -2564,8 +2566,10 @@ class HudApp {
         const bcUses = (k) => layout.widgets.some((w) => (typeof w.showWhen === 'string' && w.showWhen.indexOf(k) >= 0)
             || (w.alt && JSON.stringify(w.alt).indexOf(k) >= 0));
         this.bcLayout = bcUses('bcAlt');
-        const views = this.bcLayout && bcUses('bc2') ? 3 : 2;
-        if (!this.bcLayout || views !== this.bcViews) { this.bcAlt = false; this.bcView = 0; }   // a press in another theme doesn't carry over
+        let views = this.bcLayout && bcUses('bc2') ? 3 : 2;
+        // a fourth view, "bc3", only while the layout's "bc3If" bool setting is on (Corsa: HV charge and range, "vetroHv")
+        if (views === 3 && bcUses('bc3') && (!layout.bc3If || this.setting(layout.bc3If) === true)) views = 4;
+        if (!this.bcLayout || views !== this.bcViews || this.bcView >= views) { this.bcAlt = false; this.bcView = 0; }   // a press in another theme doesn't carry over
         this.bcViews = views;
         this.layoutSlots = layout.slots || [];
         this.layoutPicks = layout.picks || {};
@@ -3794,6 +3798,8 @@ class HudApp {
         if (sw === '!bcAlt') return this.bcAlt !== true;
         if (sw === 'bc2') return this.bcView === 2;
         if (sw === '!bc2') return this.bcView !== 2;
+        if (sw === 'bc3') return this.bcView === 3;
+        if (sw === '!bc3') return this.bcView !== 3;
         if (sw === 'media') return this._mediaOn();
         if (sw === '!media') return !this._mediaOn();
         if (sw === 'mapUp') return this.setting('mapUp') === true;
@@ -4335,7 +4341,7 @@ class HudApp {
             // Corsa: the BC view's two readings and their warning levels, or hidden
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, B = w.bars, on = this._shownNow(w);
             const rpm = this._raw('rpm'), running = isNum(rpm) && rpm > 500;    // a bar with "run": empty until the engine runs (oil pressure)
-            const bv = B.map((b) => { const v = this._raw(b.signal); return isNum(v) && (!b.run || running) ? q((v - b.min) / (b.max - b.min)) : -1; });
+            const bv = B.map((b) => { const v = b.signal === 'evRange' ? this._evRangeKm() : this._raw(b.signal); return isNum(v) && (!b.run || running) ? q((v - b.min) / (b.max - b.min)) : -1; });
             const wv = B.map((b) => { const l = b.warn ? Number(this.setting(b.warn)) : 0; return l > 0 ? q((l - b.min) / (b.max - b.min)) : 2; });
             const key = bv.concat(wv, [on]).join('|');
             if (!force && key === x.last) return;
