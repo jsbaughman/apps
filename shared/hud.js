@@ -1047,7 +1047,7 @@ class HudApp {
             playerMetadata: (v) => this._mediaFeed('meta', v),
             trackProgress: (v) => this._mediaFeed('progress', v),
         };
-        this.car = new Car(this.ctx, ['rpm', 'speed', 'temps', 'accel', 'gear', 'torque'], extra);
+        this.car = new Car(this.ctx, ['rpm', 'speed', 'temps', 'accel', 'gear', 'torque', 'clusterGear'], extra);   // clusterGear: a manual's gear
         // "Play demo": this.car becomes the show's stand-in (the car's own data unless the show plays)
         this.demo = new DemoShow(this.car, this._demoHooks(), this.log);
         this.car = this.demo.car;
@@ -2324,9 +2324,10 @@ class HudApp {
                 return n > 999999 ? String(n) : ('00000' + n).slice(-6);
             }
             case 'gearPre': case 'gearPost': {
-                // the gears before / after the one now on R N 1 .. 8 (Corsa's strip round its big gear; the ZF 8-speed): "R"
-                // and "12345678" in N, "R N 12" and "45678" in 3; P or an unknown gear: everything after
-                const seq = ['R', 'N', '1', '2', '3', '4', '5', '6', '7', '8'], i = seq.indexOf(this._token('gearnum'));
+                // the gears before / after the one now on R N 1 .. 8 (Corsa's strip round its big gear; the ZF 8-speed, a
+                // manual's six): "R" and "12345678" in N, "R N 12" and "45678" in 3; P or an unknown gear: everything after
+                const top = this.car.data().manual ? 6 : 8;
+                const seq = ['R', 'N'].concat(Array.from({ length: top }, (_, k) => String(k + 1))), i = seq.indexOf(this._token('gearnum'));
                 const part = tok === 'gearPre' ? (i < 0 ? [] : seq.slice(0, i)) : seq.slice(i + 1);
                 return part.reduce((t, g, k) => t + (k && !(/\d/.test(g) && /\d/.test(part[k - 1])) ? ' ' : '') + g, '');
             }
@@ -2354,10 +2355,12 @@ class HudApp {
             }
             case 'progLetter': {     // in drive the programme letter D / S / M, else nothing (Aero's small letter by the gear)
                 const d = this.car.data();
+                if (d.manual) return '';         // a manual gearbox has no programme
                 return d.stage === 'D' || (!d.stage && isNum(d.gear) && d.gear > 0) ? this._program(d) : '';
             }
-            case 'progWord': {       // in drive AUTO (D, S) or MANUAL (M), else nothing (Vetro's gear box)
+            case 'progWord': {       // in drive AUTO (D, S) or MANUAL (M), else nothing (Vetro's gear box); a manual gearbox: nothing
                 const d = this.car.data();
+                if (d.manual) return '';
                 return d.stage === 'D' || (!d.stage && isNum(d.gear) && d.gear > 0) ? (this._program(d) === 'M' ? 'MANUAL' : 'AUTO') : '';
             }
             case 'progAM': {         // the same as one letter, A or M (Hexa, beside the gear)
