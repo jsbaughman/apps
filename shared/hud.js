@@ -2322,9 +2322,9 @@ class HudApp {
                 return n > 999999 ? String(n) : ('00000' + n).slice(-6);
             }
             case 'gearPre': case 'gearPost': {
-                // the gears before / after the one now on R N 1 .. 7 (Corsa's strip round its big gear): "R" and "1234567"
-                // in N, "R N 12" and "4567" in 3; P or an unknown gear: everything after
-                const seq = ['R', 'N', '1', '2', '3', '4', '5', '6', '7'], i = seq.indexOf(this._token('gearnum'));
+                // the gears before / after the one now on R N 1 .. 8 (Corsa's strip round its big gear; the ZF 8-speed): "R"
+                // and "12345678" in N, "R N 12" and "45678" in 3; P or an unknown gear: everything after
+                const seq = ['R', 'N', '1', '2', '3', '4', '5', '6', '7', '8'], i = seq.indexOf(this._token('gearnum'));
                 const part = tok === 'gearPre' ? (i < 0 ? [] : seq.slice(0, i)) : seq.slice(i + 1);
                 return part.reduce((t, g, k) => t + (k && !(/\d/.test(g) && /\d/.test(part[k - 1])) ? ' ' : '') + g, '');
             }
