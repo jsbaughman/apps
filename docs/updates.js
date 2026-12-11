@@ -11,6 +11,12 @@
 //   car:     optional, true once it has been seen working on a car
 window.UPDATES = [
   {
+    date: '2026-12-11', app: 'pro', version: '1.7.1', kind: 'new',
+    themes: ['Corsa'],
+    title: 'New theme: Corsa',
+    text: 'A blue arched rev band from 0 to 8, its red zone lighting up as you reach it and the whole band flashing red at the shift point. In the middle a big red gear with the R N 1-7 strip and A or M for the gearbox, below it a top-down car whose tyres show green at 30 psi or more and red under. The drive mode, odometer and speed sit along the bottom, and the BC button swaps the G-meter for boost and oil temperature gauges.',
+  },
+  {
     date: '2026-12-10', app: 'pro', version: '1.6.0', kind: 'feature',
     themes: ['Cromo', 'Cromo Holiday'],
     title: 'The BC button puts now playing in Cromo\'s G-Force dial',
