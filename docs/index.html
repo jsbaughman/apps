@@ -145,6 +145,15 @@
   /* lightbox */
   #lb { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); display: none; align-items: center; justify-content: center; z-index: 50; padding: 24px; cursor: zoom-out; }
   #lb.on { display: flex; }
+  .card .body { flex: 1; display: flex; flex-direction: column; }
+  .card .vid { align-self: flex-start; margin-top: 16px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--text); font: 600 14px/1 Barlow, sans-serif; cursor: pointer; }
+  .card .vid:hover { border-color: var(--red); }
+  .card .vid::before { content: ""; border-left: 9px solid var(--red); border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+  #vb { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); display: none; align-items: center; justify-content: center; z-index: 60; padding: 24px; }
+  #vb.on { display: flex; }
+  #vb .box { position: relative; width: min(1100px, 100%); }
+  #vb video { width: 100%; max-height: calc(100vh - 100px); display: block; border-radius: 14px; border: 1px solid var(--line); background: #000; }
+  #vb .x { position: absolute; top: -44px; right: 0; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: 22px/1 Barlow, sans-serif; cursor: pointer; }
   #lb img { max-width: 100%; max-height: 100%; border-radius: 14px; }
 </style>
 </head>
@@ -278,13 +287,14 @@
 </footer>
 
 <div id="lb"><img alt=""></div>
+<div id="vb" role="dialog" aria-modal="true" aria-label="Theme video"><div class="box"><button class="x" aria-label="Close">&times;</button><video controls playsinline preload="none"></video></div></div>
 
 <script>
   const THEMES = [
     ['Apex', 'free', 'A needle dash in a mid-engine supercar style: boost and oil temperature bars on the left, tyre pressures on the right, all on carbon with a muted red glow.'],
     ['Veloce', 'free', 'An Italian supercar style: a wide arc of lit rev tiles round a big red gear, on a dark hex-cell backdrop.'],
     ['Circuit', 'free', 'A German track-car style: three round dials with red number bands on carbon, white type and blue tyre temperatures.'],
-    ['Corsa', 'pro', 'A blue arched rev band over a big red gear with the R N 1-7 strip, a top-down car whose tyres turn green or red with their pressure, a G-meter that the BC button swaps for boost and oil temperature, the drive mode, odometer and speed.'],
+    ['Corsa', 'pro', 'A blue arched rev band over a big red gear with the R N 1-7 strip, a top-down car whose tyres turn green or red with their pressure, a G-meter that the BC button swaps for boost and oil temperature, the drive mode, odometer and speed.', 'corsa-car'],
     ['Polare', 'pro', 'Blue on the left, red on the right: a tach with a live rev band and a speed sweep round its ring, a big gear in the middle, and seven gauges for oil, coolant, intake air, fuel, boost and the outside temperature.'],
     ['Cromo', 'pro', 'Five dials in polished dark chrome: a yellow needle and a rev band that flashes at the shift point, tyre pressures and temperatures, fuel and range, coolant, oil and boost bars, and a live G-force meter.'],
     ['Cromo Holiday', 'pro', 'Cromo for the season: a snowy village at night behind the tach with Santa waving over the speed window, snow and holly on every dial, presents at its foot, a sleigh for the car and a candy-cane needle.'],
@@ -297,18 +307,28 @@
     ['Rosso', 'pro', 'A round rev counter with the gear in its middle, between two lens-shaped panels on red carbon.'],
     ['Viaggio', 'pro', 'A touring layout: Waze\'s map across the whole cluster, with a small rev counter at the left and the speed up top.'],
   ];
-  for (const [name, kind, text] of THEMES) {
+  for (const [name, kind, text, video] of THEMES) {
     const el = document.createElement('div');
     el.className = 'card';
     el.innerHTML = '<img loading="lazy" alt="' + name + ' theme" src="images/cluster-' + name.toLowerCase().replace(/ /g, '-') + '.png">' +
-      '<div class="body"><h3>' + name + '<span class="tag ' + kind + '">' + (kind === 'pro' ? 'Pro' : 'Free') + '</span></h3><p>' + text + '</p></div>';
+      '<div class="body"><h3>' + name + '<span class="tag ' + kind + '">' + (kind === 'pro' ? 'Pro' : 'Free') + '</span></h3><p>' + text + '</p>' +
+      (video ? '<button class="vid" data-video="' + video + '">Watch it in the car</button>' : '') + '</div>';
     document.getElementById(kind === 'pro' ? 'paid' : 'free').appendChild(el);
   }
   const lb = document.getElementById('lb');
   document.addEventListener('click', (e) => {
     if (e.target.matches('.card img, .hero-shot img')) { lb.querySelector('img').src = e.target.src; lb.classList.add('on'); }
     else if (e.target.closest('#lb')) lb.classList.remove('on');
+    else if (e.target.closest('.vid')) openVideo(e.target.closest('.vid').dataset.video);
+    else if (e.target.closest('#vb .x') || e.target.id === 'vb') closeVideo();
   });
+  const vb = document.getElementById('vb'), vv = vb.querySelector('video');
+  function openVideo(slug) {
+    vv.poster = 'videos/' + slug + '.jpg'; vv.src = 'videos/' + slug + '.mp4';
+    vb.classList.add('on'); vv.play().catch(() => {});
+  }
+  function closeVideo() { vv.pause(); vv.removeAttribute('src'); vv.load(); vb.classList.remove('on'); }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vb.classList.contains('on')) closeVideo(); });
 </script>
 <script src="https://www.paypal.com/sdk/js?client-id=BAA6c3yxCgZUhR1h_8TC95XUUGLV6v5TxWVMnLmO31W8GwYK5rb0367M8jWza-ufE-RaKru8xnCAxyH2KI&components=hosted-buttons&enable-funding=venmo&currency=USD"></script>
 <script>
