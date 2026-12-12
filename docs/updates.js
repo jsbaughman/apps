@@ -11,6 +11,12 @@
 //   car:     optional, true once it has been seen working on a car
 window.UPDATES = [
   {
+    date: '2026-12-12', app: 'pro', version: '1.8.0', kind: 'feature',
+    themes: ['Corsa'],
+    title: 'Corsa shows the speed limit sign',
+    text: 'The speed limit your car\'s own cluster shows (Speed Limit Info, when your car has it and it\'s on) now sits in Corsa\'s top left corner: a US SPEED LIMIT sign in mph, the round red-ringed one in km/h. It goes away when the car knows no limit.',
+  },
+  {
     date: '2026-12-11', app: 'pro', version: '1.7.1', kind: 'new',
     themes: ['Corsa'],
     title: 'New theme: Corsa',
