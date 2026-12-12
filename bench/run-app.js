@@ -120,6 +120,12 @@ setInterval(() => {
         hu.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: manual.bc });
         hu.feed('de.bmw.body.Light', 'IndicatorSteeringColumnComplete', { operationColumnStalks: manual.bc });
     }
+    // the speed limit sign (de.bmw.dass.TrafficSignRecognition, shared/limit_sign.js), only when the POST carries `limit`:
+    // the limit shown (45), sent as the car's class (limit / 5); `limitUnit` 'kmh' for the round sign (mph by default)
+    if (typeof manual.limit === 'number') {
+        hu.feed('de.bmw.dass.TrafficSignRecognition', 'TrafficSignRecognition', { presentClassLimitSpeed: Math.round(manual.limit / 5),
+            nextClassLimitSpeed: 254, unitOfMeasurementSpeedLimit: manual.limitUnit === 'kmh' ? 0 : 1, presentWithdrawalLimitSpeed: 1, controlSLIWarning: 0 });
+    }
     if (typeof manual.mediaTitle === 'string') {
         const MS = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';
         hu.feed(MS, 'playerMetadata', { sink: 'FRONT', menuEntry: 1, trackId: 7, uiType: 'TWO_LINES', firstLineText: manual.mediaTitle,

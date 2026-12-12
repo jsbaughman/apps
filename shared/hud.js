@@ -204,6 +204,10 @@
  *             Proven by Redline with CarPlay / Apple Maps only; Waze over CarPlay sends the car no turns.
  *             Any text or badge with "navHide": true is drawn empty while the nav widget shows a turn (a layout with no
  *             free corner puts the directions over something less needed then).
+ *   limitsign image layer; the car's speed limit as a road sign (shared/limit_sign.js: the TrafficSignRecognition event):
+ *             the US SPEED LIMIT sign in mph, the round red-ringed one in km/h, nothing while there's no limit. Fonts:
+ *             "font" (the US number), "wordFont" (SPEED / LIMIT), "roundFont" and "round3Font" (two and three digits).
+ *             The app's app.json declares the event (optional); without it no sign ever shows.
  * Any image widget: "own": true gives it its own image layer instead of a place in a packed sheet (above).
  * Any widget: "conn": 0..3 puts its layer (or its sheet) on that connection to cluster-render. The 8-layer limit
  *   is per connection, so a second socket from the same app gets another 8 (DukeAPenguin saw 28 layers over four
@@ -357,6 +361,9 @@ const hudHoliday = require('./hud_holiday');
 const DemoShow = require('./demo_script');
 const Garland = require('./garland');               // the holiday light string (widget type "garland")
 const { BcButton, LIGHT_IF: BC_IF } = require('./bc_button');   // the BC button on the left stalk ("bcAlt")
+// the speed limit sign (Speed Limit Info), "limitsign" widgets; only in an app that lists limit_sign.js in its shared files
+let limitSign = null;
+try { limitSign = require('./limit_sign'); } catch (e) { /* not packed: no sign */ }
 const DEMO_AMBER = [255, 176, 40];      // the DEMO tag's colour
 const CAL_LAYOUTS = { grid: true, wincal: true, mapcal: true };
 // sharing the HUD with other kit apps (Redline, issue #4): kit/runtime/hud_claim.js, from cauliflowermossgrape's kit
@@ -368,7 +375,7 @@ const CLAIM_MS = 1000;
 
 const BOOST_SCALE = { factor: 0.01, offset: 0, invalid: 255 }; // see header comment
 // the widget types drawn as pixels (image layers, packed into sheets unless "own": true); the rest are shaders
-const IMAGE_TYPES = { text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, swatchimg: true, nav: true, garland: true };
+const IMAGE_TYPES = { text: true, scale: true, stripe: true, badge: true, gridlabels: true, icon: true, swatchimg: true, nav: true, garland: true, limitsign: true };
 const STATUS_ASK_MS = 2000;      // after a rebuild: ask cluster-render for its own status text
 // an image layer is "stalled" until its first pixels reach cluster-render, which after a rebuild takes a second or two
 // through the upload budget: normal. Only one still stalled this long is logged as a problem (and its recovery)
@@ -741,6 +748,7 @@ class HudApp {
         this.bcViews = 2;
         this.bcLayout = false;           // the active layout has a widget shown or hidden by "bcAlt"
         this.bc = new BcButton(() => this._guard('bc', () => this._bcPress()));
+        this.limit = limitSign ? new limitSign.LimitSign(this.log) : null;   // the car's speed limit sign (limit_sign.js)
         this.mapWin = null;              // the layout's widget with the map window
         this.mapHostKey = '';            // the host sent (connection and rect), '' for none
         this.mapHostCi = -1;             // its connection
@@ -1042,6 +1050,9 @@ class HudApp {
             IndicatorSteeringColumn: (v) => this.bc.value(v),
             IndicatorSteeringColumnComplete: (v) => this.bc.value(v),
         };
+        // the speed limit sign (limit_sign.js): an event the car sends about twice a second. Optional (app.json); only
+        // asked for by an app that declares it (so an app that doesn't logs no missing interface)
+        if (limitSign && this._declares(limitSign.IFACE)) extra[limitSign.IFACE] = { [limitSign.EVENT]: (v) => this.limit.feed(v) };
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
@@ -2826,6 +2837,7 @@ class HudApp {
         } else if (w.type === 'gridlabels') this._paintGridLabels(x);
         else if (w.type === 'nav') this._navCreate(x);
         else if (w.type === 'garland') { x.tw = new Garland.Twinkle(w); this._blit(x, null, Garland.paint(w, x.tw.lvl, null)); }
+        else if (w.type === 'limitsign') this._limitSign(x, true);
         else if (w.type === 'icon' && w.icon === 'carTop') this._blit(x, null, paintCarTop(w.w, w.h));   // the tyre panel's car (car_top.js)
         else if (w.type === 'icon' && w.icon === 'carXray') this._blit(x, null, paintCarXray(w.w, w.h));   // Vetro's x-ray car
         else if (w.type === 'icon' && w.icon === 'hexaPanel') this._blit(x, null, paintHexaPanel(w.w, w.h, w.pts.map((p) => [p[0] - w.x, p[1] - w.y])));   // Hexa's HV panel
@@ -3790,6 +3802,28 @@ class HudApp {
         });
     }
 
+    /** Has the app an interface config for this SOME/IP interface (app.json "signals" made one at install)? */
+    _declares(iface) {
+        const sig = this.ctx.signals;
+        if (!sig || !sig.loadConfig) return false;
+        if (sig.hasNative && !sig.hasNative()) return true;      // the bench / emulator: its stub takes any interface
+        try { sig.loadConfig(iface); return true; } catch (e) { return false; }
+    }
+
+    /**
+     * A "limitsign" widget: the car's speed limit as a road sign (limit_sign.js paintSign: the US one in mph, the round one
+     * in km/h), cleared while there is none. Painted only when the sign changes. Fonts: "font" (the US number), "wordFont"
+     * (SPEED LIMIT), "roundFont" / "round3Font" (the round sign's two and three digits).
+     */
+    _limitSign(x, force) {
+        if (!limitSign) return;
+        const w = x.w, cur = this.limit.now();
+        const key = cur ? cur.shown + cur.unit : '';
+        if (!force && key === x.last) return;
+        x.last = key; x.lastPaint = Date.now();
+        this._blit(x, null, limitSign.paintSign(w.w, w.h, cur, { num: w.font, word: w.wordFont, round: w.roundFont, num3: w.round3Font }));
+    }
+
     /**
      * "showWhen": "media" / "!media" (the music panel or what shows instead), "mapUp" / "!mapUp", "bcAlt" / "!bcAlt" (the BC
      * button's other view), "a&b" both: empty otherwise.
@@ -4057,6 +4091,7 @@ class HudApp {
             x.c.uniform(x.ref, 'u_n', [g.n]);
         } else if (w.type === 'nav') this._navUpdate(x, now, force);
         else if (w.type === 'garland') this._garlandTick(x, now);
+        else if (w.type === 'limitsign') this._limitSign(x, force);
         else if (w.type === 'text') {
             // with a "rate": looked at once per rate, on its own clock, painted only when it changed (a slow text that never
             // changes is no longer resolved on every 50 ms tick, 0.21.6). Without one: as before, painted at most every
