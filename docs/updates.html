@@ -134,7 +134,7 @@
 
 <div id="lb"><img alt=""></div>
 
-<script src="updates.js"></script>
+<script src="updates.js?v=2026-12-12"></script>
 <script>
   const KIND = { new: 'New theme', feature: 'Feature', look: 'Look', fix: 'Fix' };
   const slug = (name) => name.toLowerCase().replace(/ /g, '-');
@@ -162,7 +162,7 @@
       const el = document.createElement('article');
       el.className = 'entry';
       el.innerHTML =
-        '<img loading="lazy" alt="' + u.themes[0] + ' theme" src="images/cluster-' + slug(u.themes[0]) + '.png">' +
+        '<img loading="lazy" alt="' + u.themes[0] + ' theme" src="' + (u.image ? 'images/' + u.image : 'images/cluster-' + slug(u.themes[0]) + '.png') + '">' +
         '<div class="body"><div class="meta">' +
           '<span class="tag ' + u.app + '">' + (pro ? 'Pro' : 'Free') + '</span>' +
           '<span class="tag k-' + u.kind + '">' + KIND[u.kind] + '</span>' +

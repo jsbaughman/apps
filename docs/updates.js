@@ -9,10 +9,12 @@
 //   kind:    'new' (a new theme), 'feature', 'look' (a visual change) or 'fix'
 //   text:    a sentence or two for drivers; HTML is allowed
 //   car:     optional, true once it has been seen working on a car
+//   image:   optional, a picture in images/ to show instead of the theme's (a close-up of what changed)
+// Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
     date: '2026-12-12', app: 'pro', version: '1.8.0', kind: 'feature',
-    themes: ['Corsa'],
+    themes: ['Corsa'], image: 'update-corsa-speed-limit.png',
     title: 'Corsa shows the speed limit sign',
     text: 'The speed limit your car\'s own cluster shows (Speed Limit Info, when your car has it and it\'s on) now sits in Corsa\'s top left corner: a US SPEED LIMIT sign in mph, the round red-ringed one in km/h. It goes away when the car knows no limit.',
   },
