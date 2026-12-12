@@ -15,6 +15,7 @@ const sensors = require('./sensors');
 
 const TYPES = {
     text: ['text', 'font'],
+    limitsign: ['font', 'wordFont', 'roundFont', 'round3Font'],   // the speed limit sign (limit_sign.js)
     scale: ['font'],
     stripe: [],
     shiftbar: [],
