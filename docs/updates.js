@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-13', app: 'pro', version: '1.12.2', kind: 'feature',
+    themes: ['Rettilineo'],
+    title: 'Rettilineo: higher map arrow and the speed limit sign',
+    text: 'The Waze map is lined up so your car\'s arrow sits higher in the window, with more road ahead of it and the map less zoomed. The speed limit sign your car reads now shows at the top left of the map.',
+  },
+  {
     date: '2026-12-13', app: 'pro', version: '1.12.0', kind: 'new',
     themes: ['Rettilineo'],
     title: 'New theme: Rettilineo',
