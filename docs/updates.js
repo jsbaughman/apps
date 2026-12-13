@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-13', app: 'pro', version: '1.10.0', kind: 'new',
+    themes: ['Rotondo'],
+    title: 'New theme: Rotondo',
+    text: 'A round blue tach from 0 to 8 that lights up to your revs, its red zone glowing as you reach it, with a big gear and your speed in the middle. The panel on the left shows the Waze map, or what is playing on the radio when the map is off. On the right, a top-down car shows each tyre green at 30 psi or more and red under, beside two gauges: boost and oil temperature, which the BC button cycles to water temperature and oil pressure, then to hybrid charge and electric range. The design fills the whole cluster, with the drive mode, range, clock and outside temperature along the bottom.',
+  },
+  {
     date: '2026-12-13', app: 'pro', version: '1.9.0', kind: 'new',
     themes: ['Sportivo'],
     title: 'New theme: Sportivo',
