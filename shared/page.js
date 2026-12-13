@@ -36,6 +36,7 @@ const C = {
 const RAIL = { x: 16, y: 54, w: 252, h: 66, gap: 8 };
 const RAIL7 = { x: 16, y: 54, w: 252, h: 58, gap: 6 };     // seven tabs or more: a little shorter, so they fit
 const CX = 300, CR = 1584, CW = CR - CX;
+const LOOK_PER = 8;                 // Themes tab: theme cards a page (two rows of four)
 const MODES = [['inComfort', 'Comfort'], ['inSport', 'Sport'], ['inEco', 'Eco Pro']];
 const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
 const TAB = {
@@ -62,6 +63,8 @@ class Page {
         this.slotLayout = null;          // Readouts: the layout whose slots are edited (null: the one showing)
         this.slot = null;                // Readouts: the slot picked (its id)
         this.cat = sensors.CATS[0];      // Readouts: the sensor group shown
+        this.lookPage = null;            // Themes: the page of theme cards shown (null: the one with the theme showing)
+        this.lookPageFor = null;         // Themes: the theme showing when that page was set
         this.series = null;              // Badge: the series shown (null: the picked model's)
         this.confirm = null;             // { title, lines, yes, run } while a question is open over the page
     }
@@ -183,8 +186,6 @@ class Page {
         const text = playing ? 'Stop demo' : 'Play demo', h = 36, y = 44;
         const w = cv.textWidth(text, 16, { font: 'bold', literal: true }) + 62, x = CR - w;
         // a licensed app (Cluster Themes Pro): this car's licence, on every tab, left of the button
-        const lic = this.hud.licenseNote && this.hud.licenseNote();
-        if (lic) cv.text(lic, x - 18, y + 24, 15, this.hud.licensed ? C.label : '#e0a340', { align: 'right', literal: true });
         cv.roundRect(x, y, w, h, h / 2, playing ? '#ffffff14' : why ? '#ffffff12' : C.blue);
         if (playing) cv.strokeRoundRect(x, y, w, h, h / 2, 1, A(C.blueHi, 0.6));
         const ic = why ? C.dim : '#ffffff', ix = x + 22, iy = y + h / 2;
@@ -196,6 +197,10 @@ class Page {
             : why === 'moving' ? 'Stop the car to play the demo' : why === 'off' ? 'Pick a ' + (what === 'HUD' ? 'layout' : 'theme') + ' to play the demo'
                 : why ? 'The ' + what + ' is not drawing yet' : '';
         if (info) cv.text(info, x - 16, y + 24, 15, playing ? C.blueHi : C.dim, { align: 'right', literal: true });
+        // a licensed app (Cluster Themes Pro): this car's licence, on every tab, left of the button (and of the note)
+        const lic = this.hud.licenseNote && this.hud.licenseNote();
+        const lx = x - 18 - (info ? cv.textWidth(info, 15, { literal: true }) + 24 : 0);
+        if (lic) cv.text(lic, lx, y + 24, 15, this.hud.licensed ? C.label : '#e0a340', { align: 'right', literal: true });
         if (!why) cv.target(x, y, w, h, () => { if (hud.demoPlaying()) hud.stopDemo(); else hud.playDemo(); this.kick(); }, 'demo:play', h / 2);
     }
 
@@ -253,18 +258,46 @@ class Page {
             const now = MODE_KEY[this.hud.driveMode], cw = (rw - 24) / 3;
             MODES.forEach((m, i) => this.modeCell(cv, rx + i * (cw + 12), y, cw, m[1] + (m[0] === now ? '  ·  now' : ''), m[0]));
         } else this.pickRow(cv, rx, y, rw, 'Theme', 'hudLayout', (v) => this.layoutName(v), 52);
-        // the gallery, two rows: a tap shows that theme (in the drive mode the car is in, when it changes with it)
-        const looks = this.looks(), cols = Math.max(5, Math.ceil(looks.length / 2)), gap = 12, gy = py + ph + 16;
-        const gw = (CW - gap * (cols - 1)) / cols, gh = (bottom - gy - 4 - gap) / 2;
-        looks.forEach((v, i) => {
-            const x = CX + (i % cols) * (gw + gap), yy = gy + Math.floor(i / cols) * (gh + gap), sel = v === shown;
+        // the gallery: LOOK_PER themes a page, four across in two rows (a tap shows that theme, in the drive mode the car
+        // is in when it changes with it). More than a page: an arrow each side turns the page (round, so one arrow pages
+        // through them all with the controller) and dots say which page. The page holding the theme showing opens
+        // first, and again whenever that theme changes (1.12.1: 16 cards in two rows of eight ran their labels together)
+        const looks = this.looks(), pages = Math.max(1, Math.ceil(looks.length / LOOK_PER)), gap = 12, gy = py + ph + 16;
+        if (this.lookPageFor !== shown || this.lookPage == null || this.lookPage >= pages) {
+            this.lookPage = Math.max(0, Math.floor(looks.indexOf(shown) / LOOK_PER));
+            this.lookPageFor = shown;
+        }
+        const page = this.lookPage, aw = pages > 1 ? 46 : 0, ax = aw ? aw + gap : 0;
+        const cols = LOOK_PER / 2, gw = (CW - 2 * ax - gap * (cols - 1)) / cols, gh = (bottom - gy - 4 - gap) / 2;
+        const turn = (d) => () => { this.lookPage = (page + d + pages) % pages; this.lookPageFor = shown; this.kick(); };
+        if (aw) this.pageArrow(cv, CX, gy, aw, 2 * gh + gap, -1, page, pages, turn(-1));
+        looks.slice(page * LOOK_PER, (page + 1) * LOOK_PER).forEach((v, i) => {
+            const x = CX + ax + (i % cols) * (gw + gap), yy = gy + Math.floor(i / cols) * (gh + gap), sel = v === shown;
             glass(cv, x, yy, gw, gh, sel);
             const ih = Math.min(gh - 34, (gw - 16) * 0.375), iw = ih / 0.375;
             this.picture(cv, v, 'small', x + (gw - iw) / 2, yy + 8, iw, ih);
-            cv.text(this.layoutName(v), x + 12, yy + gh - 10, 16, '#ffffff', { font: 'bold', literal: true });
-            cv.text(this.tag(v), x + gw - 12, yy + gh - 10, 13, C.dim, { align: 'right', literal: true });
+            // the name, then the tag line in what room is left (cut short with ..., never over the name)
+            const name = this.layoutName(v), nw = cv.textWidth(name, 16, { font: 'bold', literal: true });
+            cv.text(name, x + 12, yy + gh - 10, 16, '#ffffff', { font: 'bold', literal: true });
+            const tag = fit(cv, this.tag(v), 13, gw - 24 - nw - 14, { literal: true });
+            if (tag) cv.text(tag, x + gw - 12, yy + gh - 10, 13, C.dim, { align: 'right', literal: true });
             cv.target(x, yy, gw, gh, () => this.chooseLayout(this.lookKey(), v), 'look:' + v, 16);
         });
+        if (aw) this.pageArrow(cv, CR - aw, gy, aw, 2 * gh + gap, 1, page, pages, turn(1));
+    }
+
+    /** A tall arrow beside the theme cards (d -1: back, 1: on), the page dots under it. */
+    pageArrow(cv, x, y, w, h, d, page, pages, run) {
+        glass(cv, x, y, w, h, false);
+        const cx = x + w / 2, cy = y + h / 2 - 14;
+        cv.line(cx + 5 * d * -1, cy - 12, cx + 5 * d, cy, 3, C.text);
+        cv.line(cx + 5 * d, cy, cx + 5 * d * -1, cy + 12, 3, C.text);
+        const dy = cy + 34, step = 14, top = dy - (pages - 1) * step / 2;
+        for (let i = 0; i < pages; i++) {
+            if (i === page) cv.circle(cx, top + i * step, 4.5, C.blue);
+            else cv.circle(cx, top + i * step, 3.5, '#ffffff38');
+        }
+        cv.target(x, y, w, h, run, d < 0 ? 'look:back' : 'look:on', 16);
     }
 
     /** A drive mode's theme as a small two-line cell (name over value), a tap opens the list. */
@@ -843,6 +876,15 @@ function padBtn(cv, x, y, s, what, run, key) {
     else if (what === 'right') cv.quad([[cx + a, cy], [cx - a * 0.7, cy + a], [cx - a * 0.7, cy], [cx - a * 0.7, cy - a]], c);
     else cv.text('Centre', cx, cy + 6, 17, C.blueHi, { align: 'center', font: 'bold', literal: true });
     cv.target(x, y, s, s, run, key, 16);
+}
+/** str cut short with ... to fit w px (literal text); '' when not even a few letters fit. */
+function fit(cv, str, size, w, opts) {
+    if (!str || w <= 0) return '';
+    if (cv.textWidth(str, size, opts) <= w) return str;
+    let s = str;
+    while (s.length > 3 && cv.textWidth(s.trim() + '...', size, opts) > w) s = s.slice(0, -1);
+    s = s.replace(/[\s·]+$/, '');
+    return s.length > 3 ? s + '...' : '';
 }
 function chevron(cv, x, y, c) { cv.line(x - 4, y - 7, x + 3, y, 2.5, c); cv.line(x + 3, y, x - 4, y + 7, 2.5, c); }
 function check(cv, x, y, c) { cv.line(x - 9, y, x - 3, y + 6, 3, c); cv.line(x - 3, y + 6, x + 9, y - 7, 3, c); }
