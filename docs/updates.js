@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-13', app: 'pro', version: '1.9.0', kind: 'new',
+    themes: ['Sportivo'],
+    title: 'New theme: Sportivo',
+    text: 'A blue arched tach from 0 to 8 whose red zone lights up as you reach it, with a big gear and your speed in the middle. Sport displays on the left show live torque and horsepower; on the right, oil temperature and boost gauges (0 to 35 psi) that the BC button swaps for hybrid charge and electric range. A top-down car shows each tyre green at 30 psi or more and red under, the speed limit sign your car reads sits far left, and a bar along the bottom has the clock, range, drive mode, fuel, coolant and outside temperature.',
+  },
+  {
     date: '2026-12-12', app: 'pro', version: '1.8.0', kind: 'feature',
     themes: ['Corsa'], image: 'update-corsa-speed-limit.png',
     title: 'Corsa shows the speed limit sign',
