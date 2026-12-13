@@ -59,7 +59,8 @@
  *   fill      effect layer; a solid colour (role "color", default "bg") over the whole widget, with an
  *             optional see-through "hole": [x, y, w, h] in target px, cut only while the bool setting
  *             "holeWhen" is on (true: always; the cluster's map window), shrunk by "holeInset" px on every side (6) with
- *             "holeRadius" px corners (28), so BMW's own cluster doesn't peek out at the window's corners.
+ *             "holeRadius" px corners (28), so BMW's own cluster doesn't peek out at the window's corners;
+ *             "holeBc": true closes it in the BC button's other views (Cinque: HV charge, now playing in the map's place).
  *             Opaque fill hides BMW's gauges under it.
  *   box       effect layer; a framed box: "fill" and "line" roles, "border" px, "radius" px, and a
  *             header strip "head" px tall in role "headColor" (its label is a text widget on top)
@@ -140,6 +141,12 @@
  *   rttach    effect layer; Rettilineo's straight rev bar over the owner's mockup (shaders.js rttach, tools/gen_rettilineo.py):
  *             "bar" [x at 0, x at 8 along its bottom line, y top, y bottom] (panel px), "slant" x per px up, "red"
  *             (thousands), "over" how far it runs past 0 and 8 (thousands)
+ *   cineedle  effect layer; Cinque's needles over the owner's mockup (shaders.js cineedle, tools/gen_cinque.py): "needles" (up
+ *             to 3: { c: [x, y] centre (panel px), r: [foot, tip] px round it, w the foot's width px, knots [[reading,
+ *             degrees], ...] (0 straight up, + clockwise; rising readings, held at the ends), signal, warn, run, unit 'speed' |
+ *             'temp' | 'pressure' with knotsM: the metric scale's knots }), "showWhen"
+ *   citach    effect layer; Cinque's tach needle (shaders.js cineedle): "needles" one, its knots in thousands; moved every
+ *             frame (_tachUniform), red from "red" (thousands)
  *   spbars    effect layer; Sportivo's bars (shaders.js spbars): "bars" (up to 2: { y0, y1, xl, xr (along the bottom), slant,
  *             style 0 red over silver from the left | 1 ice blue from the bottom with quarter marks, signal, min, max, red,
  *             low }), each drawn whole over the mockup's frame; "alt" swaps "bars" for the BC view, as a text's
@@ -2318,6 +2325,8 @@ class HudApp {
             }
             case 'hvSoc': { const v = this._raw('hvSoc'); return isNum(v) ? String(Math.round(v)) : '--'; }
             case 'fuelPct': { const v = this._raw('fuel'); return isNum(v) ? String(Math.round(v * 100)) : '--'; }
+            // the tank to the nearest eighth, as a gauge's marks read: E, 1/8, 1/4, 3/8, 1/2, 5/8, 3/4, 7/8, F (Cinque's bottom bar)
+            case 'fuelFrac': { const v = this._raw('fuel'); return isNum(v) ? ['E', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8', 'F'][Math.round(Math.min(1, Math.max(0, v)) * 8)] : '--'; }
             case 'ambientN': { const v = this._raw('ambient'); return isNum(v) ? String(Math.round(usT ? v * 9 / 5 + 32 : v)) : '--'; }
             case 'torque': { const v = this._raw('torque'); return fix(isNum(v) ? (us ? v * 0.737562 : v) : v, 0); }
             case 'torquePct': case 'powerPct': { const v = this._raw(tok); return isNum(v) ? String(Math.min(100, Math.round(v))) : '--'; }
@@ -3139,6 +3148,17 @@ class HudApp {
             c.uniform(ref, 'u_shift', [0, 0]);
             c.uniform(ref, 'u_bar', w.bar);
             c.uniform(ref, 'u_cfg', [w.slant || 0, w.red || 7, w.over || 0, 0]);
+        } else if (w.type === 'cineedle' || w.type === 'citach') {
+            // Cinque's needles (tools/gen_cinque.py): "needles" (up to 3: { c: [x, y] on the panel, r: [foot, tip] px round
+            // it, w: the foot's width px, knots: [[reading, degrees], ...], signal, warn, run }); "citach" one, the revs in
+            // thousands along its knots, moved every frame (_tachUniform)
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            [0, 1, 2].forEach((i) => {
+                const n = w.needles[i];
+                c.uniform(ref, 'u_n' + i, n ? [n.c[0], n.c[1], n.r[0], n.r[1]] : [0, 0, 0, 0]);
+                c.uniform(ref, 'u_p' + i, [0, 0, 0, 0]);
+            });
         } else if (w.type === 'spbars') {
             // Sportivo's bars: "bars" (up to 2: { y0, y1, xl, xr, slant, style, signal, min, max, red, low }), drawn whole
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3599,7 +3619,8 @@ class HudApp {
 
     /** A widget's map hole in layer px, inset by "holeInset" (6) a side, while "holeWhen" is on; else no hole. */
     _hole(w) {
-        const on = (w.holeWhen === true || (w.holeWhen && this.setting(w.holeWhen) === true)) && !(w.holeIf && !this._toggleOn(w.holeIf));   // true: always cut; "holeIf": only while that setting allows
+        const on = (w.holeWhen === true || (w.holeWhen && this.setting(w.holeWhen) === true)) && !(w.holeIf && !this._toggleOn(w.holeIf))   // true: always cut; "holeIf": only while that setting allows
+            && !(w.holeBc && this.bcView);      // "holeBc": closed in the BC button's other views (Cinque's map: HV charge, now playing)
         const h = w.hole && on ? w.hole : null;
         if (!h) return [0, 0, 0, 0];
         const inset = isNum(w.holeInset) ? w.holeInset : 6;
@@ -3856,6 +3877,7 @@ class HudApp {
         if (!this.client.ready) return;
         const now = Date.now();
         this.widgets.forEach((x) => {
+            if (x.w.holeBc && !x.sheet && x.c) x.c.uniform(x.ref, 'u_hole', this._hole(x.w));
             if (!x.w.showWhen && !x.w.alt) return;
             x.last = null; x.lastCheck = 0; x.lastPaint = 0;
             this._guard('widget ' + x.w.id, () => this._update(x, now, true));
@@ -3886,10 +3908,11 @@ class HudApp {
 
     /**
      * "showWhen": "media" / "!media" (the music panel or what shows instead), "mapUp" / "!mapUp", "bcAlt" / "!bcAlt" (the BC
-     * button's other view), "a&b" both: empty otherwise.
+     * button's other view), "a&b" both, "a|b" either ("&" binds first): empty otherwise.
      */
     _shownNow(w) {
         const sw = w.showWhen;
+        if (typeof sw === 'string' && sw.indexOf('|') > 0) return sw.split('|').some((p) => this._shownNow({ showWhen: p }));   // "a|b": either (each may be "c&d")
         if (typeof sw === 'string' && sw.indexOf('&') > 0) return sw.split('&').every((p) => this._shownNow({ showWhen: p }));   // "a&b": both
         if (sw === 'bcAlt') return this.bcAlt === true;
         if (sw === '!bcAlt') return this.bcAlt !== true;
@@ -3969,6 +3992,15 @@ class HudApp {
         if (t >= 1) F.at = 0;
     }
 
+    /** A needle's direction (degrees) for reading v along knots [[reading, degrees], ...] (rising readings), held at the ends. */
+    _knotPhi(K, v) {
+        if (v <= K[0][0]) return K[0][1];
+        let i = 0;
+        while (i < K.length - 2 && v > K[i + 1][0]) i++;
+        const f = Math.min(1, (v - K[i][0]) / (K[i + 1][0] - K[i][0]));
+        return Math.round((K[i][1] + (K[i + 1][1] - K[i][1]) * f) * 20) / 20;
+    }
+
     /** A dash effect's rev uniform: [name, vec4 with the revs' fraction of its scale last], or null. */
     _revPeak(now, f, hold) {
         // the highest revs of a pull: held while they climb; once they have dropped REV_PEAK_DROP of the scale below it
@@ -3992,6 +4024,8 @@ class HudApp {
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        // Cinque's tach needle: its direction along the knots (thousands), red from "red" up
+        if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
         if (w.type === 'ropod') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Hexa: the last pull's peak and its fade, then the revs
         if (w.type === 'hdash') { const rv = f(w.ang[2] * 1000), pv = this._revPeak(Date.now(), rv, HEXA_PEAK_HOLD); return ['u_rev', [pv[0], pv[1], 0, rv]]; }
@@ -4480,6 +4514,24 @@ class HudApp {
             x.last = key;
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_c' + i, [b.slant || 0, bv[i], b.style || 0, isNum(b.red) ? b.red : 2]));
             x.c.uniform(x.ref, 'u_low', [0, 1].map((i) => (B[i] && isNum(B[i].low) ? (B[i].low - B[i].min) / (B[i].max - B[i].min) : 0)).concat([0, 0]));
+        } else if (w.type === 'cineedle') {
+            // Cinque: each needle's direction along its knots (no reading: at the scale's start), red past its warning level;
+            // "run" (oil pressure): at the start until the engine runs; "showWhen": hidden
+            const rpm = this._raw('rpm'), running = isNum(rpm) && rpm > 500, on = this._shownNow(w);
+            // "unit" ('speed', 'temp', 'pressure'): its scale's numbers change with the car's units, "knotsM" the metric one's
+            const P = w.needles.map((n) => {
+                const v = n.signal === 'evRange' ? this._evRangeKm() : this._raw(n.signal);
+                const metric = n.unit === 'speed' ? this.setting('units') === 'metric' : n.unit ? !this._us(n.unit) : false;
+                const K = metric && n.knotsM ? n.knotsM : n.knots;
+                if (!on) return [0, 0, 0, 0];
+                if (!isNum(v) || (n.run && !running)) return [1, n.w, 0, K[0][1]];
+                const l = n.warn ? Number(this.setting(n.warn)) : 0;
+                return [1, n.w, l > 0 && v >= l ? 1 : 0, this._knotPhi(K, v)];
+            });
+            const key = P.join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            P.forEach((p, i) => x.c.uniform(x.ref, 'u_p' + i, p));
         } else if (w.type === 'cobars') {
             // Corsa: the BC view's two readings and their warning levels, or hidden
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, B = w.bars, on = this._shownNow(w);
@@ -4490,13 +4542,15 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0, b.x1, on ? b.y : -1000, bv[i]]));
-            x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], 0, 0]);
+            x.c.uniform(x.ref, 'u_warn', [wv[0], B.length > 1 ? wv[1] : 2, 0, 0]);   // one bar (a progress bar, Cinque's fuel): no second level
         } else if (w.type === 'cotyre') {
             // Corsa: each tyre at or over "low" bar (1), under it (0), no reading (-1)
             const lo = w.low || 2.07, s0 = TYRE_CORNERS.map((k) => { const p = this.tyres.p[k]; return isNum(p) ? (p >= lo ? 1 : 0) : -1; });
             // "order": which tyre each quarter round "mid" shows (top left, top right, bottom left, bottom right), by index
             // into FL, FR, RL, RR (Rettilineo's car faces left, side on: [1, 3, 0, 2]); the car facing up without it
-            const s = Array.isArray(w.order) ? w.order.map((i) => s0[i]) : s0;
+            // an entry may be a list (Cinque: its car shows only the front wheels, each the worse of its side's two tyres)
+            const worst = (l) => { const v = l.map((i) => s0[i]).filter((t) => t >= 0); return v.length ? Math.min.apply(null, v) : -1; };
+            const s = Array.isArray(w.order) ? w.order.map((i) => (Array.isArray(i) ? worst(i) : s0[i])) : s0;
             const key = s.join('|');
             if (!force && key === x.last) return;
             x.last = key;

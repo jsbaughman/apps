@@ -58,6 +58,8 @@ const TYPES = {
     coflame: ['tips', 'mid'],
     sptach: ['mask', 'depth', 'knots', 'centre'],
     rttach: ['bar'],
+    cineedle: ['needles'],
+    citach: ['needles'],
     spbars: ['bars'],
     pobars: ['bars'],
     crtach: ['tach', 'band', 'needle'],

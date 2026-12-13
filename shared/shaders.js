@@ -5373,4 +5373,55 @@ void main() {
 }
 `;
 
-module.exports = { rttach: RTTACH, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+const CINEEDLE = `// The Cinque theme's needles (GLSL ES 1.00), tools/gen_cinque.py: up to three white blades over the owner's mockup (the
+// plate, tools/gen_cinque_pics.py, has its needles painted out), each from its gauge's inner circle (r0) to its ticks (r1),
+// wide at the foot and thin at the tip, a pale blue edge and a soft blue glow round it; red past its warning level. The
+// tach's ("citach", on its own layer) moves at the display's frame rate (hud.js _tachUniform), the rest at the readings'
+// (cineedle). Panel px through u_org; a needle whose u_p.x is 0 isn't drawn.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_n0;       // needle: its centre x, y (panel px), r0, r1
+uniform vec4 u_n1;
+uniform vec4 u_n2;
+uniform vec4 u_p0;       // on (0 / 1), the foot's width px, hot (0 / 1), its direction (degrees, 0 straight up, + clockwise)
+uniform vec4 u_p1;
+uniform vec4 u_p2;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void needle(vec2 px, vec4 n, vec4 p, inout vec3 c, inout float al) {
+    if (p.x < 0.5) return;
+    float ph = radians(p.w);
+    vec2 u = vec2(sin(ph), -cos(ph));
+    vec2 q = px - n.xy;
+    float t = dot(q, u), s = dot(q, vec2(-u.y, u.x));
+    float L = n.w - n.z;
+    float f = clamp((t - n.z) / L, 0.0, 1.0);
+    float hw = mix(p.y * 0.5, 0.9, f);
+    // the glow: round the blade, strongest at its foot
+    float tc = clamp(t, n.z, n.w);
+    float dd = length(vec2(t - tc, max(abs(s) - hw, 0.0)));
+    vec3 gk = p.z > 0.5 ? vec3(1.0, 0.18, 0.12) : vec3(0.15, 0.62, 1.0);
+    over(c, al, gk, 0.55 * exp(-dd * dd / 30.0) * (1.0 - 0.5 * f));
+    // the blade
+    float cov = clamp(hw - abs(s) + 0.5, 0.0, 1.0) * clamp(t - n.z + 0.5, 0.0, 1.0) * clamp(n.w - t + 0.5, 0.0, 1.0);
+    float e = abs(s) / max(hw, 0.6);
+    vec3 core = p.z > 0.5 ? vec3(1.0, 0.42, 0.36) : vec3(0.98, 0.99, 1.0);
+    vec3 edge = p.z > 0.5 ? vec3(0.9, 0.08, 0.06) : vec3(0.55, 0.8, 1.0);
+    over(c, al, mix(core, edge, smoothstep(0.35, 1.0, e) * 0.8), cov);
+}
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    needle(px, u_n0, u_p0, c, al);
+    needle(px, u_n1, u_p1, c, al);
+    needle(px, u_n2, u_p2, c, al);
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+module.exports = { cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
