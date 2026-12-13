@@ -4056,7 +4056,7 @@ class HudApp {
         // "predict": the car sends the revs about 10 times a second, not evenly (one 70 ms after the last, the next 130).
         // Between readings the needle runs on at a pace of its own; each reading nudges that pace (PRED_PACE) and pulls
         // the needle toward it over PRED_EASE ms, so an early or late reading bends the climb instead of stepping it.
-        // (0.38 / Pro 1.11: before, the pace came from the last two readings alone and the needle snapped to each one: a steady
+        // (0.37.6 / Pro 1.10.1: before, the pace came from the last two readings alone and the needle snapped to each one: a steady
         // climb ran, paused and hopped about 10 times a second.) Falling revs, a big turn or a long gap: straight to the reading
         const mode = this.setting('tachResponse');
         if ((mode === 'predict' || mode === 'shift') && !isNum(test)) {
