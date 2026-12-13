@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-13', app: 'pro', version: '1.13.0', kind: 'new',
+    themes: ['Cinque'],
+    title: 'New theme: Cinque',
+    text: 'Five round gauges, every needle live. From left to right: boost (0 to 35 psi), a speedometer with the Waze map in its middle, a big round tach with your speed, gear and range inside it (its needle turns red from 7000), oil pressure over oil temperature, and coolant. The scales follow your units: mph or km/h, °F or °C, psi or bar. The BC button turns the map into hybrid charge and electric range, then what is playing on the radio, then back. A car above the gauges shows its tyres green at 30 psi or more and red under, the speed limit sign your car reads sits top left, and the bottom bar shows the fuel, drive mode and outside temperature, leaving BMW\'s gear box clear.',
+  },
+  {
     date: '2026-12-13', app: 'pro', version: '1.12.2', kind: 'feature',
     themes: ['Rettilineo'],
     title: 'Rettilineo: higher map arrow and the speed limit sign',
