@@ -392,10 +392,13 @@ const MAX_CONN = 4;              // connections a layout may ask for ("conn"): 3
 const PIXEL_BYTES = 16 * 1024 * 1024;   // cluster-render's pixel memory for every app's images together (CompositorLimits.pixel_bytes)
 const SHEET_AREA_FRAC = 4;       // the first sheet size limit: 1/4 of the target area (see the header)
 const TICK_MS = 50;              // 20 Hz: shift bar and gauges
-const PRED_LEAD = 120;           // "Predictive" tach: ms at most it runs on past the last reading (the car sends ~10 a second)
+const PRED_LEAD = 1.6;           // "Predictive" tach: it runs on at most this many usual reading gaps past the last reading (the car sends ~10 a second)
 const PRED_AHEAD = 500;          // rpm at most it runs ahead of the last reading (so a sudden turn overshoots little)
 const PRED_FLOOR = 800;          // never below this (or the reading, if lower); falling revs are not run ahead (0.30.2)
 const PRED_SLOPE = 30;           // rpm per ms it runs on at most (an M4 free-revving is ~15)
+const PRED_POS = 0.6, PRED_PACE = 0.25;   // how much of a reading's miss goes into the needle's position / its pace
+const PRED_EASE = 60;            // ms over which a rising reading's correction is taken (falling and big turns: 20)
+const PRED_TURN = 400;           // rpm a reading may land behind the needle (or 2x ahead of it) before the needle just goes there
 const PRED_MAX = 9500;           // and never past this
 const SHIFT_MS = 220;            // "with gear shifts": the needle goes to the new gear's revs over this long once the gear changes
 const SHIFT_HOLD_MS = 900;       // and follows the readings again after this long at most (or once they are within SHIFT_NEAR)
@@ -4049,26 +4052,41 @@ class HudApp {
         const raw = isNum(test) ? test : this.car.data().rpm;
         const dt = this.lastTickT ? Math.min(500, now - this.lastTickT) : 0;
         this.lastTickT = now;
-        if (!isNum(raw)) { this.rpmF = null; this.rpmShown = null; return; }
-        // "predict": the car sends the revs about 10 times a second; between readings the needle goes on at the rate
-        // the last two showed, up to when the next is due, so it keeps up with the engine instead of trailing a
-        // reading behind (a short 20 ms filter takes the correction when the revs turn)
+        if (!isNum(raw)) { this.rpmF = null; this.rpmShown = null; this.pred = null; return; }
+        // "predict": the car sends the revs about 10 times a second, not evenly (one 70 ms after the last, the next 130).
+        // Between readings the needle runs on at a pace of its own; each reading nudges that pace (PRED_PACE) and pulls
+        // the needle toward it over PRED_EASE ms, so an early or late reading bends the climb instead of stepping it.
+        // (0.38 / Pro 1.11: before, the pace came from the last two readings alone and the needle snapped to each one: a steady
+        // climb ran, paused and hopped about 10 times a second.) Falling revs, a big turn or a long gap: straight to the reading
         const mode = this.setting('tachResponse');
         if ((mode === 'predict' || mode === 'shift') && !isNum(test)) {
-            const d = this.car.data(), P = this.pred || (this.pred = { mark: null, raw: null, t: 0, slope: 0, gap: PRED_LEAD });
+            const d = this.car.data();
             const mark = ((this.car.counts && this.car.counts.rpm) || 0) + (d.demo ? '|' + raw : '');
-            if (mark !== P.mark) {
-                const gap = now - P.t;
-                // a change under 30 rpm (idle wobble) or after a long gap predicts nothing
-                P.slope = isNum(P.raw) && gap > 0 && gap < 400 && Math.abs(raw - P.raw) >= 30
-                    ? Math.max(-PRED_SLOPE, Math.min(PRED_SLOPE, (raw - P.raw) / Math.max(gap, 40))) : 0;
-                P.gap = Math.min(Math.max(gap, 40), PRED_LEAD);
+            let P = this.pred;
+            if (!P) P = this.pred = { mark, raw, t: now, x: raw, v: 0, pend: 0, iv: 100, quick: false };
+            else if (mark !== P.mark) {
+                const gap = now - P.t, step = raw - P.raw, miss = raw - (P.x + P.pend);
+                if (gap > 0 && gap < 400) P.iv += (Math.max(40, Math.min(200, gap)) - P.iv) * 0.25;
+                if (!(gap > 0 && gap < 400) || step <= -30 || miss < -PRED_TURN || miss > 2 * PRED_TURN) {
+                    // falling, a big turn or after a long gap: no run-ahead, the needle goes to the reading quickly
+                    P.v = 0; P.pend = raw - P.x; P.quick = true;
+                } else if (step < 30) {
+                    // under 30 rpm (idle wobble, a steady cruise): the pace dies away, the needle settles on the reading
+                    P.v *= 0.5; P.pend = raw - P.x; P.quick = false;
+                } else {
+                    P.pend += PRED_POS * miss; P.quick = false;
+                    // the first rise after a still or falling needle starts at most of the pace the two readings show
+                    // (so a pull from a cruise doesn't trail while the pace builds up); after that only nudges
+                    P.v = Math.max(0, Math.min(PRED_SLOPE, P.v ? P.v + PRED_PACE * miss / P.iv : 0.8 * step / Math.max(gap, 40)));
+                }
                 P.mark = mark; P.raw = raw; P.t = now;
             }
-            // only rising revs run ahead (0.30.2): falling, the needle follows the readings and never goes past them, so an
-            // upshift or a lift-off doesn't drop it below where the revs bottom out (it then bounced back up)
-            const ahead = Math.max(0, Math.min(PRED_AHEAD, P.slope * Math.min(now - P.t, P.gap)));
-            let target = Math.min(PRED_MAX, Math.max(Math.min(P.raw, PRED_FLOOR), P.raw + ahead));
+            // a reading overdue (PRED_LEAD gaps): stop running ahead and wait for it
+            const run = now - P.t < PRED_LEAD * P.iv ? P.v : 0;
+            const take = dt ? P.pend * (1 - Math.exp(-dt / (P.quick ? 20 : PRED_EASE))) : 0;
+            P.pend -= take;
+            P.x = Math.min(PRED_MAX, P.raw + PRED_AHEAD, P.x + take + run * dt);
+            let target = Math.max(Math.min(P.raw, PRED_FLOOR), P.x);
             // "shift" (0.34.0): the gearbox names the new gear a moment before the revs move. From then the needle goes to
             // the revs that gear gives at this speed (car.js gearRatio, learnt in the first minutes of a drive) over
             // SHIFT_MS, never past the readings' own side of it, and follows the readings again once they get there
