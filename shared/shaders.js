@@ -4868,6 +4868,93 @@ void main() {
 }
 `;
 
+const COFLAME = `// The Corsa theme's exhaust flames (GLSL ES 1.00), tools/gen_corsa.py: a short burst out of the four tips painted on
+// the plate (tools/gen_corsa_pics.py TIPS) on each gear change, hud.js _flameTick: one fireball on an upshift, two or
+// three pops on a downshift (a blip's crackle). Seen from behind and above, a flame coming back at the viewer is a
+// ball growing on the tip's mouth with a tongue licking down and out. Nothing is drawn between bursts.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_fire;     // the burst: time 0..1 (below 0: none), 1 a downshift, a seed 0..1, 0
+uniform vec4 u_tipx;     // the four tips' x (panel px)
+uniform vec4 u_tipy;     // their y, half width, half height, the car's middle x
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float pop(float t, float at, float len) {
+    float u = (t - at) / len;
+    return u < 0.0 || u > 1.0 ? 0.0 : smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.3, 1.0, u));
+}
+
+// one tip's heat at p: k the burst's size now, side -1 / 1 (left / right of the car)
+float tip(vec2 p, float x, float k, float side, float t, float seed) {
+    vec2 q = p - vec2(x, u_tipy.x);
+    float rx = u_tipy.y, ry = u_tipy.z;
+    // the ball on the mouth
+    float R = 1.0 + 1.9 * k;
+    float n = noise(vec2(atan(q.y, q.x) * 2.2 + seed * 17.0, t * 9.0 + x * 0.1));
+    float d = length(vec2(q.x / rx, q.y / ry)) / (R * (0.85 + 0.3 * n));
+    float ball = clamp(1.0 - d, 0.0, 1.0);
+    // the tongue: down and a little outward, longer as the burst grows
+    vec2 dir = normalize(vec2(0.55 * side, 1.0));
+    float a = dot(q, dir), b = dot(q, vec2(dir.y, -dir.x));
+    float L = 46.0 * k;
+    float tongue = 0.0;
+    if (a > -ry && L > 1.0) {
+        float f = clamp(a / L, 0.0, 1.0);
+        float n1 = noise(vec2(a * 0.12 - t * 28.0, b * 0.12 + seed * 23.0 + x * 0.05));
+        float n2 = noise(vec2(a * 0.3 - t * 50.0, b * 0.3 + seed * 7.0));
+        float wid = rx * (1.0 + 1.4 * f);
+        float bb = b + (n1 - 0.5) * 5.0 * f;
+        float core = exp(-bb * bb / (wid * wid) * 1.6);
+        tongue = core * (1.15 - f) * (0.55 + 0.5 * n1 + 0.35 * n2) * 1.2;
+        tongue *= smoothstep(-ry, 0.0, a) * (1.0 - smoothstep(0.8, 1.0, f));
+    }
+    return max(ball * 1.25, tongue);
+}
+
+void main() {
+    if (u_fire.x < 0.0) { gl_FragColor = vec4(0.0); return; }
+    vec2 p = v_uv * u_size + u_org.xy;
+    float t = u_fire.x;
+    float k = u_fire.y > 0.5 ? max(max(pop(t, 0.0, 0.42), 0.8 * pop(t, 0.33, 0.36)), 0.65 * pop(t, 0.6, 0.4)) : pop(t, 0.0, 1.0);
+    if (k < 0.004) { gl_FragColor = vec4(0.0); return; }
+    float h = 0.0;
+    float mid = u_tipy.w;
+    h = max(h, tip(p, u_tipx.x, k, u_tipx.x < mid ? -1.0 : 1.0, t, u_fire.z));
+    h = max(h, tip(p, u_tipx.y, k * 0.93, u_tipx.y < mid ? -1.0 : 1.0, t, u_fire.z + 0.13));
+    h = max(h, tip(p, u_tipx.z, k * 0.96, u_tipx.z < mid ? -1.0 : 1.0, t, u_fire.z + 0.29));
+    h = max(h, tip(p, u_tipx.w, k, u_tipx.w < mid ? -1.0 : 1.0, t, u_fire.z + 0.41));
+    h = clamp(h, 0.0, 1.25);
+    // a warm glow on the bumper round the tips
+    float gl = 0.0;
+    for (int i = 0; i < 2; i++) {
+        float cx = i == 0 ? 0.5 * (u_tipx.x + u_tipx.y) : 0.5 * (u_tipx.z + u_tipx.w);
+        vec2 g = (p - vec2(cx, u_tipy.x + 4.0)) / vec2(40.0, 26.0);
+        gl = max(gl, exp(-dot(g, g) * 2.2));
+    }
+    gl *= k;
+    // white-yellow core, orange, red edge; a blue lick at the mouth as it lights
+    vec3 col = h > 0.75 ? mix(vec3(1.0, 0.62, 0.15), vec3(1.0, 0.95, 0.72), clamp((h - 0.75) / 0.4, 0.0, 1.0))
+             : h > 0.35 ? mix(vec3(0.95, 0.22, 0.04), vec3(1.0, 0.62, 0.15), (h - 0.35) / 0.4)
+             : vec3(0.85, 0.12, 0.03);
+    float a = smoothstep(0.04, 0.6, h) * min(1.0, k * 2.5);
+    float ga = 0.45 * gl * (1.0 - a);
+    vec3 o = col * a + vec3(1.0, 0.42, 0.08) * ga;
+    float oa = a + ga;
+    gl_FragColor = vec4(oa > 0.0 ? o / oa : col, oa);
+}
+`;
+
 const COTACH = `// The Corsa theme's live rev band (GLSL ES 1.00), layout made by tools/gen_corsa.py over the owner's artwork (the
 // plate pictures, tools/gen_corsa_pics.py, which draws the band unlit with the same segments): the segments lit in blue
 // from 0 to the revs (red at the shift flash), a red marker at the revs, the red zone (6400 up) brighter where the revs
@@ -5237,4 +5324,4 @@ void main() {
 }
 `;
 
-module.exports = { sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+module.exports = { sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };

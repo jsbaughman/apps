@@ -430,6 +430,7 @@ const GIALLO_FACES = {
     dark: { face: [0.25, 0.27, 0.31], zone: [0.62, 0.12, 0.08], needle: [0.92, 0.12, 0.08] },
 };     // ms: Hexa's peak mark stays this long after a pull before it fades
 const TUNE_STALE_MS = 6000, TUNE_RAIL_MAX = 35, TUNE_TIMEOUT_MS = 600, TUNE_RETRY_MS = 5000;   // Vetro's Tuning tiles: a reading older than this shows none; the rail's scale, MPa
+const FLAME_MS = [450, 700];       // Corsa's exhaust flames (coflame): an upshift's burst, a downshift's pops (ms)
 const TACH_MS = 16;              // ~60 Hz: the rev counter's needle / band alone (_tachTick), the display's own frame rate
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
@@ -3145,6 +3146,15 @@ class HudApp {
             c.uniform(ref, 'u_b0', [0, 0, -1000, -1]);
             c.uniform(ref, 'u_b1', [0, 0, -1000, -1]);
             c.uniform(ref, 'u_warn', [2, 2, 0, 0]);
+        } else if (w.type === 'coflame') {
+            // Corsa's exhaust flames: "tips" the four tips [x, y, half w, half h] on the panel (one row: the first's y and
+            // size stand for all), "mid" the car's middle x; nothing drawn until a gear change (_flameTick)
+            const T = w.tips;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            c.uniform(ref, 'u_tipx', T.map((t) => t[0]));
+            c.uniform(ref, 'u_tipy', [T[0][1], T[0][2], T[0][3], w.mid]);
+            c.uniform(ref, 'u_fire', [-1, 0, 0, 0]);
         } else if (w.type === 'cotyre') {
             // Corsa's tyres: "mask" the wheels' shading (R8, this layer's size), "mid" [x, y] the car's middle on the panel,
             // "low" bar (green at or over it, red under)
@@ -3915,6 +3925,7 @@ class HudApp {
                 const sk = sh.join(',');
                 if (sk !== x.lastShift) { x.lastShift = sk; x.c.uniform(x.ref, 'u_shift', sh); }
             }
+            if (x.w.type === 'coflame') { this._flameTick(x, now); return; }
             const u = this._tachUniform(x);
             if (!u) return;
             const k = x.w.type === 'hdash' ? u[1].join(',') : u[1][3];
@@ -3925,6 +3936,25 @@ class HudApp {
                 if (pk !== x.lastRevPeak) { x.lastRevPeak = pk; x.c.uniform(x.ref, 'u_rev', [1, pv[0], pv[1]]); }
             }
         });
+    }
+
+    /**
+     * Corsa's exhaust flames (coflame), every frame: a burst on each change between forward gears (a downshift's crackle
+     * lasts longer), FLAME_MS; not with a guessed gear (it can flicker), nor with the setting "corsaFlames" off.
+     */
+    _flameTick(x, now) {
+        const F = x.flame || (x.flame = { g: null, at: 0, down: 0, seed: 0 });
+        const d = this.car.data();
+        const g = d.stage === 'P' || d.stage === 'R' || d.stage === 'N' ? 0 : isNum(d.gear) && d.gear > 0 && !d.gearGuessed ? d.gear : null;
+        if (g > 0 && F.g > 0 && g !== F.g && this.setting('corsaFlames') !== false) {
+            F.at = now; F.down = g < F.g ? 1 : 0; F.seed = Math.round(Math.random() * 100) / 100;
+        }
+        if (g !== null) F.g = g;
+        const t = F.at ? (now - F.at) / FLAME_MS[F.down] : 2;
+        const v = t < 1 ? [Math.round(t * 100) / 100, F.down, F.seed, 0] : [-1, 0, 0, 0];
+        const k = v.join(',');
+        if (k !== x.lastFire) { x.lastFire = k; x.c.uniform(x.ref, 'u_fire', v); }
+        if (t >= 1) F.at = 0;
     }
 
     /** A dash effect's rev uniform: [name, vec4 with the revs' fraction of its scale last], or null. */
