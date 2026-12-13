@@ -13,6 +13,18 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-13', app: 'pro', version: '1.10.1', kind: 'fix',
+    themes: ['Rotondo', 'Sportivo', 'Corsa', 'Polare', 'Cromo', 'Pista'],
+    title: 'Smoother tach while you accelerate',
+    text: 'With the tach set to Predictive (with or without gear shifts), the needle now climbs smoothly as you accelerate instead of stepping about 10 times a second. Your car sends the revs roughly 10 times a second and not quite evenly; the needle now keeps its own pace between readings and eases into each one. Shifts and lifting off stay as quick as before.',
+  },
+  {
+    date: '2026-12-13', app: 'free', version: '0.37.6', kind: 'fix',
+    themes: ['Apex', 'Veloce'],
+    title: 'Smoother tach while you accelerate',
+    text: 'With the tach set to Predictive (with or without gear shifts), the needle now climbs smoothly as you accelerate instead of stepping about 10 times a second. Shifts and lifting off stay as quick as before.',
+  },
+  {
     date: '2026-12-13', app: 'pro', version: '1.10.0', kind: 'new',
     themes: ['Rotondo'],
     title: 'New theme: Rotondo',
