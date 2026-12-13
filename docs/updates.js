@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-13', app: 'pro', version: '1.12.0', kind: 'new',
+    themes: ['Rettilineo'],
+    title: 'New theme: Rettilineo',
+    text: 'A straight blue rev bar runs along the top from 0 to 8 and lights up to your revs, turning bright red from 7000 and all red at your shift point. The Waze map fills the left, or what is playing on the radio when the map is off, with the drive mode in its tag below. On the right are your speed, a big gear and two gauges: boost and oil temperature, which the BC button cycles to water temperature and oil pressure, then to hybrid charge and electric range. The bottom row has no clock and leaves BMW\'s gear box clear. It shows your range and fuel, a car whose tyres turn green at 30 psi or more and red under, the coolant and the outside temperature.',
+  },
+  {
     date: '2026-12-13', app: 'pro', version: '1.10.1', kind: 'fix',
     themes: ['Rotondo', 'Sportivo', 'Corsa', 'Polare', 'Cromo', 'Pista'],
     title: 'Smoother tach while you accelerate',
