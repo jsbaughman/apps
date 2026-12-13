@@ -4940,7 +4940,7 @@ void main() {
 const SPTACH = `// The Sportivo theme's live rev band (GLSL ES 1.00), layout made by tools/gen_sportivo.py over the owner's mockup (the
 // plate pictures, tools/gen_sportivo_pics.py, which draws the band unlit with the same 250 rpm segments): the segments lit
 // in blue from 0 to the revs (red at the shift flash), a red marker at the revs, the red zone (6500 up) brighter where the
-// revs reach it. The mockup's arc isn't an ellipse, so the band is placed round u_geo's centre by direction phi (degrees,
+// revs reach it. Rotondo's round tach uses it too, with 125 rpm segments (u_seg). The mockup's arc isn't an ellipse, so the band is placed round u_geo's centre by direction phi (degrees,
 // 0 straight up) alone: the revs along it are piecewise linear in phi between the numbers' centres (u_k0 .. u_k2: phi at
 // 0 .. 8); its outline (the numbers' notches) is the R8 asset u_mask and how deep a pixel sits in its segment u_depth,
 // both this layer at half size. Panel px through u_org.
@@ -4957,10 +4957,10 @@ uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
 uniform vec4 u_k0;       // phi at 0, 1, 2, 3 thousand
 uniform vec4 u_k1;       // ... 4, 5, 6, 7
 uniform vec4 u_geo;      // phi at 8, the centre x, y, the red zone (thousands)
+uniform vec4 u_seg;      // a segment (thousands; 0: 0.25), 0, 0, 0
 uniform sampler2D u_mask;
 uniform sampler2D u_depth;
 
-const float SEG = 0.25;
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
 // one piece of the piecewise line: past a, i + the share of a .. b (and its degrees per thousand)
 vec2 piece(float p, float a, float b, float i, vec2 r) { return p >= a ? vec2(i + (p - a) / (b - a), b - a) : r; }
@@ -5009,6 +5009,7 @@ void main() {
     float phi = degrees(atan(q.x, -q.y));
     vec2 rk = rpmAt(phi);
     float r = rk.x;
+    float SEG = u_seg.x > 0.0 ? u_seg.x : 0.25;
     float rev = clamp(u_rev.w, 0.0, 1.0) * 8.0;
     float lp = radians(1.0) * d;                                   // px per degree here
     float tip = (phiAt(rev) - phi) * lp;                           // px from here to the revs (> 0: lit)

@@ -136,6 +136,7 @@
  *   sptach    effect layer; Sportivo's rev band over the owner's mockup (shaders.js sptach, tools/gen_sportivo.py): "knots" phi
  *             (degrees, 0 straight up) at 0 .. 8 thousand round "centre" [x, y] (panel px; the revs are piecewise linear in
  *             phi between them), "red" (thousands), "mask" the band's outline and "depth" its colour ramp (R8 pictures, half size)
+ *             "seg" a segment in thousands (0.25; Rotondo's round tach 0.125)
  *   spbars    effect layer; Sportivo's bars (shaders.js spbars): "bars" (up to 2: { y0, y1, xl, xr (along the bottom), slant,
  *             style 0 red over silver from the left | 1 ice blue from the bottom with quarter marks, signal, min, max, red,
  *             low }), each drawn whole over the mockup's frame; "alt" swaps "bars" for the BC view, as a text's
@@ -3118,6 +3119,7 @@ class HudApp {
             c.uniform(ref, 'u_k0', K.slice(0, 4));
             c.uniform(ref, 'u_k1', K.slice(4, 8));
             c.uniform(ref, 'u_geo', [K[8], w.centre[0], w.centre[1], w.red || 6.5]);
+            c.uniform(ref, 'u_seg', [w.seg || 0.25, 0, 0, 0]);
             const m = this._maskAsset(w.mask, x.ci), dp = this._maskAsset(w.depth, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
             if (dp) c.bind(ref, 'u_depth', dp.ref);
