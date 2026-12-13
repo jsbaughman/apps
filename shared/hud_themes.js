@@ -242,6 +242,20 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
     },
+    // Rettilineo (Cluster Themes Pro, layout rettilineo.json, tools/gen_rettilineo.py): the owner's mockup as the plate, a
+    // straight blue rev bar with a red zone, the Waze map (or now playing) left, the speed, gear and gauges right; black
+    // wherever the plate has no picture, white type.
+    rettilineo: {
+        name: 'Rettilineo',
+        fg: [246, 248, 252, 255], dim: [150, 200, 255, 255], track: [20, 40, 60, 255], arc: [10, 180, 248, 255],
+        glow: 0.9, stripe: false,
+        bar: { low: [10, 180, 248], mid: [10, 180, 248], high: [253, 34, 40], midAt: 'shift' },
+        rev: { from: [253, 34, 40], to: [253, 34, 40] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [120, 190, 240, 255], head: [246, 248, 252, 255],
+        ink: [3, 5, 9, 255], soft: [200, 225, 250, 255], label: [246, 248, 252, 255], muted: [110, 195, 255, 255],
+        times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
+        icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
+    },
     // Cromo (Cluster Themes Pro, layout cromo.json, tools/gen_cromo.py): five dials in polished dark chrome, a yellow needle,
     // yellow accents, white type.
     cromo: {

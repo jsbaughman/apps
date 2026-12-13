@@ -5120,6 +5120,55 @@ void main() {
 }
 `;
 
+const RTTACH = `// The Rettilineo theme's rev bar (GLSL ES 1.00), tools/gen_rettilineo.py: a straight bar along the top, slanted like the
+// owner's mockup, drawn unlit on the plate (tools/gen_rettilineo_pics.py: navy, the red zone a dim red, a divider at each
+// thousand); lit here from 0 to the revs in cyan (red at the shift flash), the red zone bright red where the revs reach
+// it, a white edge at the revs. u_bar: 0 and 8 thousand along the bar's bottom line (x), its top and bottom lines (y),
+// panel px through u_org; u_cfg: the slant (x per px up), the red zone (thousands), how far the bar runs past 0 and 8.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_bar;      // x at 0, x at 8 (bottom line), y top, y bottom
+uniform vec4 u_cfg;      // slant, red zone (thousands), overrun (thousands), 0
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    float sw = (u_bar.y - u_bar.x) / 8.0;
+    float cs = 1.0 / sqrt(1.0 + u_cfg.x * u_cfg.x);             // px across the slant per px along x
+    float r = (px.x - u_cfg.x * (u_bar.w - px.y) - u_bar.x) / sw;   // thousands here
+    float v = clamp((px.y - u_bar.z) / (u_bar.w - u_bar.z), 0.0, 1.0);
+    float rev = clamp(u_rev.w, 0.0, 1.0) * 8.0;
+    if (rev < 0.02) { gl_FragColor = vec4(0.0); return; }
+    // inside the frame, kept 2.5 px off its lines and ends
+    float ins = min(min(px.y - u_bar.z, u_bar.w - px.y), (min(r + u_cfg.z, 8.0 + u_cfg.z - r)) * sw * cs) - 2.5;
+    float tip = (rev - r) * sw * cs;                            // px across the slant to the revs (> 0: lit)
+    float lit = clamp(tip + 0.5, 0.0, 1.0) * clamp(ins + 0.5, 0.0, 1.0);
+    bool flash = u_shift.y > 0.5;
+    bool redz = r >= u_cfg.y;
+    vec3 k = mix(vec3(0.72, 0.97, 1.0), vec3(0.05, 0.82, 1.0), smoothstep(0.0, 0.25, v));
+    k = mix(k, vec3(0.0, 0.48, 0.92), smoothstep(0.35, 1.0, v));
+    vec3 rk = mix(vec3(1.0, 0.62, 0.6), vec3(1.0, 0.16, 0.2), smoothstep(0.0, 0.3, v));
+    rk = mix(rk, vec3(0.75, 0.04, 0.1), smoothstep(0.5, 1.0, v));
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    over(c, al, flash || redz ? rk : k, lit);
+    // the dividers over the lit part
+    float dd = (r - floor(r + 0.5)) * sw * cs;
+    float on = step(0.5, floor(r + 0.5)) * step(floor(r + 0.5), 7.5);
+    over(c, al, vec3(0.01, 0.03, 0.06), lit * on * clamp(1.6 - abs(dd), 0.0, 1.0));
+    // the edge at the revs: white, a soft glow behind it
+    float e = clamp(ins + 0.5, 0.0, 1.0);
+    over(c, al, vec3(1.0, 0.98, 0.95), e * clamp(tip + 2.5, 0.0, 1.0) * clamp(0.5 - tip, 0.0, 1.0));
+    over(c, al, flash || redz ? vec3(1.0, 0.5, 0.45) : vec3(0.6, 0.95, 1.0), e * 0.45 * exp(-(tip - 3.0) * (tip - 3.0) / 14.0) * step(0.0, tip));
+    gl_FragColor = vec4(c, al);
+}
+`;
+
 const SPBARS = `// The Sportivo theme's bars (GLSL ES 1.00), tools/gen_sportivo.py: up to two slanted bars drawn whole over the mockup's
 // frames (u_g: top y, bottom y, left x and right x along the bottom, panel px; u_c: x per px up, the reading 0..1 (below
 // 0: unknown, nothing lit), the style, the red zone's start). Style 0 (the Sport displays' torque and power, the bottom
@@ -5324,4 +5373,4 @@ void main() {
 }
 `;
 
-module.exports = { sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+module.exports = { rttach: RTTACH, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };

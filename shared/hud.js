@@ -137,6 +137,9 @@
  *             (degrees, 0 straight up) at 0 .. 8 thousand round "centre" [x, y] (panel px; the revs are piecewise linear in
  *             phi between them), "red" (thousands), "mask" the band's outline and "depth" its colour ramp (R8 pictures, half size)
  *             "seg" a segment in thousands (0.25; Rotondo's round tach 0.125)
+ *   rttach    effect layer; Rettilineo's straight rev bar over the owner's mockup (shaders.js rttach, tools/gen_rettilineo.py):
+ *             "bar" [x at 0, x at 8 along its bottom line, y top, y bottom] (panel px), "slant" x per px up, "red"
+ *             (thousands), "over" how far it runs past 0 and 8 (thousands)
  *   spbars    effect layer; Sportivo's bars (shaders.js spbars): "bars" (up to 2: { y0, y1, xl, xr (along the bottom), slant,
  *             style 0 red over silver from the left | 1 ice blue from the bottom with quarter marks, signal, min, max, red,
  *             low }), each drawn whole over the mockup's frame; "alt" swaps "bars" for the BC view, as a text's
@@ -406,7 +409,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -3127,6 +3130,15 @@ class HudApp {
             const m = this._maskAsset(w.mask, x.ci), dp = this._maskAsset(w.depth, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
             if (dp) c.bind(ref, 'u_depth', dp.ref);
+        } else if (w.type === 'rttach') {
+            // Rettilineo's straight rev bar (tools/gen_rettilineo.py): "bar" [x at 0, x at 8 along the bottom line, y top,
+            // y bottom] on the panel, "slant" x per px up, "red" the red zone and "over" the bar's overrun (thousands)
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            c.uniform(ref, 'u_bar', w.bar);
+            c.uniform(ref, 'u_cfg', [w.slant || 0, w.red || 7, w.over || 0, 0]);
         } else if (w.type === 'spbars') {
             // Sportivo's bars: "bars" (up to 2: { y0, y1, xl, xr, slant, style, signal, min, max, red, low }), drawn whole
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3157,7 +3169,7 @@ class HudApp {
             c.uniform(ref, 'u_fire', [-1, 0, 0, 0]);
         } else if (w.type === 'cotyre') {
             // Corsa's tyres: "mask" the wheels' shading (R8, this layer's size), "mid" [x, y] the car's middle on the panel,
-            // "low" bar (green at or over it, red under)
+            // "low" bar (green at or over it, red under), "order" (a car not facing up) which tyre each quarter shows
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_mid', [w.mid[0] - w.x, w.mid[1] - w.y]);
             c.uniform(ref, 'u_tyre', [-1, -1, -1, -1]);
@@ -3979,7 +3991,7 @@ class HudApp {
         if (w.type === 'vdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(VDASH_RPM)]]; }
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
-        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         if (w.type === 'ropod') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Hexa: the last pull's peak and its fade, then the revs
         if (w.type === 'hdash') { const rv = f(w.ang[2] * 1000), pv = this._revPeak(Date.now(), rv, HEXA_PEAK_HOLD); return ['u_rev', [pv[0], pv[1], 0, rv]]; }
@@ -4481,7 +4493,10 @@ class HudApp {
             x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], 0, 0]);
         } else if (w.type === 'cotyre') {
             // Corsa: each tyre at or over "low" bar (1), under it (0), no reading (-1)
-            const lo = w.low || 2.07, s = TYRE_CORNERS.map((k) => { const p = this.tyres.p[k]; return isNum(p) ? (p >= lo ? 1 : 0) : -1; });
+            const lo = w.low || 2.07, s0 = TYRE_CORNERS.map((k) => { const p = this.tyres.p[k]; return isNum(p) ? (p >= lo ? 1 : 0) : -1; });
+            // "order": which tyre each quarter round "mid" shows (top left, top right, bottom left, bottom right), by index
+            // into FL, FR, RL, RR (Rettilineo's car faces left, side on: [1, 3, 0, 2]); the car facing up without it
+            const s = Array.isArray(w.order) ? w.order.map((i) => s0[i]) : s0;
             const key = s.join('|');
             if (!force && key === x.last) return;
             x.last = key;
