@@ -55,6 +55,8 @@ const TYPES = {
     cotach: ['mask'],
     cobars: ['bars'],
     cotyre: ['mask'],
+    sptach: ['mask', 'depth', 'knots', 'centre'],
+    spbars: ['bars'],
     pobars: ['bars'],
     crtach: ['tach', 'band', 'needle'],
     crfuel: ['arc'],

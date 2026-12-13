@@ -133,6 +133,12 @@
  *             "ticks" [speed, rpm], "rpmMax" (speed follows SPEED_SCALE), "fuelSeg" / "oilSeg" [fullX, fullY,
  *             emptyX, emptyY], "strip" [left end x, y, h, slant], "topEnd" x; the middle is black, and the map
  *             window is cut see-through while "holeWhen" is on ("hole", "holeInset", "holeRadius" as fill)
+ *   sptach    effect layer; Sportivo's rev band over the owner's mockup (shaders.js sptach, tools/gen_sportivo.py): "knots" phi
+ *             (degrees, 0 straight up) at 0 .. 8 thousand round "centre" [x, y] (panel px; the revs are piecewise linear in
+ *             phi between them), "red" (thousands), "mask" the band's outline and "depth" its colour ramp (R8 pictures, half size)
+ *   spbars    effect layer; Sportivo's bars (shaders.js spbars): "bars" (up to 2: { y0, y1, xl, xr (along the bottom), slant,
+ *             style 0 red over silver from the left | 1 ice blue from the bottom with quarter marks, signal, min, max, red,
+ *             low }), each drawn whole over the mockup's frame; "alt" swaps "bars" for the BC view, as a text's
  *   segbar    effect layer; "max" segments, the first round(signal) lit (e.g. "setupLevel:engine"), "slant" px
  *   icon      image layer; a line icon from icons.js ("icon": gauge, shock, wheel, cog, stack, therm, oilcan, fuel)
  *   arc also takes "start" and "sweep" in degrees (clockwise from 12 o'clock; negative = anticlockwise)
@@ -272,7 +278,7 @@
  * {{gear}} (P / R / N, D3 / S3 / M3 by the shifter programme, or just 3 when the selector position is unknown), {{gearnum}} (3, or P / R / N)
  * {{progAM}} (A or M in drive, else nothing) {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
  * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
- * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
+ * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{km:<km>}} (that distance in the display unit, miles rounded to 5) {{psi:<psi>}} (that pressure in the display unit, bar to 0.1) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
  * {{gFwd}} ("0.31 ACC", "0.31 BRK") {{gNow}} (the g now, 1 decimal) {{stageP}} .. {{stageD}} (that letter while the selector is on it) {{gBest}} (the most g this drive) {{gMax}} (the G-meter's range, "1.2") {{signal:<car.data() key>}} (raw, 1 decimal).
  * Redline (shift_score.js): {{rpm10}} (rpm to 10) {{shiftAt}} {{lastShift}} {{lastGears}} (4 > 5)
@@ -396,7 +402,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -2411,6 +2417,8 @@ class HudApp {
             }
             default:
                 if (tok.indexOf('spd:') === 0) { const v = SPEED_SCALE[us ? 'us' : 'metric'][Number(tok.slice(4))]; return v === undefined ? '' : String(v); }   // speed scale labels
+                if (tok.indexOf('psi:') === 0) { const n = Number(tok.slice(4)); return isNum(n) ? (usP ? String(n) : (n / 14.5038).toFixed(1)) : '--'; }   // gauge labels: a pressure given in psi (bar to 0.1)
+                if (tok.indexOf('km:') === 0) { const k = Number(tok.slice(3)); return isNum(k) ? String(us ? Math.round(k * 0.621371 / 5) * 5 : Math.round(k)) : '--'; }   // gauge labels: a distance, miles to the 5
                 if (tok.indexOf('temp:') === 0) { const c = Number(tok.slice(5)); return isNum(c) ? String(usT ? Math.round((c * 9 / 5 + 32) / 10) * 10 : Math.round(c)) : '--'; }   // gauge labels: °F to the 10
                 if (tok.indexOf('setup:') === 0) { const s = this._setup(); return s ? s[tok.slice(6)] || '' : '--'; }
                 if (tok.indexOf('signal:') === 0) { const v = this._raw(tok.slice(7)); return isNum(v) ? (Math.round(v * 10) / 10).toString() : '--'; }
@@ -3098,6 +3106,31 @@ class HudApp {
             c.uniform(ref, 'u_shift', [0, 0]);
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
+        } else if (w.type === 'sptach') {
+            // Sportivo's rev band over the mockup (tools/gen_sportivo.py): "knots" phi (degrees, 0 straight up) at 0 .. 8
+            // thousand round "centre" [x, y] (panel px), "red" the red zone (thousands); "mask" the band's outline and
+            // "depth" how deep a pixel sits in its segment, R8 pictures at half this layer's size
+            const K = w.knots;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            c.uniform(ref, 'u_k0', K.slice(0, 4));
+            c.uniform(ref, 'u_k1', K.slice(4, 8));
+            c.uniform(ref, 'u_geo', [K[8], w.centre[0], w.centre[1], w.red || 6.5]);
+            const m = this._maskAsset(w.mask, x.ci), dp = this._maskAsset(w.depth, x.ci);
+            if (m) c.bind(ref, 'u_mask', m.ref);
+            if (dp) c.bind(ref, 'u_depth', dp.ref);
+        } else if (w.type === 'spbars') {
+            // Sportivo's bars: "bars" (up to 2: { y0, y1, xl, xr, slant, style, signal, min, max, red, low }), drawn whole
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            [0, 1].forEach((i) => {
+                const b = w.bars[i];
+                c.uniform(ref, 'u_g' + i, b ? [b.y0, b.y1, b.xl, b.xr] : [0, 0, 0, 0]);
+                c.uniform(ref, 'u_c' + i, b ? [b.slant || 0, -1, b.style || 0, isNum(b.red) ? b.red : 2] : [0, -1, 0, 2]);
+            });
+            c.uniform(ref, 'u_low', [0, 0, 0, 0]);
         } else if (w.type === 'cobars') {
             // Corsa's BC view gauges: "bars" (2: { x0, x1, y, signal, min, max, warn }) on the panel, "cfg" [height, slant,
             // segments, gap]; "showWhen" ("bcAlt"): hidden, the bars moved off the layer
@@ -3911,7 +3944,7 @@ class HudApp {
         if (w.type === 'vdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(VDASH_RPM)]]; }
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
-        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         if (w.type === 'ropod') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Hexa: the last pull's peak and its fade, then the revs
         if (w.type === 'hdash') { const rv = f(w.ang[2] * 1000), pv = this._revPeak(Date.now(), rv, HEXA_PEAK_HOLD); return ['u_rev', [pv[0], pv[1], 0, rv]]; }
@@ -4375,6 +4408,16 @@ class HudApp {
             x.last = key;
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0 - w.x, b.x1 - w.x, on ? b.y - w.y : -1000, bv[i]]));
             x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], wv[2], pv]);
+        } else if (w.type === 'spbars') {
+            // Sportivo: each bar's reading 0..1 (-1 unknown); a "low" mark (the fuel) in the same scale
+            // "alt" (the BC view): other bars in the same boxes, as a text's
+            const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, B = (w.alt ? this._alt(w) : w).bars;
+            const bv = B.map((b) => { const v = b.signal === 'evRange' ? this._evRangeKm() : this._raw(b.signal); return isNum(v) ? q((v - b.min) / (b.max - b.min)) : -1; });
+            const key = bv.join('|') + '|' + B.map((b) => b.signal).join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            B.forEach((b, i) => x.c.uniform(x.ref, 'u_c' + i, [b.slant || 0, bv[i], b.style || 0, isNum(b.red) ? b.red : 2]));
+            x.c.uniform(x.ref, 'u_low', [0, 1].map((i) => (B[i] && isNum(B[i].low) ? (B[i].low - B[i].min) / (B[i].max - B[i].min) : 0)).concat([0, 0]));
         } else if (w.type === 'cobars') {
             // Corsa: the BC view's two readings and their warning levels, or hidden
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, B = w.bars, on = this._shownNow(w);

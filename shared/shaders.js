@@ -4937,6 +4937,161 @@ void main() {
 }
 `;
 
+const SPTACH = `// The Sportivo theme's live rev band (GLSL ES 1.00), layout made by tools/gen_sportivo.py over the owner's mockup (the
+// plate pictures, tools/gen_sportivo_pics.py, which draws the band unlit with the same 250 rpm segments): the segments lit
+// in blue from 0 to the revs (red at the shift flash), a red marker at the revs, the red zone (6500 up) brighter where the
+// revs reach it. The mockup's arc isn't an ellipse, so the band is placed round u_geo's centre by direction phi (degrees,
+// 0 straight up) alone: the revs along it are piecewise linear in phi between the numbers' centres (u_k0 .. u_k2: phi at
+// 0 .. 8); its outline (the numbers' notches) is the R8 asset u_mask and how deep a pixel sits in its segment u_depth,
+// both this layer at half size. Panel px through u_org.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_k0;       // phi at 0, 1, 2, 3 thousand
+uniform vec4 u_k1;       // ... 4, 5, 6, 7
+uniform vec4 u_geo;      // phi at 8, the centre x, y, the red zone (thousands)
+uniform sampler2D u_mask;
+uniform sampler2D u_depth;
+
+const float SEG = 0.25;
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+// one piece of the piecewise line: past a, i + the share of a .. b (and its degrees per thousand)
+vec2 piece(float p, float a, float b, float i, vec2 r) { return p >= a ? vec2(i + (p - a) / (b - a), b - a) : r; }
+vec2 rpmAt(float p) {                       // thousands at phi, and degrees per thousand there
+    vec2 r = vec2((p - u_k0.x) / (u_k0.y - u_k0.x), u_k0.y - u_k0.x);
+    r = piece(p, u_k0.y, u_k0.z, 1.0, r);
+    r = piece(p, u_k0.z, u_k0.w, 2.0, r);
+    r = piece(p, u_k0.w, u_k1.x, 3.0, r);
+    r = piece(p, u_k1.x, u_k1.y, 4.0, r);
+    r = piece(p, u_k1.y, u_k1.z, 5.0, r);
+    r = piece(p, u_k1.z, u_k1.w, 6.0, r);
+    r = piece(p, u_k1.w, u_geo.x, 7.0, r);
+    return r;
+}
+float lerpK(float t, float a, float b, float i, float r) { return t >= i ? a + (b - a) * (t - i) : r; }
+float phiAt(float t) {                      // phi at t thousand
+    float p = u_k0.x + (u_k0.y - u_k0.x) * t;
+    p = lerpK(t, u_k0.y, u_k0.z, 1.0, p);
+    p = lerpK(t, u_k0.z, u_k0.w, 2.0, p);
+    p = lerpK(t, u_k0.w, u_k1.x, 3.0, p);
+    p = lerpK(t, u_k1.x, u_k1.y, 4.0, p);
+    p = lerpK(t, u_k1.y, u_k1.z, 5.0, p);
+    p = lerpK(t, u_k1.z, u_k1.w, 6.0, p);
+    p = lerpK(t, u_k1.w, u_geo.x, 7.0, p);
+    return p;
+}
+vec3 blue(float u) {                       // the lit segment's colour, from its top (u 0) down
+    vec3 k = mix(vec3(0.70, 0.93, 1.0), vec3(0.10, 0.74, 1.0), smoothstep(0.03, 0.08, u));
+    k = mix(k, vec3(0.0, 0.58, 1.0), smoothstep(0.08, 0.35, u));
+    k = mix(k, vec3(0.0, 0.40, 0.98), smoothstep(0.35, 0.6, u));
+    return mix(k, vec3(0.0, 0.20, 0.78), smoothstep(0.6, 1.0, u));
+}
+vec3 red(float u) {
+    vec3 k = mix(vec3(1.0, 0.66, 0.62), vec3(1.0, 0.27, 0.24), smoothstep(0.03, 0.08, u));
+    k = mix(k, vec3(1.0, 0.14, 0.14), smoothstep(0.08, 0.45, u));
+    return mix(k, vec3(0.62, 0.04, 0.08), smoothstep(0.6, 1.0, u));
+}
+
+void main() {
+    float cov = texture2D(u_mask, v_uv).r;
+    if (cov < 0.004) { gl_FragColor = vec4(0.0); return; }
+    float u = texture2D(u_depth, v_uv).r;
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec2 q = px - u_geo.yz;
+    float d = length(q);
+    float phi = degrees(atan(q.x, -q.y));
+    vec2 rk = rpmAt(phi);
+    float r = rk.x;
+    float rev = clamp(u_rev.w, 0.0, 1.0) * 8.0;
+    float lp = radians(1.0) * d;                                   // px per degree here
+    float tip = (phiAt(rev) - phi) * lp;                           // px from here to the revs (> 0: lit)
+    bool flash = u_shift.y > 0.5;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    if (rev > 0.02) {
+        float lit = clamp(tip + 0.5, 0.0, 1.0);
+        if (r < u_geo.w) over(c, al, flash ? red(u) : blue(u), lit);
+        else over(c, al, mix(red(u), vec3(1.0, 0.8, 0.72), 0.34 * (1.0 - u)), lit);   // the red zone lit: hotter, paler on top
+        // the dividers over the lit part
+        float dd = (r / SEG - floor(r / SEG + 0.5)) * SEG * rk.y * lp;
+        over(c, al, vec3(0.01, 0.03, 0.06), lit * clamp(2.0 - abs(dd), 0.0, 1.0));
+        // the marker: a bright line just past the revs, red (white in the red zone)
+        vec3 mk = r < u_geo.w ? vec3(1.0, 0.16, 0.14) : vec3(1.0, 0.94, 0.90);
+        float m = clamp(tip + 5.0, 0.0, 1.0) * clamp(0.5 - tip, 0.0, 1.0);
+        over(c, al, mk, m);
+        over(c, al, mk, 0.35 * exp(-(tip + 2.5) * (tip + 2.5) / 18.0));
+    }
+    gl_FragColor = vec4(c, al * cov);
+}
+`;
+
+const SPBARS = `// The Sportivo theme's bars (GLSL ES 1.00), tools/gen_sportivo.py: up to two slanted bars drawn whole over the mockup's
+// frames (u_g: top y, bottom y, left x and right x along the bottom, panel px; u_c: x per px up, the reading 0..1 (below
+// 0: unknown, nothing lit), the style, the red zone's start). Style 0 (the Sport displays' torque and power, the bottom
+// bar's fuel and coolant): lit red from the left, a silver track past it. Style 1 (the coolant and fuel gauges): lit
+// white and ice blue from the bottom, a dark track with quarter marks, red past the red zone (lit) or a dim red (unlit);
+// u_low: lit red while the reading is under it (the fuel). Panel px through u_org.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_g0;
+uniform vec4 u_c0;
+uniform vec4 u_g1;
+uniform vec4 u_c1;
+uniform vec4 u_low;      // the two bars' low marks (0: none)
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void bar(vec2 px, vec4 g, vec4 k, float low, inout vec3 c, inout float al) {
+    float h = g.y - g.x;
+    if (h <= 0.0 || px.y < g.x - 1.0 || px.y > g.y + 1.0) return;
+    float up = g.y - px.y;                                   // px above the bottom
+    float xs = px.x - k.x * up;                              // back along the slant to the bottom edge
+    float e = min(min(up, px.y - g.x), min(xs - g.z, g.w - xs));
+    float inside = clamp(e + 0.5, 0.0, 1.0);
+    if (inside <= 0.0) return;
+    float v = clamp(up / h, 0.0, 1.0);                       // 0 bottom .. 1 top
+    float u = clamp((xs - g.z) / (g.w - g.z), 0.0, 1.0);     // 0 left .. 1 right
+    vec3 col;
+    if (k.z < 0.5) {
+        // style 0: red from the left to the reading (its leading edge along the slant), silver past it
+        float lit = k.y >= 0.0 ? clamp((k.y * (g.w - g.z) - (xs - g.z)) + 0.5, 0.0, 1.0) : 0.0;
+        vec3 silver = mix(vec3(0.55, 0.62, 0.70), mix(vec3(0.96, 0.98, 1.0), vec3(0.80, 0.86, 0.92), smoothstep(0.5, 0.9, v)), smoothstep(0.0, 0.35, v));
+        vec3 redk = mix(vec3(0.62, 0.02, 0.08), mix(vec3(1.0, 0.04, 0.16), vec3(1.0, 0.45, 0.50), smoothstep(0.6, 0.95, v)), smoothstep(0.0, 0.3, v));
+        col = mix(silver, redk, lit);
+    } else {
+        // style 1: lit from the bottom; the track dark; quarter marks; red past the red zone
+        float lit = k.y >= 0.0 ? clamp((k.y - v) * h + 0.5, 0.0, 1.0) : 0.0;
+        vec3 ice = mix(vec3(0.62, 0.84, 1.0), vec3(0.97, 0.99, 1.0), smoothstep(0.0, 0.25, u) * (1.0 - 0.5 * smoothstep(0.75, 1.0, u)));
+        ice = mix(vec3(0.45, 0.75, 0.98), ice, smoothstep(0.0, 0.12, v));
+        bool hot = v >= k.w || (low > 0.0 && k.y >= 0.0 && k.y < low);
+        vec3 on = hot ? mix(vec3(1.0, 0.12, 0.14), vec3(1.0, 0.45, 0.45), smoothstep(0.3, 0.0, u)) : ice;
+        vec3 off = v >= k.w ? vec3(0.42, 0.06, 0.1) : mix(vec3(0.13, 0.22, 0.34), vec3(0.2, 0.3, 0.42), u);
+        col = mix(off, on, lit);
+        float qm = abs(fract(v * 4.0 + 0.5) - 0.5) * h / 4.0;   // px to the nearest quarter mark
+        col = mix(col, col * 0.45, clamp(1.2 - qm, 0.0, 1.0) * step(0.05, v) * step(v, 0.95));
+    }
+    over(c, al, col, inside);
+}
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    bar(px, u_g0, u_c0, u_low.x, c, al);
+    bar(px, u_g1, u_c1, u_low.y, c, al);
+    gl_FragColor = vec4(c, al);
+}
+`;
+
 const POTACH = `// The Polare theme's live tach (GLSL ES 1.00), layout made by tools/gen_polare.py over the owner's artwork (the
 // plate pictures): the rev band (blue to the revs, the red zone dim until the revs reach it, all red at the shift flash),
 // the needle, the gear's oval (red at the flash), and the speed sweep: a thin lit band on the speed ring's tick line
@@ -5081,4 +5236,4 @@ void main() {
 }
 `;
 
-module.exports = { cotach: COTACH, cobars: COBARS, cotyre: COTYRE, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+module.exports = { sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
