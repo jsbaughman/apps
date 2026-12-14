@@ -2,7 +2,7 @@
   "id": "idrive_hud_widgets",
   "title": "HUD Widgets",
   "description": "Gear, shift lights, boost, oil, coolant and intake temperatures, a G-meter, trip figures and the song playing on the windshield HUD, in Classic, M or Night themes",
-  "version": "0.17.5",
+  "version": "0.17.6",
   "vendor": "custom",
   "loggingId": "OAH1",
   "iconGlyph": "HUD",
@@ -826,6 +826,10 @@
         6000,
         6500,
         7000,
+        7100,
+        7200,
+        7300,
+        7400,
         7500
       ]
     },
