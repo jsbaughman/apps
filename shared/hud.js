@@ -138,7 +138,7 @@
  *             (degrees, 0 straight up) at 0 .. 8 thousand round "centre" [x, y] (panel px; the revs are piecewise linear in
  *             phi between them), "red" (thousands), "mask" the band's outline and "depth" its colour ramp (R8 pictures, half size)
  *             "seg" a segment in thousands (0.25; Rotondo's round tach 0.125)
- *   swbar     effect layer; a fuel bar (Arco's bottom right, shaders.js swbar): one bar as cobars ("bars" [{ x0, x1, y,
+ *   swbar     effect layer; a fuel bar (Arco's bottom left, shaders.js swbar): one bar as cobars ("bars" [{ x0, x1, y,
  *             signal, min, max, warn }], "cfg" [height, the quarters' gap px]): white in four pieces, a red marker
  *   rttach    effect layer; Rettilineo's straight rev bar over the owner's mockup (shaders.js rttach, tools/gen_rettilineo.py):
  *             "bar" [x at 0, x at 8 along its bottom line, y top, y bottom] (panel px), "slant" x per px up, "red"
@@ -289,7 +289,7 @@
  *
  * Text tokens: {{speed}} {{u:speed}} {{oil}} {{coolant}} {{boost}} {{u:boost}} {{rpm}}
  * {{gear}} (P / R / N, D3 / S3 / M3 by the shifter programme, or just 3 when the selector position is unknown), {{gearnum}} (3, or P / R / N)
- * {{gearHead}} {{gearSub}} (Arco's D1: in drive the programme letter and the gear, else P / R / N and nothing) {{progAM}} (A or M in drive, else nothing) {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
+ * {{progAM}} (A or M in drive, else nothing) {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
  * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
  * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{km:<km>}} (that distance in the display unit, miles rounded to 5) {{psi:<psi>}} (that pressure in the display unit, bar to 0.1) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
@@ -2387,13 +2387,6 @@ class HudApp {
                 // learnt over the first minutes of driving) as soon as it knows one; the gearbox signal comes slower
                 if (this.setting('gearSource') === 'quick' && !d.demo && isNum(this.car.guessed) && isNum(d.speed) && d.speed > 8) return String(this.car.guessed);
                 return isNum(d.gear) && d.gear > 0 ? String(d.gear) : (d.gear === 0 ? 'N' : '-');
-            }
-            case 'gearHead': case 'gearSub': {   // Arco's "D1": in drive the programme letter big and the gear small after it;
-                // otherwise P / R / N (or the gear alone, a manual) big and nothing small
-                const d = this.car.data(), prog = d.manual ? '' : (d.stage === 'D' || (!d.stage && isNum(d.gear) && d.gear > 0) ? this._program(d) : '');
-                const g = this._token('gearnum');
-                if (!prog) return tok === 'gearHead' ? g : '';
-                return tok === 'gearHead' ? prog : (/^[0-9]$/.test(g) ? g : '');
             }
             case 'progLetter': {     // in drive the programme letter D / S / M, else nothing (Aero's small letter by the gear)
                 const d = this.car.data();

@@ -5120,7 +5120,7 @@ void main() {
 }
 `;
 
-const SWBAR = `// A fuel bar (GLSL ES 1.00): Arco's bottom right (tools/gen_arco.py): a white bar filled from the left to the reading in four
+const SWBAR = `// A fuel bar (GLSL ES 1.00): Arco's bottom left (tools/gen_arco.py): a white bar filled from the left to the reading in four
 // pieces (a gap at each quarter, where the plate's track has a tick), a red marker at the reading; red from the warning level
 // up. Same uniforms as cobars (u_b0: x0, x1, y0, the reading 0..1, below 0 unknown; u_cfg: height; u_warn.x the warning
 // level 0..1); one bar. Panel px through u_org.
