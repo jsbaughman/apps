@@ -5120,6 +5120,37 @@ void main() {
 }
 `;
 
+const SWBAR = `// A fuel bar (GLSL ES 1.00): Arco's bottom right (tools/gen_arco.py): a white bar filled from the left to the reading in four
+// pieces (a gap at each quarter, where the plate's track has a tick), a red marker at the reading; red from the warning level
+// up. Same uniforms as cobars (u_b0: x0, x1, y0, the reading 0..1, below 0 unknown; u_cfg: height; u_warn.x the warning
+// level 0..1); one bar. Panel px through u_org.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;
+uniform vec4 u_b0;
+uniform vec4 u_cfg;      // height, the gaps' width px, 0, 0
+uniform vec4 u_warn;
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    float h = u_cfg.x, L = u_b0.y - u_b0.x;
+    float yy = px.y - u_b0.z, xx = px.x - u_b0.x;
+    if (u_b0.z < -100.0 || u_b0.w < 0.0) { gl_FragColor = vec4(0.0); return; }
+    float v = u_b0.w * L;                                      // px filled
+    float q = L * 0.25, g = u_cfg.y * 0.5;
+    float dq = abs(xx - floor(xx / q + 0.5) * q);              // px from the nearest quarter
+    float body = clamp(yy + 0.5, 0.0, 1.0) * clamp(h - yy + 0.5, 0.0, 1.0) * clamp(xx + 0.5, 0.0, 1.0)
+               * clamp(v - xx + 0.5, 0.0, 1.0) * clamp(dq - g + 0.5, 0.0, 1.0);
+    bool warn = u_b0.w >= u_warn.x;
+    vec3 col = warn ? vec3(1.0, 0.25, 0.25) : mix(vec3(1.0), vec3(0.80, 0.84, 0.90), clamp(yy / h, 0.0, 1.0));
+    // the marker: a red line at the reading, taller than the bar
+    float mk = clamp(2.0 - abs(xx - v), 0.0, 1.0) * clamp(yy + 5.5, 0.0, 1.0) * clamp(h + 5.5 - yy, 0.0, 1.0);
+    vec3 c = mix(col, vec3(0.95, 0.08, 0.1), mk);
+    gl_FragColor = vec4(c, max(body, mk));
+}
+`;
+
 const RTTACH = `// The Rettilineo theme's rev bar (GLSL ES 1.00), tools/gen_rettilineo.py: a straight bar along the top, slanted like the
 // owner's mockup, drawn unlit on the plate (tools/gen_rettilineo_pics.py: navy, the red zone a dim red, a divider at each
 // thousand); lit here from 0 to the revs in cyan (red at the shift flash), the red zone bright red where the revs reach
@@ -5424,4 +5455,4 @@ void main() {
 }
 `;
 
-module.exports = { cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+module.exports = { swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };

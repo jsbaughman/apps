@@ -242,6 +242,19 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
     },
+    // Arco (Cluster Themes Pro, layout arco.json, tools/gen_arco.py): the owner's mockup as the plate, an arched blue rev band
+    // with a red zone, a white M4, the tyre diagram and the info panel; white italic type.
+    arco: {
+        name: 'Arco',
+        fg: [246, 248, 252, 255], dim: [150, 200, 255, 255], track: [20, 40, 60, 255], arc: [10, 180, 248, 255],
+        glow: 0.9, stripe: false,
+        bar: { low: [10, 180, 248], mid: [10, 180, 248], high: [253, 34, 40], midAt: 'shift' },
+        rev: { from: [253, 34, 40], to: [253, 34, 40] },
+        bg: [0, 0, 0, 255], panel: [4, 20, 40, 255], line: [120, 190, 240, 255], head: [246, 248, 252, 255],
+        ink: [3, 5, 9, 255], soft: [200, 225, 250, 255], label: [246, 248, 252, 255], muted: [150, 200, 245, 255],
+        times: [180, 210, 240, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
+        icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
+    },
     // Cinque (Cluster Themes Pro, layout cinque.json, tools/gen_cinque.py): the owner's mockup of five round gauges as the
     // plate, white needles with a blue glow, the Waze map (or HV charge, or now playing) in the speedometer's middle; black
     // wherever the plate has no picture, white type.
