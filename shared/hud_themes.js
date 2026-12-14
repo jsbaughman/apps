@@ -254,6 +254,7 @@ const THEMES = {
         ink: [3, 5, 9, 255], soft: [200, 225, 250, 255], label: [246, 248, 252, 255], muted: [150, 200, 245, 255],
         times: [180, 210, 240, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
+        odoDim: [110, 135, 165, 255],   // the odometer's leading zeros
     },
     // Cinque (Cluster Themes Pro, layout cinque.json, tools/gen_cinque.py): the owner's mockup of five round gauges as the
     // plate, white needles with a blue glow, the Waze map (or HV charge, or now playing) in the speedometer's middle; black

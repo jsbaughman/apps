@@ -5123,7 +5123,7 @@ void main() {
 const SWBAR = `// A fuel bar (GLSL ES 1.00): Arco's bottom left (tools/gen_arco.py): a white bar filled from the left to the reading in four
 // pieces (a gap at each quarter, where the plate's track has a tick), a red marker at the reading; red from the warning level
 // up. Same uniforms as cobars (u_b0: x0, x1, y0, the reading 0..1, below 0 unknown; u_cfg: height; u_warn.x the warning
-// level 0..1); one bar. Panel px through u_org.
+// level 0..1, u_warn.y low fuel: 1 amber, 2 red, else white; the widget's "below"); one bar. Panel px through u_org.
 precision mediump float;
 varying vec2 v_uv;
 uniform vec2 u_size;
@@ -5144,6 +5144,8 @@ void main() {
                * clamp(v - xx + 0.5, 0.0, 1.0) * clamp(dq - g + 0.5, 0.0, 1.0);
     bool warn = u_b0.w >= u_warn.x;
     vec3 col = warn ? vec3(1.0, 0.25, 0.25) : mix(vec3(1.0), vec3(0.80, 0.84, 0.90), clamp(yy / h, 0.0, 1.0));
+    if (u_warn.y > 1.5) col = vec3(1.0, 0.12, 0.17);
+    else if (u_warn.y > 0.5) col = vec3(1.0, 0.67, 0.12);
     // the marker: a red line at the reading, taller than the bar
     float mk = clamp(2.0 - abs(xx - v), 0.0, 1.0) * clamp(yy + 5.5, 0.0, 1.0) * clamp(h + 5.5 - yy, 0.0, 1.0);
     vec3 c = mix(col, vec3(0.95, 0.08, 0.1), mk);
