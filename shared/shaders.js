@@ -4972,8 +4972,8 @@ uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
 uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
 uniform sampler2D u_mask;
 
-const vec2 C = vec2(948.13, 622.34);       // the rim's ellipse: centre, half axes (gen_corsa_pics.py's, shrunk by its FIT 0.97
-const vec2 A = vec2(916.19, 621.26);       // toward x 960, y 720)
+const vec2 C = vec2(948.62, 626.37);       // the rim's ellipse: centre, half axes (gen_corsa_pics.py's, shrunk by its FIT 0.93
+const vec2 A = vec2(878.41, 595.64);       // toward x 960, y 720)
 const float PHI0 = -70.9, K = 17.9375;     // 0 rpm (degrees), degrees per 1000 rpm
 const float RED = 6.4, SEG = 0.2;          // the red zone (thousands), a segment
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
