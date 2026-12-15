@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-15', app: 'pro', version: '1.16.0', kind: 'new',
+    themes: ['Arco Map'],
+    title: 'New theme: Arco Map',
+    text: 'Arco\'s gauges with the Waze map filling the frame: a flatter arched rev band lit to your revs, the drive mode under it, your speed in its own panel, the gear and tyre pressures up top, and Arco\'s info panel that the BC button cycles through boost and oil temperature, water temperature and oil pressure, now playing, and hybrid charge. With no map showing, the frame is plain navy.',
+  },
+  {
     date: '2026-12-15', app: 'pro', version: '1.15.3', kind: 'fix',
     themes: ['Arco', 'ArcoM3', 'Pista'],
     title: 'Arco and ArcoM3 draw whole again; Pista without the map',
