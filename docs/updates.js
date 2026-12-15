@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-15', app: 'pro', version: '1.16.1', kind: 'fix',
+    themes: ['Arco Map'],
+    title: 'Arco Map: the info panel and speed panel edges show whole',
+    text: 'The info panel\'s left edge was cut off, and the speed panel had a dark wedge at its top right. Both now show as in the design: the info panel\'s whole rim and corners, and the speed panel fading into the map.',
+  },
+  {
     date: '2026-12-15', app: 'pro', version: '1.16.0', kind: 'new',
     themes: ['Arco Map'],
     title: 'New theme: Arco Map',
