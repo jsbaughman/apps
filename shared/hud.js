@@ -3196,7 +3196,7 @@ class HudApp {
             c.uniform(ref, 'u_org', [w.x, w.y, w.size || 1, w.heat || 0]);
             c.uniform(ref, 'u_tipx', T.map((t) => t[0]));
             c.uniform(ref, 'u_tipy', [T[0][1], T[0][2], T[0][3], w.mid]);
-            c.uniform(ref, 'u_dir', (w.dir || [0.55, 1]).concat([0, 0]));   // "dir" [out, down] the tongues' way
+            c.uniform(ref, 'u_dir', (w.dir || [0.55, 1]).concat([w.jet ? 1 : 0, 0]));   // "dir" [out, down] the tongues' way, "jet" blue
             c.uniform(ref, 'u_fire', [-1, 0, 0, 0]);
         } else if (w.type === 'cotyre') {
             // Corsa's tyres: "mask" the wheels' shading (R8, this layer's size), "mid" [x, y] the car's middle on the panel,
