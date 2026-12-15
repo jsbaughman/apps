@@ -13,6 +13,18 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-15', app: 'pro', version: '1.15.2', kind: 'fix',
+    themes: ['Corsa', 'Arco', 'ArcoM3', 'Cinque', 'Rettilineo', 'Rotondo', 'Sportivo', 'Polare', 'Cromo', 'Pista'],
+    title: 'Manual cars: neutral no longer shows R after reversing',
+    text: 'On a manual gearbox, once you had been in reverse, neutral showed R from then on, even after the car had been off for hours, until the head unit restarted. Neutral now shows N again as soon as you come out of reverse. Thanks to the M4 6MT driver who reported it.',
+  },
+  {
+    date: '2026-12-15', app: 'free', version: '0.37.8', kind: 'fix',
+    themes: ['Notte', 'Aero', 'Vetro', 'Hexa', 'Giallo', 'Rosso', 'Viaggio'],
+    title: 'Manual cars: neutral no longer shows R after reversing',
+    text: 'On a manual gearbox, once you had been in reverse, neutral showed R until the head unit restarted. Neutral now shows N again as soon as you come out of reverse. HUD Widgets 0.17.7 has the same fix.',
+  },
+  {
     date: '2026-12-14', app: 'pro', version: '1.15.0', kind: 'new',
     themes: ['ArcoM3'],
     title: 'New theme: ArcoM3',
