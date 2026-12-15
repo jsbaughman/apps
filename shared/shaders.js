@@ -4883,6 +4883,7 @@ uniform vec4 u_org;      // this layer's x, y on the panel, the flames' size (0:
 uniform vec4 u_fire;     // the burst: time 0..1 (below 0: none), 1 a downshift, a seed 0..1, 0
 uniform vec4 u_tipx;     // the four tips' x (panel px)
 uniform vec4 u_tipy;     // their y, half width, half height, the car's middle x
+uniform vec4 u_dir;      // the tongue's way: x outward (away from the car's middle), y (below 0: up), 0, 0
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -4905,8 +4906,8 @@ float tip(vec2 p, float x, float k, float side, float t, float seed) {
     float n = noise(vec2(atan(q.y, q.x) * 2.2 + seed * 17.0, t * 9.0 + x * 0.1));
     float d = length(vec2(q.x / rx, q.y / ry)) / (R * (0.85 + 0.3 * n));
     float ball = clamp(1.0 - d, 0.0, 1.0);
-    // the tongue: down and a little outward, longer as the burst grows
-    vec2 dir = normalize(vec2(0.55 * side, 1.0));
+    // the tongue: down and a little outward (Corsa) or the layout's way (dir), longer as the burst grows
+    vec2 dir = normalize(vec2(u_dir.x * side, u_dir.y));
     float a = dot(q, dir), b = dot(q, vec2(dir.y, -dir.x));
     float L = 46.0 * k * S;
     float tongue = 0.0;
