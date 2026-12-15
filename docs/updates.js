@@ -13,6 +13,18 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-15', app: 'pro', version: '1.15.3', kind: 'fix',
+    themes: ['Arco', 'ArcoM3', 'Pista'],
+    title: 'Arco and ArcoM3 draw whole again; Pista without the map',
+    text: 'Arco and ArcoM3 could leave their right third out, so BMW\'s own rev counter showed through, mostly after trying a few other themes: each theme you picked kept its fonts in the cluster\'s picture memory. Changing theme now frees them, and Arco and ArcoM3 need less picture memory. Pista no longer shows Waze\'s map: its right panel always shows the tyres.',
+  },
+  {
+    date: '2026-12-15', app: 'free', version: '0.37.9', kind: 'fix',
+    themes: ['Notte', 'Aero', 'Vetro', 'Hexa', 'Giallo', 'Rosso', 'Viaggio'],
+    title: 'Switching themes no longer uses up picture memory',
+    text: 'Each theme you picked kept its fonts in the cluster\'s picture memory until the car restarted. Changing theme now frees them. HUD Widgets 0.17.8 has the same fix.',
+  },
+  {
     date: '2026-12-15', app: 'pro', version: '1.15.2', kind: 'fix',
     themes: ['Corsa', 'Arco', 'ArcoM3', 'Cinque', 'Rettilineo', 'Rotondo', 'Sportivo', 'Polare', 'Cromo', 'Pista'],
     title: 'Manual cars: neutral no longer shows R after reversing',

@@ -2575,6 +2575,12 @@ class HudApp {
         clearTimeout(this.statusAskT); this.statusAskT = null;
         this.car.setRedline(this.setting('redline'));
         const name = this._layoutName();
+        if (name !== this.activeName && this.atlases.size) {
+            // another theme: its glyph atlases and masks go too (kept, they added up theme after theme until a big
+            // picture of the next one was refused for pixel memory: Arco's right third on Jason's car, Dec 15 2026)
+            this.atlases.forEach((a) => a.c.drop(a.ref));
+            this.atlases.clear();
+        }
         this.activeName = name;
         this.holidayAt = this._holidayNow();     // the light string's holiday (garland.js); the minute timer rebuilds when it changes
         this.mapLayout = false;
