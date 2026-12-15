@@ -100,6 +100,8 @@ function dataGearOf(n) {
     if (typeof n === 'number' && n >= 100 && n <= 108) return { stage: undefined, gear: n - 99 };
     return undefined;
 }
+// DisplayDataServer's neutral ends a gearbox R only once the R is this old (ms)
+const R_SETTLE_MS = 1500;
 const SHOWN_GEAR = ['de.bmw.powertrain.Powertrain', 'dataDisplayGearboxSecure'];
 const DATA_GEAR = ['de.bmw.infotainment.displaydataserver.DisplayDataServer', 'functionalLibraryData'];
 
@@ -179,9 +181,9 @@ class Car {
         };
         const put = (k, v, tick) => {
             if (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) return;
+            if (k === 'stage' && v === 'R' && this.live.stage !== 'R') this.rAt = Date.now();   // when the reverse began
             this.live[k] = v; this.lastCar = Date.now();
             if (k === 'gear' && v > 0) this.boxGear = true;   // the gearbox itself names gears: not a manual
-            if (k === 'stage' && v === 'R') this.rAt = Date.now();
             this.counts[k] = (this.counts[k] || 0) + 1;      // readings per field, for an app's readings check
             // learned gear while driving; nothing at a standstill - the guess can't tell P, N or D
             // there, and "N" shown in park or in D was wrong
@@ -198,8 +200,11 @@ class Car {
             add('de.bmw.infotainment.vehicle.CDS2', 'statusLateralAccelerationMassCenter', (v) => { const a = sc('accel', v.lateralAccelerationCentreOfGravity); put('gLat', a === null ? null : a / 9.80665); });
         }
         if (groups.includes('gear')) {
+            const boxSeen = [];
             add('de.bmw.infrastructure.VehicleInformation', 'statusGearboxDrive', (v) => {
                 const g = gearOf(v.statusActualGearDrive), s = stageOf(v.statusActualStageDrive);
+                const raw = [v.statusActualStageDrive, v.statusActualGearDrive];
+                if (boxSeen.length < 12 && boxSeen.indexOf(JSON.stringify(raw)) < 0) { boxSeen.push(JSON.stringify(raw)); this.log.info('gearbox: ' + JSON.stringify(raw)); }
                 if (s !== undefined) put('stage', s);
                 else this._leftR();
                 put('program', programOf(v));
@@ -226,6 +231,7 @@ class Car {
                 const x = shownGearOf(v);
                 note('display', v && [v.dummy1, v.dummy4], x);
                 this.shown = x; this.shownAt = Date.now();
+                if (x && x.stage !== 'R') this._clusterLeftR(true, x);
             });
             add(DATA_GEAR[0], DATA_GEAR[1], (v) => {
                 const raw = v && v.currentGear;
@@ -233,6 +239,7 @@ class Car {
                 const x = dataGearOf(raw);
                 note('data', raw, x);
                 this.dataGear = x; this.dataGearAt = Date.now();
+                if (x) this._clusterLeftR(false, x);
             });
         }
         if (groups.includes('condition')) add('de.bmw.infrastructure.VehicleCondition', 'VehicleCondition', (v) => put('condition', conditionOf(v && v.statusConditionVehicle)));
@@ -273,6 +280,17 @@ class Car {
     /** A stage the gearbox can't name (manual, out of reverse): a stale R no longer stands. */
     _leftR() { if (!this.boxGear && this.live.stage === 'R') { delete this.live.stage; if (this.live.gear === -1) delete this.live.gear; } }
 
+    /**
+     * The cluster shows the car out of reverse (a manual): the gearbox's R no longer stands, for good (it used to be
+     * dropped only while a forward gear showed, so neutral went back to R until a head unit restart: a G82 M4 6MT,
+     * Dec 15 2026). The display's own position, or a forward gear, ends it at once; DisplayDataServer's neutral only
+     * once the reverse is a moment old, in case that field reads neutral in reverse and lags the gearbox's R.
+     */
+    _clusterLeftR(display, x) {
+        if (this.boxGear || this.live.stage !== 'R') return;
+        if (display || x.gear > 0 || Date.now() - (this.rAt || 0) > R_SETTLE_MS) this._leftR();
+    }
+
     /** Has the car answered: a value arrived, or a signal's provider is available. */
     carPresent() { return this.lastCar > 0 || this.subs.some((s) => s.available); }
 
@@ -295,11 +313,7 @@ class Car {
             : this.shown && this.dataGear ? ((this.dataGearAt || 0) > (this.shownAt || 0) ? this.dataGear : this.shown)
             : this.shown || this.dataGear;
         // a manual's gearbox may say R and then nothing it can name once out of reverse (Jason's 6MT, Dec 12 2026:
-        // stuck on R until a restart): a forward gear on the cluster, or its display out of R, after the R ends it
-        if (shown && d.stage === 'R' && shown.stage !== 'R' && (shown.gear > 0 || shown === this.shown)
-            && (shown === this.shown ? this.shownAt || 0 : this.dataGearAt || 0) > (this.rAt || 0)) {
-            d.stage = undefined; if (d.gear === -1) d.gear = undefined;
-        }
+        // stuck on R until a restart): the cluster ends it (_clusterLeftR)
         if (shown && !(d.gear > 0) && d.stage !== 'P' && d.stage !== 'R') {
             d.gear = shown.gear; d.gearFrom = 'cluster'; d.manual = true;
             if (shown.stage === 'R' || shown.stage === 'N' || d.stage === undefined) d.stage = shown.stage || d.stage;
