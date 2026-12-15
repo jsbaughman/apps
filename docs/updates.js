@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-14', app: 'pro', version: '1.15.0', kind: 'new',
+    themes: ['ArcoM3'],
+    title: 'New theme: ArcoM3',
+    text: 'Arco with a grey M3 saloon seen from behind in place of the white M4, and orange flames bursting out of its four exhaust tips every time you change gear: a fireball on an upshift, a few pops on a downshift. Everything else and every setting is Arco\'s; the flames can be turned off with the Exhaust flames setting. The HV battery setting now also shows on Arco\'s settings page.',
+  },
+  {
     date: '2026-12-14', app: 'pro', version: '1.14.1', kind: 'fix',
     themes: ['Arco'],
     title: 'Installs again',
