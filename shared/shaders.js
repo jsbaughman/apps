@@ -4883,8 +4883,7 @@ uniform vec4 u_org;      // this layer's x, y on the panel, the flames' size (0:
 uniform vec4 u_fire;     // the burst: time 0..1 (below 0: none), 1 a downshift, a seed 0..1, 0
 uniform vec4 u_tipx;     // the four tips' x (panel px)
 uniform vec4 u_tipy;     // their y, half width, half height, the car's middle x
-uniform vec4 u_dir;      // the tongue's way: x outward (away from the car's middle), y (below 0: up); z 1: a blue jet
-                         // (a small ball, a long narrow tongue, white-blue core, orange edges and tip), 0
+uniform vec4 u_dir;      // the tongue's way: x outward (away from the car's middle), y (below 0: up), 0, 0
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -4903,21 +4902,20 @@ float tip(vec2 p, float x, float k, float side, float t, float seed) {
     float rx = u_tipy.y, ry = u_tipy.z;
     // the ball on the mouth
     float S = u_org.z > 0.0 ? u_org.z : 1.0;
-    float J = u_dir.z;
-    float R = 1.0 + 1.9 * k * S * (1.0 - 0.55 * J);
+    float R = 1.0 + 1.9 * k * S;
     float n = noise(vec2(atan(q.y, q.x) * 2.2 + seed * 17.0, t * 9.0 + x * 0.1));
     float d = length(vec2(q.x / rx, q.y / ry)) / (R * (0.85 + 0.3 * n));
     float ball = clamp(1.0 - d, 0.0, 1.0);
     // the tongue: down and a little outward (Corsa) or the layout's way (dir), longer as the burst grows
     vec2 dir = normalize(vec2(u_dir.x * side, u_dir.y));
     float a = dot(q, dir), b = dot(q, vec2(dir.y, -dir.x));
-    float L = 46.0 * k * S * (1.0 + 0.5 * J);
+    float L = 46.0 * k * S;
     float tongue = 0.0;
     if (a > -ry && L > 1.0) {
         float f = clamp(a / L, 0.0, 1.0);
         float n1 = noise(vec2(a * 0.12 - t * 28.0, b * 0.12 + seed * 23.0 + x * 0.05));
         float n2 = noise(vec2(a * 0.3 - t * 50.0, b * 0.3 + seed * 7.0));
-        float wid = rx * (1.0 + (1.4 + 0.9 * J) * f * S) * (1.0 - 0.15 * J);
+        float wid = rx * (1.0 + 1.4 * f * S);
         float bb = b + (n1 - 0.5) * 5.0 * f;
         float core = exp(-bb * bb / (wid * wid) * 1.6);
         tongue = core * (1.15 - f) * (0.55 + 0.5 * n1 + 0.35 * n2) * 1.2;
@@ -4951,15 +4949,9 @@ void main() {
     vec3 col = h > 0.75 ? mix(vec3(1.0, 0.62, 0.15), vec3(1.0, 0.95, 0.72), clamp((h - 0.75) / 0.4, 0.0, 1.0))
              : h > 0.35 ? mix(vec3(0.95, 0.22, 0.04), vec3(1.0, 0.62, 0.15), (h - 0.35) / 0.4)
              : vec3(0.85, 0.12, 0.03);
-    // the blue jet: white-cyan core, electric blue body, orange where it thins (its edges and tip)
-    vec3 jet = h > 0.95 ? mix(vec3(0.4, 0.8, 1.0), vec3(0.85, 0.95, 1.0), clamp((h - 0.95) / 0.3, 0.0, 1.0))
-             : h > 0.58 ? mix(vec3(0.1, 0.32, 1.0), vec3(0.4, 0.8, 1.0), (h - 0.58) / 0.37)
-             : h > 0.42 ? mix(vec3(1.0, 0.55, 0.12), vec3(0.12, 0.38, 1.0), (h - 0.42) / 0.16)
-             : vec3(1.0, 0.45, 0.06);
-    col = mix(col, jet, u_dir.z);
     float a = smoothstep(0.04, 0.6, h) * min(1.0, k * 2.5);
     float ga = 0.45 * gl * (1.0 - a);
-    vec3 o = col * a + mix(vec3(1.0, 0.42, 0.08), vec3(0.2, 0.5, 1.0), 0.6 * u_dir.z) * ga;
+    vec3 o = col * a + vec3(1.0, 0.42, 0.08) * ga;
     float oa = a + ga;
     gl_FragColor = vec4(oa > 0.0 ? o / oa : col, oa);
 }
