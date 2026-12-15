@@ -4883,7 +4883,8 @@ uniform vec4 u_org;      // this layer's x, y on the panel, the flames' size (0:
 uniform vec4 u_fire;     // the burst: time 0..1 (below 0: none), 1 a downshift, a seed 0..1, 0
 uniform vec4 u_tipx;     // the four tips' x (panel px)
 uniform vec4 u_tipy;     // their y, half width, half height, the car's middle x
-uniform vec4 u_dir;      // the tongue's way: x outward (away from the car's middle), y (below 0: up), 0, 0
+uniform vec4 u_dir;      // the tongue's way: x outward (away from the car's middle), y (below 0: up); z > 0: the flames
+                         // fade out above the line z px over the tips (0: no ceiling), 0
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -4950,6 +4951,12 @@ void main() {
              : h > 0.35 ? mix(vec3(0.95, 0.22, 0.04), vec3(1.0, 0.62, 0.15), (h - 0.35) / 0.4)
              : vec3(0.85, 0.12, 0.03);
     float a = smoothstep(0.04, 0.6, h) * min(1.0, k * 2.5);
+    if (u_dir.z > 0.0) {      // nothing climbing the bumper over the tips: faded out above the ceiling
+        float cy = u_tipy.x - u_dir.z;
+        float up = smoothstep(cy - 16.0, cy, p.y);
+        a *= up;
+        gl *= up;
+    }
     float ga = 0.45 * gl * (1.0 - a);
     vec3 o = col * a + vec3(1.0, 0.42, 0.08) * ga;
     float oa = a + ga;
