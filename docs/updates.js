@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-15', app: 'pro', version: '1.17.0', kind: 'new',
+    themes: ['ArcoM3 Map'],
+    title: 'New theme: ArcoM3 Map',
+    text: 'Arco\'s gauges, full height, with a grey M3 in the middle and the Waze map in a window under your speed. ArcoM3\'s orange flames burst out of the four exhaust tips on every gear change, the tyre pressures sit right beside the wheels, and Arco\'s info panel cycles with the BC button through boost and oil temperature, water temperature and oil pressure, now playing, and hybrid charge.',
+  },
+  {
     date: '2026-12-15', app: 'pro', version: '1.16.1', kind: 'fix',
     themes: ['Arco Map'],
     title: 'Arco Map: the info panel and speed panel edges show whole',
