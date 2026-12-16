@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-16', app: 'pro', version: '1.17.1', kind: 'look',
+    themes: ['ArcoM3'], image: 'update-arcom3-torch.jpg',
+    title: 'ArcoM3: new exhaust flames',
+    text: 'ArcoM3\'s flames now look like a real exhaust pop: each tip glows white-hot and a long, streaky jet shoots out to the side. An upshift fires one jet; a downshift gives two quick small pops and then the long jet.',
+  },
+  {
     date: '2026-12-15', app: 'pro', version: '1.17.0', kind: 'new',
     themes: ['ArcoM3 Map'],
     title: 'New theme: ArcoM3 Map',
