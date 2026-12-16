@@ -4956,6 +4956,8 @@ void main() {
     bool T = u_dir.w > 0.5;
     float t = u_fire.x;
     float k = u_fire.y > 0.5 ? max(max(pop(t, 0.0, 0.42), 0.8 * pop(t, 0.33, 0.36)), 0.65 * pop(t, 0.6, 0.4)) : pop(t, 0.0, 1.0);
+    // the torch's downshift: two short small pops, then the long jet (an upshift: the one jet)
+    if (T && u_fire.y > 0.5) k = max(max(0.45 * pop(t, 0.0, 0.17), 0.5 * pop(t, 0.19, 0.17)), pop(t, 0.38, 0.62));
     if (k < 0.004) { gl_FragColor = vec4(0.0); return; }
     float h = 0.0;
     float mid = u_tipy.w;

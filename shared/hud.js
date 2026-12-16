@@ -4002,7 +4002,7 @@ class HudApp {
             F.at = now; F.down = g < F.g ? 1 : 0; F.seed = Math.round(Math.random() * 100) / 100;
         }
         if (g !== null) F.g = g;
-        const t = F.at ? (now - F.at) / FLAME_MS[F.down] : 2;
+        const t = F.at ? (now - F.at) / (x.w.ms || FLAME_MS)[F.down] : 2;   // "ms": the layout's own [up, down] lengths
         const v = t < 1 ? [Math.round(t * 100) / 100, F.down, F.seed, 0] : [-1, 0, 0, 0];
         const k = v.join(',');
         if (k !== x.lastFire) { x.lastFire = k; x.c.uniform(x.ref, 'u_fire', v); }
