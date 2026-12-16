@@ -4884,7 +4884,8 @@ uniform vec4 u_fire;     // the burst: time 0..1 (below 0: none), 1 a downshift,
 uniform vec4 u_tipx;     // the four tips' x (panel px)
 uniform vec4 u_tipy;     // their y, half width, half height, the car's middle x
 uniform vec4 u_dir;      // the tongue's way: x outward (away from the car's middle), y (below 0: up); z > 0: the flames
-                         // fade out above the line z px over the tips (0: no ceiling), 0
+                         // fade out above the line z px over the tips (0: no ceiling); w 1: the torch style (a white-hot
+                         // bore and a long streaky jet of pale yellow wisps, like a real tune's pop; ArcoM3), 0 the fireball
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -4925,18 +4926,50 @@ float tip(vec2 p, float x, float k, float side, float t, float seed) {
     return max(ball * 1.25, tongue);
 }
 
+// the torch style's heat at p: the tip's bore glowing white, a jet out of it along dir whose wisps stream away (noise
+// stretched along the jet, moving out), ragged at its sides and end, cooler (paler, then amber) as it goes
+float torch(vec2 p, float x, float k, float side, float t, float seed) {
+    vec2 q = p - vec2(x, u_tipy.x);
+    float rx = u_tipy.y, ry = u_tipy.z;
+    float S = u_org.z > 0.0 ? u_org.z : 1.0;
+    float bore = exp(-(q.x * q.x / (rx * rx) + q.y * q.y / (ry * ry)) * 1.3) * 1.35 * smoothstep(0.0, 0.25, k);
+    vec2 dir = normalize(vec2(u_dir.x * side, u_dir.y));
+    float a = dot(q, dir), b = dot(q, vec2(dir.y, -dir.x));
+    float L = 100.0 * S * (0.35 + 0.65 * k);
+    if (a < -ry || L < 1.0) return bore;
+    float f = clamp(a / L, 0.0, 1.5);
+    float wid = rx * (0.95 + 2.3 * f);
+    float n1 = noise(vec2(a * 0.05 - t * 34.0, b * 0.22 + seed * 19.0 + x * 0.03));
+    float n2 = noise(vec2(a * 0.13 - t * 60.0, b * 0.55 + seed * 7.0));
+    float n3 = noise(vec2(b * 0.18 + seed * 31.0 + x * 0.02, t * 6.0));
+    float bb = b + (n1 - 0.5) * wid * 1.1 * f;
+    float core = exp(-bb * bb / (wid * wid) * 2.2);
+    float len = 0.7 + 0.45 * n3;                       // the wisps' ends ragged across the jet
+    float body = core * (1.0 - smoothstep(len * 0.55, len, f)) * smoothstep(-ry, 0.0, a);
+    float streak = 0.55 + 0.45 * n2 + 0.25 * (n1 - 0.5);
+    return max(bore, body * streak * (1.7 - 1.1 * f) * (0.6 + 0.4 * k));
+}
+
 void main() {
     if (u_fire.x < 0.0) { gl_FragColor = vec4(0.0); return; }
     vec2 p = v_uv * u_size + u_org.xy;
+    bool T = u_dir.w > 0.5;
     float t = u_fire.x;
     float k = u_fire.y > 0.5 ? max(max(pop(t, 0.0, 0.42), 0.8 * pop(t, 0.33, 0.36)), 0.65 * pop(t, 0.6, 0.4)) : pop(t, 0.0, 1.0);
     if (k < 0.004) { gl_FragColor = vec4(0.0); return; }
     float h = 0.0;
     float mid = u_tipy.w;
-    h = max(h, tip(p, u_tipx.x, k, u_tipx.x < mid ? -1.0 : 1.0, t, u_fire.z));
-    h = max(h, tip(p, u_tipx.y, k * 0.93, u_tipx.y < mid ? -1.0 : 1.0, t, u_fire.z + 0.13));
-    h = max(h, tip(p, u_tipx.z, k * 0.96, u_tipx.z < mid ? -1.0 : 1.0, t, u_fire.z + 0.29));
-    h = max(h, tip(p, u_tipx.w, k, u_tipx.w < mid ? -1.0 : 1.0, t, u_fire.z + 0.41));
+    if (T) {
+        h = max(h, torch(p, u_tipx.x, k, u_tipx.x < mid ? -1.0 : 1.0, t, u_fire.z));
+        h = max(h, torch(p, u_tipx.y, k * 0.93, u_tipx.y < mid ? -1.0 : 1.0, t, u_fire.z + 0.13));
+        h = max(h, torch(p, u_tipx.z, k * 0.96, u_tipx.z < mid ? -1.0 : 1.0, t, u_fire.z + 0.29));
+        h = max(h, torch(p, u_tipx.w, k, u_tipx.w < mid ? -1.0 : 1.0, t, u_fire.z + 0.41));
+    } else {
+        h = max(h, tip(p, u_tipx.x, k, u_tipx.x < mid ? -1.0 : 1.0, t, u_fire.z));
+        h = max(h, tip(p, u_tipx.y, k * 0.93, u_tipx.y < mid ? -1.0 : 1.0, t, u_fire.z + 0.13));
+        h = max(h, tip(p, u_tipx.z, k * 0.96, u_tipx.z < mid ? -1.0 : 1.0, t, u_fire.z + 0.29));
+        h = max(h, tip(p, u_tipx.w, k, u_tipx.w < mid ? -1.0 : 1.0, t, u_fire.z + 0.41));
+    }
     h = clamp(h * (1.0 + 0.35 * u_org.w), 0.0, 1.25);
     // a warm glow on the bumper round the tips
     float gl = 0.0;
@@ -4950,7 +4983,11 @@ void main() {
     vec3 col = h > 0.75 ? mix(vec3(1.0, 0.62, 0.15), vec3(1.0, 0.95, 0.72), clamp((h - 0.75) / 0.4, 0.0, 1.0))
              : h > 0.35 ? mix(vec3(0.95, 0.22, 0.04), vec3(1.0, 0.62, 0.15), (h - 0.35) / 0.4)
              : vec3(0.85, 0.12, 0.03);
-    float a = smoothstep(0.04, 0.6, h) * min(1.0, k * 2.5);
+    if (T)    // white-hot, pale yellow, then a soft amber at the wisps' ends
+        col = h > 0.85 ? mix(vec3(1.0, 0.93, 0.75), vec3(1.0, 1.0, 0.96), clamp((h - 0.85) / 0.35, 0.0, 1.0))
+            : h > 0.4 ? mix(vec3(1.0, 0.72, 0.38), vec3(1.0, 0.93, 0.75), (h - 0.4) / 0.45)
+            : mix(vec3(0.85, 0.45, 0.2), vec3(1.0, 0.72, 0.38), h / 0.4);
+    float a = (T ? smoothstep(0.02, 0.55, h) : smoothstep(0.04, 0.6, h)) * min(1.0, k * 2.5);
     if (u_dir.z > 0.0) {      // nothing climbing the bumper over the tips: faded out above the ceiling
         float cy = u_tipy.x - u_dir.z;
         float up = smoothstep(cy - 16.0, cy, p.y);
@@ -4958,7 +4995,7 @@ void main() {
         gl *= up;
     }
     float ga = 0.45 * gl * (1.0 - a);
-    vec3 o = col * a + vec3(1.0, 0.42, 0.08) * ga;
+    vec3 o = col * a + (T ? vec3(1.0, 0.7, 0.4) : vec3(1.0, 0.42, 0.08)) * ga;
     float oa = a + ga;
     gl_FragColor = vec4(oa > 0.0 ? o / oa : col, oa);
 }
