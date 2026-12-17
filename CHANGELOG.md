@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Dec 16 2026
+
+- **Cluster Themes retired.** Its three themes, Apex, Veloce and Circuit, moved to Cluster Themes Pro 1.18.0, and the free app is no longer offered in the Store. A car that already has it keeps it as it is, without updates. HUD Widgets stays free.
+
 ## Nov 20 2026
 
 - **Cluster Themes 0.19.2, HUD Widgets 0.15.2:**

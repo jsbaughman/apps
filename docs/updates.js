@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-16', app: 'pro', version: '1.18.0', kind: 'feature',
+    themes: ['Apex', 'Veloce', 'Circuit'],
+    title: 'Apex, Veloce and Circuit move to Pro',
+    text: 'The three themes that were in the free Cluster Themes app are now part of Cluster Themes Pro, at the end of the Themes list, with all their settings. That makes twenty-three themes in Pro. The free Cluster Themes app is retired: a car that has it keeps it, without updates.',
+  },
+  {
     date: '2026-12-16', app: 'pro', version: '1.17.2', kind: 'look',
     themes: ['ArcoM3 Map'],
     title: 'ArcoM3 Map: new look and ArcoM3\'s flames',

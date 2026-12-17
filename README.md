@@ -4,35 +4,9 @@
 
 <p align="center"><img src="docs/images/cluster-notte.png" width="900" alt="Notte on the instrument cluster"></p>
 
-## Cluster Themes (free)
-
-<img src="apps/cluster_themes/icon.png" width="72" align="left" alt="Cluster Themes icon">
-
-Redraws the whole instrument cluster in one of three free themes, or Off for BMW's own cluster. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Eleven more themes are in [Cluster Themes Pro](#cluster-themes-pro-paid). [Read more](apps/cluster_themes/README.md)
-
-### Apex
-
-A needle dash in a mid-engine supercar style: boost and oil temperature bars on the left, tyre pressures on the right, all on carbon with a muted red glow.
-
-<p align="center"><img src="docs/images/cluster-apex.png" width="900" alt="Apex"></p>
-
-### Veloce
-
-An Italian supercar style: a wide arc of lit rev tiles round a big red gear, on a dark hex-cell backdrop.
-
-<p align="center"><img src="docs/images/cluster-veloce.png" width="900" alt="Veloce"></p>
-
-### Circuit
-
-A German track-car style: three round dials with red number bands on carbon, white type and blue tyre temperatures.
-
-<p align="center"><img src="docs/images/cluster-circuit.png" width="900" alt="Circuit"></p>
-
 ## Cluster Themes Pro (paid)
 
-<img src="apps/cluster_themes/icon.png" width="72" align="left" alt="Cluster Themes Pro icon">
-
-Eleven more themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Polare, Cromo, Cromo Holiday, Aero, Vetro, Hexa, Giallo, Rosso, Viaggio, Notte and Pista. It works like Cluster Themes, with the same settings and drive mode switching, and the two apps can both be installed: whichever you last picked a theme in draws the cluster. See [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
+Twenty-three themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: ArcoM3 Map, Arco Map, ArcoM3, Arco, Cinque, Rettilineo, Rotondo, Sportivo, Corsa, Polare, Cromo, Cromo Holiday, Aero, Vetro, Hexa, Giallo, Rosso, Viaggio, Notte, Pista, Apex, Veloce and Circuit. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex, Veloce and Circuit were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
 
 ### Polare
 
@@ -100,6 +74,24 @@ A race-car style rev band with shift lights over a big speed, oil, coolant and b
 
 <p align="center"><img src="docs/images/cluster-pista.png" width="900" alt="Pista"></p>
 
+### Apex
+
+A needle dash in a mid-engine supercar style: boost and oil temperature bars on the left, tyre pressures on the right, all on carbon with a muted red glow.
+
+<p align="center"><img src="docs/images/cluster-apex.png" width="900" alt="Apex"></p>
+
+### Veloce
+
+An Italian supercar style: a wide arc of lit rev tiles round a big red gear, on a dark hex-cell backdrop.
+
+<p align="center"><img src="docs/images/cluster-veloce.png" width="900" alt="Veloce"></p>
+
+### Circuit
+
+A German track-car style: three round dials with red number bands on carbon, white type and blue tyre temperatures.
+
+<p align="center"><img src="docs/images/cluster-circuit.png" width="900" alt="Circuit"></p>
+
 ## HUD Widgets
 
 <img src="apps/idrive_hud_widgets/icon.png" width="72" align="left" alt="HUD Widgets icon">
@@ -108,12 +100,12 @@ Puts your own readouts on the windshield HUD: gear, shift lights, boost, oil, co
 
 ## Setting up
 
-Each app has its own page on the center screen, opened from the apps menu. Pick a theme or layout there, give each drive mode its own, choose what every readout shows, and set your time zone and units.
+HUD Widgets and Cluster Themes Pro each have their own page on the center screen, opened from the apps menu. Pick a theme or layout there, give each drive mode its own, choose what every readout shows, and set your time zone and units.
 
 ## Install
 
-1. Install **cluster-render** first. Both apps draw through it. It comes from the `robertnisipeanu/idrive-apps` Store source. With version 0.5.1 or newer, a cluster theme and a HUD layout can show at the same time.
-2. In the Store, go to **Settings, Add source**, enter **`jsbaughman/apps`**, and install the apps you want.
+1. Install **cluster-render** first. HUD Widgets and Cluster Themes Pro draw through it. It comes from the `robertnisipeanu/idrive-apps` Store source. With version 0.5.1 or newer, a cluster theme and a HUD layout can show at the same time.
+2. In the Store, go to **Settings, Add source**, enter **`jsbaughman/apps`**, and install HUD Widgets.
 3. Open the app from the apps menu on the center screen to pick a theme or layout.
 4. The head unit's clock runs on UTC, so set **Settings, Time zone (clock)** to your zone once (for example US Eastern). Named zones change for daylight saving by themselves.
 
@@ -127,7 +119,7 @@ Each app has its own page on the center screen, opened from the apps menu. Pick 
 
 The license works in the car whose VIN it was made for, and nowhere else.
 
-The Store builds each app on the car from this repo. No BMW code is in it. Both apps are tested on a 2020 X3 M40i and a 2022 G82 M4, as is Cluster Themes Pro; each app's page says what has been checked on the car and what is still open. Version history is in [CHANGELOG.md](CHANGELOG.md).
+The Store builds each app on the car from this repo. No BMW code is in it. HUD Widgets is tested on a 2020 X3 M40i and a 2022 G82 M4, as is Cluster Themes Pro; each app's page says what has been checked on the car and what is still open. Version history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Use at your own risk
 
@@ -141,7 +133,7 @@ These are unofficial apps made by hobbyists. They are not made, approved or supp
 
 ## Support
 
-Cluster Themes and HUD Widgets are free. If you enjoy them and want to say thanks, you can buy me a coffee on [Ko-fi](https://ko-fi.com/jsbaughman). It's never expected, and it helps keep new themes coming.
+HUD Widgets is free. If you enjoy it and want to say thanks, you can buy me a coffee on [Ko-fi](https://ko-fi.com/jsbaughman). It's never expected, and it helps keep new themes coming.
 
 ## Credits
 
