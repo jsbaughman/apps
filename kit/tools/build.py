@@ -431,6 +431,10 @@ def build(app_id, language='en'):
     # impl.background runs then, without screens (after cauliflowermossgrape/idrive7-apps' kit, MIT)
     if spec.get('autostart'):
         pkg['mguAppStartType'] = 'autostart'
+    # app.json "internet": the Store's mgu-uplink lets the app's uid out to the internet (phone, Wi-Fi or LTE link) and
+    # writes its lease to data/uplink.json (robertnisipeanu/mgu-store docs/PUBLISHING.md, native/mgu-uplink/README.md)
+    if spec.get('internet'):
+        pkg['mguInternet'] = True
     json.dump(pkg, open(os.path.join(src, 'package.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     json.dump(manifest, open(os.path.join(src, 'manifest.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     shutil.copy(os.path.join(KIT, 'platform', 'permissions.json'), os.path.join(src, 'permissions.json'))

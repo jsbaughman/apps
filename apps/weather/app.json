@@ -1,0 +1,180 @@
+{
+  "id": "weather",
+  "title": "Weather",
+  "description": "Live weather on the center screen: now, the next 24 hours, 8 days, rain in the next hours and active weather warnings, plus a home-screen widget",
+  "version": "0.1.0",
+  "vendor": "custom",
+  "loggingId": "OAWX",
+  "iconGlyph": "Wx",
+  "internet": true,
+  "signals": {
+    "de.bmw.infrastructure.EnvironmentalInformation": {
+      "_optional": "the car's own outside temperature, beside the forecast's",
+      "ExteriorTemperature": "s"
+    }
+  },
+  "startWidget": {
+    "comment": "Home-screen widget, as idrive7-apps' Warm-Up and eDrive: the layout and cell names of BMW's Drive Recorder widget on this firmware; the picture goes into BackgroundImage1 (384 x 256, drawn at 2x), scaled up and cropped centred by the HMI (safe: the share of each edge it crops). The small widget gets text lines instead.",
+    "name": "Weather",
+    "layout": "LT_Table_OnlineApps_DriveRecorderWidget",
+    "image": "BackgroundImage1",
+    "scale": 2,
+    "size": [
+      384,
+      256
+    ],
+    "safe": [
+      0.09,
+      0.17
+    ],
+    "cells": {
+      "ErrorInfo": [
+        false,
+        "Bool"
+      ],
+      "background": [
+        true,
+        "Bool"
+      ],
+      "ProgressbarVisible": [
+        false,
+        "Bool"
+      ],
+      "TextRecordings": [
+        "",
+        "Text"
+      ]
+    }
+  },
+  "screens": [
+    {
+      "name": "MAIN",
+      "kind": "canvas",
+      "title": "Weather",
+      "buttons": [
+        [
+          "BTN_REFRESH",
+          "Refresh"
+        ],
+        [
+          "BTN_PAGE",
+          "Next page"
+        ],
+        [
+          "BTN_SETTINGS",
+          "Settings"
+        ]
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "key": "units",
+      "label": "Units",
+      "type": "choice",
+      "default": "us",
+      "options": [
+        [
+          "us",
+          "°F, mph, inches"
+        ],
+        [
+          "metric",
+          "°C, km/h, mm"
+        ],
+        [
+          "uk",
+          "°C, mph, mm (UK)"
+        ]
+      ]
+    },
+    {
+      "key": "clock",
+      "label": "Clock",
+      "type": "choice",
+      "default": "12h",
+      "options": [
+        [
+          "12h",
+          "12-hour"
+        ],
+        [
+          "24h",
+          "24-hour"
+        ]
+      ]
+    },
+    {
+      "key": "location",
+      "label": "Location",
+      "type": "choice",
+      "default": "auto",
+      "options": [
+        [
+          "auto",
+          "By the internet connection"
+        ],
+        [
+          "zip",
+          "ZIP code (set on the Place page)"
+        ]
+      ]
+    },
+    {
+      "key": "theme",
+      "label": "Colour theme",
+      "type": "choice",
+      "default": "m_tricolour",
+      "options": [
+        [
+          "m_red",
+          "M Red"
+        ],
+        [
+          "m_tricolour",
+          "M Tricolour"
+        ],
+        [
+          "ice",
+          "Ice White"
+        ],
+        [
+          "amber",
+          "Night Amber"
+        ]
+      ]
+    },
+    {
+      "key": "layout",
+      "label": "Screen layout",
+      "type": "choice",
+      "default": "full",
+      "options": [
+        [
+          "full",
+          "Full screen"
+        ],
+        [
+          "standard",
+          "Standard"
+        ]
+      ]
+    },
+    {
+      "key": "renderer",
+      "label": "Renderer",
+      "type": "choice",
+      "default": "auto",
+      "options": [
+        [
+          "auto",
+          "GPU 60 fps (default)"
+        ],
+        [
+          "software",
+          "Software"
+        ]
+      ]
+    }
+  ]
+}
