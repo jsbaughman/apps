@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-18', app: 'pro', version: '1.22.0', kind: 'new',
+    themes: ['Cerchio'],
+    title: 'New theme: Cerchio',
+    text: 'A round chrome tach with your car standing in its face: the M3, X6 M, X5 M or M4 from the <b>Car</b> setting (shared with Arco Garage), or none with <b>Car in the tach</b> off, which puts your speed in the middle of the tach. Evenly spread numbers, a glossy floor that reflects the car and the tach, the Waze map in a window top left, and Now Playing in that window when the map is off.',
+  },
+  {
     date: '2026-12-18', app: 'pro', version: '1.21.1', kind: 'look',
     themes: ['Arco Garage'],
     title: 'Arco Garage: a new M4',
