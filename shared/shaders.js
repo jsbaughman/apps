@@ -4883,6 +4883,7 @@ uniform vec4 u_org;      // this layer's x, y on the panel, the flames' size (0:
 uniform vec4 u_fire;     // the burst: time 0..1 (below 0: none), 1 a downshift, a seed 0..1, 0
 uniform vec4 u_tipx;     // the four tips' x (panel px)
 uniform vec4 u_tipy;     // their y, half width, half height, the car's middle x
+uniform vec4 u_tipdy;    // each tip's y off u_tipy.x (a layout's "tipsY": "each", a car whose two pairs sit at different heights)
 uniform vec4 u_dir;      // the tongue's way: x outward (away from the car's middle), y (below 0: up); z > 0: the flames
                          // fade out above the line z px over the tips (0: no ceiling); w 1: the torch style (a white-hot
                          // bore and a long streaky jet of pale yellow wisps, like a real tune's pop; ArcoM3), 0 the fireball
@@ -4899,8 +4900,8 @@ float pop(float t, float at, float len) {
 }
 
 // one tip's heat at p: k the burst's size now, side -1 / 1 (left / right of the car)
-float tip(vec2 p, float x, float k, float side, float t, float seed) {
-    vec2 q = p - vec2(x, u_tipy.x);
+float tip(vec2 p, float x, float dy, float k, float side, float t, float seed) {
+    vec2 q = p - vec2(x, u_tipy.x + dy);
     float rx = u_tipy.y, ry = u_tipy.z;
     // the ball on the mouth
     float S = u_org.z > 0.0 ? u_org.z : 1.0;
@@ -4928,8 +4929,8 @@ float tip(vec2 p, float x, float k, float side, float t, float seed) {
 
 // the torch style's heat at p: the tip's bore glowing white, a jet out of it along dir whose wisps stream away (noise
 // stretched along the jet, moving out), ragged at its sides and end, cooler (paler, then amber) as it goes
-float torch(vec2 p, float x, float k, float side, float t, float seed) {
-    vec2 q = p - vec2(x, u_tipy.x);
+float torch(vec2 p, float x, float dy, float k, float side, float t, float seed) {
+    vec2 q = p - vec2(x, u_tipy.x + dy);
     float rx = u_tipy.y, ry = u_tipy.z;
     float S = u_org.z > 0.0 ? u_org.z : 1.0;
     float bore = exp(-(q.x * q.x / (rx * rx) + q.y * q.y / (ry * ry)) * 1.3) * 1.35 * smoothstep(0.0, 0.25, k);
@@ -4962,22 +4963,23 @@ void main() {
     float h = 0.0;
     float mid = u_tipy.w;
     if (T) {
-        h = max(h, torch(p, u_tipx.x, k, u_tipx.x < mid ? -1.0 : 1.0, t, u_fire.z));
-        h = max(h, torch(p, u_tipx.y, k * 0.93, u_tipx.y < mid ? -1.0 : 1.0, t, u_fire.z + 0.13));
-        h = max(h, torch(p, u_tipx.z, k * 0.96, u_tipx.z < mid ? -1.0 : 1.0, t, u_fire.z + 0.29));
-        h = max(h, torch(p, u_tipx.w, k, u_tipx.w < mid ? -1.0 : 1.0, t, u_fire.z + 0.41));
+        h = max(h, torch(p, u_tipx.x, u_tipdy.x, k, u_tipx.x < mid ? -1.0 : 1.0, t, u_fire.z));
+        h = max(h, torch(p, u_tipx.y, u_tipdy.y, k * 0.93, u_tipx.y < mid ? -1.0 : 1.0, t, u_fire.z + 0.13));
+        h = max(h, torch(p, u_tipx.z, u_tipdy.z, k * 0.96, u_tipx.z < mid ? -1.0 : 1.0, t, u_fire.z + 0.29));
+        h = max(h, torch(p, u_tipx.w, u_tipdy.w, k, u_tipx.w < mid ? -1.0 : 1.0, t, u_fire.z + 0.41));
     } else {
-        h = max(h, tip(p, u_tipx.x, k, u_tipx.x < mid ? -1.0 : 1.0, t, u_fire.z));
-        h = max(h, tip(p, u_tipx.y, k * 0.93, u_tipx.y < mid ? -1.0 : 1.0, t, u_fire.z + 0.13));
-        h = max(h, tip(p, u_tipx.z, k * 0.96, u_tipx.z < mid ? -1.0 : 1.0, t, u_fire.z + 0.29));
-        h = max(h, tip(p, u_tipx.w, k, u_tipx.w < mid ? -1.0 : 1.0, t, u_fire.z + 0.41));
+        h = max(h, tip(p, u_tipx.x, u_tipdy.x, k, u_tipx.x < mid ? -1.0 : 1.0, t, u_fire.z));
+        h = max(h, tip(p, u_tipx.y, u_tipdy.y, k * 0.93, u_tipx.y < mid ? -1.0 : 1.0, t, u_fire.z + 0.13));
+        h = max(h, tip(p, u_tipx.z, u_tipdy.z, k * 0.96, u_tipx.z < mid ? -1.0 : 1.0, t, u_fire.z + 0.29));
+        h = max(h, tip(p, u_tipx.w, u_tipdy.w, k, u_tipx.w < mid ? -1.0 : 1.0, t, u_fire.z + 0.41));
     }
     h = clamp(h * (1.0 + 0.35 * u_org.w), 0.0, 1.25);
     // a warm glow on the bumper round the tips
     float gl = 0.0;
     for (int i = 0; i < 2; i++) {
         float cx = i == 0 ? 0.5 * (u_tipx.x + u_tipx.y) : 0.5 * (u_tipx.z + u_tipx.w);
-        vec2 g = (p - vec2(cx, u_tipy.x + 4.0)) / (vec2(40.0, 26.0) * (1.0 + 0.5 * u_org.w));
+        float gy = i == 0 ? 0.5 * (u_tipdy.x + u_tipdy.y) : 0.5 * (u_tipdy.z + u_tipdy.w);
+        vec2 g = (p - vec2(cx, u_tipy.x + gy + 4.0)) / (vec2(40.0, 26.0) * (1.0 + 0.5 * u_org.w));
         gl = max(gl, exp(-dot(g, g) * 2.2));
     }
     gl *= k * (1.0 + 0.6 * u_org.w);

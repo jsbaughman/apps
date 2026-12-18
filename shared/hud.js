@@ -3195,13 +3195,15 @@ class HudApp {
             c.uniform(ref, 'u_warn', [2, 2, 0, 0]);
         } else if (w.type === 'coflame') {
             // Corsa's exhaust flames: "tips" the four tips [x, y, half w, half h] on the panel (one row: the first's y and
-            // size stand for all), "mid" the car's middle x, "size" how big the flames grow (1: Corsa's), "heat" how bright
+            // size stand for all, unless "tipsY": "each"), "mid" the car's middle x, "size" how big the flames grow (1: Corsa's), "heat" how bright
             // they burn (0: Corsa's; ArcoM3 1); nothing drawn until a gear change (_flameTick)
             const T = w.tips;
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, w.size || 1, w.heat || 0]);
             c.uniform(ref, 'u_tipx', T.map((t) => t[0]));
             c.uniform(ref, 'u_tipy', [T[0][1], T[0][2], T[0][3], w.mid]);
+            // "tipsY": "each": every tip at its own y (the X5 M's two pairs sit 9 px apart); otherwise one row at the first's
+            c.uniform(ref, 'u_tipdy', T.map((t) => (w.tipsY === 'each' ? t[1] - T[0][1] : 0)));
             c.uniform(ref, 'u_dir', (w.dir || [0.55, 1]).concat([w.ceiling || 0, w.style === 'torch' ? 1 : 0]));   // "dir" [out, down] the tongues' way, "ceiling" px over the tips they fade above, "style" 'torch'
             c.uniform(ref, 'u_fire', [-1, 0, 0, 0]);
         } else if (w.type === 'cotyre') {
