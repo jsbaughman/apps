@@ -765,7 +765,7 @@ class HudApp {
         // the readings or now playing); back off when another layout is built. bc_button.js
         // A layout that also uses "bc2" has three views the presses cycle through: usual, "bcAlt", "bc2" (Corsa's G-meter,
         // boost + oil temp, coolant + oil pressure), and "bc3" a fourth while its "bc3If" setting is on (Corsa: HV charge and
-        // electric range, "vetroHv"); "bcAlt" is on in the second view only
+        // electric range, "vetroHv"), "bc4" a fifth likewise with "bc4If"; "bcAlt" is on in the second view only
         this.bcAlt = false;
         this.bcView = 0;                 // 0 the usual view, 1 "bcAlt", 2 "bc2"
         this.bcViews = 2;
@@ -952,6 +952,7 @@ class HudApp {
         if (key === 'bcAlt') return this.bcAlt === true;
         if (key === 'bc2') return this.bcView === 2;
         if (key === 'bc3') return this.bcView === 3;
+        if (key === 'bc4') return this.bcView === 4;
         // "uTemp" / "uPress": not saved, 'us' or 'metric' for temperatures / pressures as the readings show them (the
         // Temperature and Pressure settings, "Match speed" following Units): the gauges' scale numbers toggle on these
         if (key === 'uTemp') return this._us('temp') ? 'us' : 'metric';
@@ -2616,6 +2617,8 @@ class HudApp {
         let views = this.bcLayout && bcUses('bc2') ? 3 : 2;
         // a fourth view, "bc3", only while the layout's "bc3If" bool setting is on (Corsa: HV charge and range, "vetroHv")
         if (views === 3 && bcUses('bc3') && (!layout.bc3If || this.setting(layout.bc3If) === true)) views = 4;
+        // a fifth, "bc4", likewise with "bc4If" (ArcoX6M: the map, then four gauge views, HV charge and range last)
+        if (views === 4 && bcUses('bc4') && (!layout.bc4If || this.setting(layout.bc4If) === true)) views = 5;
         if (!this.bcLayout || views !== this.bcViews || this.bcView >= views) { this.bcAlt = false; this.bcView = 0; }   // a press in another theme doesn't carry over
         this.bcViews = views;
         this.layoutSlots = layout.slots || [];
@@ -3939,6 +3942,8 @@ class HudApp {
         if (sw === '!bc2') return this.bcView !== 2;
         if (sw === 'bc3') return this.bcView === 3;
         if (sw === '!bc3') return this.bcView !== 3;
+        if (sw === 'bc4') return this.bcView === 4;
+        if (sw === '!bc4') return this.bcView !== 4;
         if (sw === 'media') return this._mediaOn();
         if (sw === '!media') return !this._mediaOn();
         if (sw === 'mapUp') return this.setting('mapUp') === true;
