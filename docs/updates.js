@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-20', app: 'pro', version: '1.24.1', kind: 'look',
+    themes: ['Arco Garage', 'ArcoX6M', 'ArcoM3', 'Corsa'],
+    title: 'Exhaust flames only above 2000 rpm',
+    text: 'The exhaust flames in Arco Garage, ArcoX6M, ArcoM3 and Corsa now fire only on gear changes with the revs at 2000 rpm or more, so gentle shifts around town stay clean.',
+  },
+  {
     date: '2026-12-20', app: 'pro', version: '1.24.0', kind: 'feature',
     themes: ['Arco Garage', 'Cerchio'], image: 'update-arcogarage-x3m.jpg',
     title: 'Arco Garage and Cerchio: X3 M',
