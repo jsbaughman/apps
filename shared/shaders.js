@@ -5671,4 +5671,157 @@ void main() {
 }
 `;
 
-module.exports = { swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+const ANBAND = `// The Angolo theme's speed and rev bands (GLSL ES 1.00), tools/gen_angolo.py over the owner's angular mockup (the plate,
+// tools/gen_angolo_pics.py, draws each chevron's navy band unlit with its ticks): the band, its outline the mask u_mask
+// (R8, this layer's size, the ticks left out), lit from its bottom up to the reading in blue (red from u_lvl.z up), a
+// white line with a glow at the reading. Panel px through u_org.
+// u_lvl: the 0 mark's y, the top mark's y, red from (0..1, over 1: none), the reading 0..1 (below 0: unknown).
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_lvl;
+uniform sampler2D u_mask;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    float m = texture2D(u_mask, v_uv).r;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    float span = u_lvl.x - u_lvl.y;
+    if (u_lvl.w > 0.002 && m > 0.003) {
+        float t = (u_lvl.x - p.y) / span;              // 0 at the 0 mark, 1 at the top mark
+        float yl = u_lvl.x - u_lvl.w * span;           // the reading's row
+        float d = p.y - yl;                            // px under it (lit)
+        float near = exp(-max(d, 0.0) / 70.0);
+        bool red = t >= u_lvl.z;
+        vec3 k = red ? mix(vec3(0.50, 0.02, 0.07), vec3(0.92, 0.10, 0.16), near) : mix(vec3(0.0, 0.26, 0.62), vec3(0.04, 0.42, 0.92), near);
+        over(c, a, k, clamp(d + 0.5, 0.0, 1.0) * m * 0.96);
+        // the reading: a white line across the band, glowing under it
+        over(c, a, red ? vec3(1.0, 0.55, 0.6) : vec3(0.55, 0.85, 1.0), exp(-max(d - 2.0, 0.0) / 6.0) * step(0.0, d) * m * 0.45);
+        over(c, a, vec3(1.0), clamp(1.8 - abs(d - 1.5), 0.0, 1.0) * m);
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+const ANLAD = `// The Angolo theme's ladders (GLSL ES 1.00), tools/gen_angolo.py: up to four bars of segments over the plate's unlit ones
+// (tools/gen_angolo_pics.py draws them with the same geometry), lit from the empty end to the reading.
+// u_c: the reading 0..1 (below 0: unknown, nothing lit), red from 0..1, style, 0. Style 0: a slanted ladder up the panel
+// (the fuel), white, its segments under "red" red; 1: the same, red from "red" up (the oil temperature); 2: a row of
+// upright bars left to right (a tyre), all red while the reading is under "red"; below 0: not drawn.
+// Styles 0 / 1: u_a the bar's left edge x and y at the empty end, its x and y at the full end; u_b its width, segments,
+// the gap (px), 0. Style 2: u_a the row's left x, bottom y, length, height; u_b x lean per px up, segments, gap, 0.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_a0;
+uniform vec4 u_b0;
+uniform vec4 u_c0;
+uniform vec4 u_a1;
+uniform vec4 u_b1;
+uniform vec4 u_c1;
+uniform vec4 u_a2;
+uniform vec4 u_b2;
+uniform vec4 u_c2;
+uniform vec4 u_a3;
+uniform vec4 u_b3;
+uniform vec4 u_c3;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void lad(vec2 p, vec4 A, vec4 B, vec4 C, inout vec3 c, inout float al) {
+    if (C.z < -0.5 || C.x < 0.0) return;
+    float t, cx, segL, n = B.y;
+    bool up = C.z < 1.5;
+    if (up) {
+        t = (A.y - p.y) / (A.y - A.w);                 // 0 at the empty end, 1 at the full one
+        float u = p.x - (A.x + (A.z - A.x) * t);       // px from the bar's left edge
+        cx = min(u, B.x - u);
+        segL = (A.y - A.w) / n;
+    } else {
+        float v = A.y - p.y;                           // px up from the row's bottom
+        t = (p.x - A.x - B.x * v) / A.z;
+        cx = min(v, A.w - v);
+        segL = A.z / n;
+    }
+    if (t < -0.02 || t > 1.02 || cx < -1.0) return;
+    float s = t * n, k = floor(s), f = s - k;
+    if (k < 0.0 || k >= n) return;
+    float e = min(f, 1.0 - f) * segL - B.z * 0.5;     // px inside the segment along the bar
+    float cov = clamp(cx + 0.5, 0.0, 1.0) * clamp(e + 0.5, 0.0, 1.0);
+    if (C.x * n < k + 0.3) return;                    // this segment isn't reached
+    float mid = (k + 0.5) / n;
+    vec3 col = vec3(0.93, 0.94, 0.97);
+    if (C.z < 0.5 && mid < C.y) col = vec3(0.96, 0.16, 0.22);
+    if (C.z > 0.5 && C.z < 1.5 && mid >= C.y) col = vec3(0.96, 0.16, 0.22);
+    if (C.z > 1.5) col = C.x < C.y ? vec3(0.96, 0.22, 0.27) : vec3(0.84, 0.87, 0.92);
+    over(c, al, col, cov);
+}
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    lad(p, u_a0, u_b0, u_c0, c, al);
+    lad(p, u_a1, u_b1, u_c1, c, al);
+    lad(p, u_a2, u_b2, u_c2, c, al);
+    lad(p, u_a3, u_b3, u_c3, c, al);
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+const ANLIGHTS = `// The Angolo theme's shift lights (GLSL ES 1.00), tools/gen_angolo.py: nine slanted rounded lights along the top as the
+// owner's mockup (three green, three amber, three red), unlit dim, lit with a glow and a pale rim; they come on as
+// Gara's: three green from 3500 rpm, three amber from 5000 and three red spaced on to the shift point, and at the shift
+// point all nine flash red. Panel px through u_org. u_lt: the first light's centre x, y, the pitch, half width; u_lt2:
+// half height, x lean per px up, corner radius, 0.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_lt;
+uniform vec4 u_lt2;
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+vec3 lightC(float i) { return i < 2.5 ? vec3(0.16, 0.86, 0.12) : i < 5.5 ? vec3(1.0, 0.70, 0.04) : vec3(0.95, 0.07, 0.06); }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    float rpm = clamp(u_rev.w, 0.0, 1.0) * 8000.0, sp = max(u_rev.x * 8000.0, 5200.0);
+    bool flash = u_shift.y > 0.5;
+    bool at = rpm >= sp || flash;
+    float hw = u_lt.w, hh = u_lt2.x, lean = u_lt2.y, r = u_lt2.z;
+    // the nearest light only (they are apart by more than their glow)
+    float dy = p.y - u_lt.y;
+    float sx = p.x - u_lt.x + lean * dy;             // unleaned
+    float i = clamp(floor(sx / u_lt.z + 0.5), 0.0, 8.0);
+    vec2 q = abs(vec2(sx - i * u_lt.z, dy)) - vec2(hw - r, hh - r);
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    if (d < 10.0) {
+        float onAt = i < 2.5 ? 3500.0 + 500.0 * i : 5000.0 + (i - 3.0) * (sp - 5000.0) / 5.0;
+        vec3 k3 = lightC(i);
+        bool lit = rpm >= onAt && rpm > 40.0;
+        if (at) { k3 = vec3(0.95, 0.07, 0.06); lit = flash || rpm >= sp; }
+        vec3 kc = lit ? k3 : k3 * 0.16 + 0.025;
+        if (lit) over(c, a, kc, exp(-max(d, 0.0) / 3.0) * 0.45);
+        over(c, a, kc, cov(d));
+        if (lit) over(c, a, min(kc * 0.6 + 0.45, vec3(1.0)), cov(-d - hh * 0.55) * 0.3);
+        over(c, a, lit ? vec3(0.78, 0.78, 0.8) : k3 * 0.35 + 0.08, cov(abs(d + 1.0) - 0.8) * (lit ? 0.75 : 0.8));
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };

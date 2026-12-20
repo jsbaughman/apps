@@ -60,7 +60,8 @@
  *             optional see-through "hole": [x, y, w, h] in target px, cut only while the bool setting
  *             "holeWhen" is on (true: always; the cluster's map window), shrunk by "holeInset" px on every side (6) with
  *             "holeRadius" px corners (28), so BMW's own cluster doesn't peek out at the window's corners;
- *             "holeBc": true closes it in the BC button's other views (Cinque: HV charge, now playing in the map's place).
+ *             "holeBc": true closes it in the BC button's other views (Cinque: HV charge, now playing in the map's place);
+ *             "holeBc": "alt" opens it only in the second view, "bcAlt" (Angolo: the car first, the map on a BC press).
  *             Opaque fill hides BMW's gauges under it.
  *   box       effect layer; a framed box: "fill" and "line" roles, "border" px, "radius" px, and a
  *             header strip "head" px tall in role "headColor" (its label is a text widget on top)
@@ -143,6 +144,13 @@
  *             "below" as a text's (amber / red under its levels: low fuel)
  *   gabar     effect layer; Gara's gauge bars (shaders.js gabar, tools/gen_gara.py): as cobars ("bars", up to 2), each one smooth
  *             blue bar with a white mark at the reading on a dark track; "cfg" [height, slant px, the track's red zone from 0..1, 0]
+ *   anband    effect layer; Angolo's speed or rev band (shaders.js anband, tools/gen_angolo.py): "mask" the band's outline (R8,
+ *             this layer's size), "lvl" [the 0 mark's y, the top mark's y] (panel px), "signal" 'rpm' (0 .. 8000, every frame)
+ *             or 'speed' ("max" [mph, km/h]: the top mark by the units), "red" from 0..1 (over 1 none)
+ *   anlad     effect layer; Angolo's ladders (shaders.js anlad): "lads" (up to 4: { a, b (the shader's u_a, u_b), style,
+ *             signal 'fuel' | 'oil' | 'tyre:FL' .., min, max, red 0..1, warn (a setting: red from it instead) }), "showWhen"
+ *   anlights  effect layer; Angolo's nine shift lights (shaders.js anlights): "lights" [first centre x, y, pitch, half width,
+ *             half height, lean, radius]
  *   gatach    effect layer; Gara's straight rev bar and nine hexagonal shift lights over the owner's mockup (shaders.js gatach,
  *             tools/gen_gara.py): "bar" [x at 0 rpm, px per thousand, top y, bottom y], "end" [left x, right x], "notch" [top y,
  *             flat half width, slant run] (the bottom edge notched up over each thousand), "red" (thousands), "inset" px,
@@ -301,6 +309,7 @@
  * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{km:<km>}} (that distance in the display unit, miles rounded to 5) {{psi:<psi>}} (that pressure in the display unit, bar to 0.1) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
  * {{gFwd}} ("0.31 ACC", "0.31 BRK") {{gNow}} (the g now, 1 decimal) {{stageP}} .. {{stageD}} (that letter while the selector is on it) {{gBest}} (the most g this drive) {{gMax}} (the G-meter's range, "1.2") {{signal:<car.data() key>}} (raw, 1 decimal).
+ * {{rpmK}} (the revs in thousands, one decimal: 3.2).
  * Redline (shift_score.js): {{rpm10}} (rpm to 10) {{shiftAt}} {{lastShift}} {{lastGears}} (4 > 5)
  * {{verdict}} {{shiftPrompt}} (SHIFT at the shift point) {{coldNote}} (only while the oil is cold).
  * Units follow the "units" setting: us = mph, °F, psi; metric = km/h, °C, bar; uk = mph, °C, bar (sensors.imperial).
@@ -424,7 +433,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, gatach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, gatach: 1, anlights: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -2379,6 +2388,7 @@ class HudApp {
             case 'gBest': return this.gBest.total > 0 ? this.gBest.total.toFixed(2) : '--';
             case 'gNow': { const la = this._raw('gLat'), lo = this._raw('gLong'); return isNum(la) || isNum(lo) ? Math.hypot(la || 0, lo || 0).toFixed(1) : '--'; }
             case 'gMax': return this._gRange(null).toFixed(1);
+            case 'rpmK': return isNum(this.rpmShown) ? (this.rpmShown / 1000).toFixed(1) : '-.-';   // Angolo: 3.2 (x 1000)
             case 'rpm': case 'rpm10': return isNum(this.rpmShown) ? String(this.rpmShown) : (tok === 'rpm' ? '--' : '----');
             case 'shiftAt': return String(this._shift().rpm);
             case 'lastShift': return this.score.last ? String(this.score.last.rpm) : '--';
@@ -3186,6 +3196,32 @@ class HudApp {
             c.uniform(ref, 'u_cfg', [w.notch[2], w.red || 6.8, isNum(w.inset) ? w.inset : 4, 0]);
             c.uniform(ref, 'u_lt', L.slice(0, 4));
             c.uniform(ref, 'u_lt2', [L[4], L[5], 0, 0]);
+        } else if (w.type === 'anband') {
+            // Angolo's speed / rev band (tools/gen_angolo.py): "mask" its outline, "lvl" the 0 and top marks' y, "red"
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
+            c.uniform(ref, 'u_lvl', [w.lvl[0], w.lvl[1], isNum(w.red) ? w.red : 2, -1]);
+            const m = this._maskAsset(w.mask, x.ci);
+            if (m) c.bind(ref, 'u_mask', m.ref);
+        } else if (w.type === 'anlad') {
+            // Angolo's ladders: "lads" (up to 4) their geometry, filled by _update
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
+            [0, 1, 2, 3].forEach((i) => {
+                const l = w.lads[i];
+                c.uniform(ref, 'u_a' + i, l ? l.a : [0, 0, 1, 1]);
+                c.uniform(ref, 'u_b' + i, l ? l.b : [0, 1, 0, 0]);
+                c.uniform(ref, 'u_c' + i, [-1, 2, -1, 0]);
+            });
+        } else if (w.type === 'anlights') {
+            // Angolo's shift lights: "lights" [first centre x, y, pitch, half width, half height, lean, radius] (panel px)
+            const L = w.lights;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
+            c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            c.uniform(ref, 'u_lt', L.slice(0, 4));
+            c.uniform(ref, 'u_lt2', [L[4], L[5], L[6] || 3, 0]);
         } else if (w.type === 'cineedle' || w.type === 'citach') {
             // Cinque's needles (tools/gen_cinque.py): "needles" (up to 3: { c: [x, y] on the panel, r: [foot, tip] px round
             // it, w: the foot's width px, knots: [[reading, degrees], ...], signal, warn, run }); "citach" one, the revs in
@@ -3662,7 +3698,7 @@ class HudApp {
     /** A widget's map hole in layer px, inset by "holeInset" (6) a side, while "holeWhen" is on; else no hole. */
     _hole(w) {
         const on = (w.holeWhen === true || (w.holeWhen && this.setting(w.holeWhen) === true)) && !(w.holeIf && !this._toggleOn(w.holeIf))   // true: always cut; "holeIf": only while that setting allows
-            && !(w.holeBc && this.bcView);      // "holeBc": closed in the BC button's other views (Cinque's map: HV charge, now playing)
+            && !(w.holeBc === 'alt' ? this.bcView !== 1 : w.holeBc && this.bcView);      // "holeBc": closed in the BC button's other views (Cinque's map: HV charge, now playing); 'alt': open only in the second ("bcAlt", Angolo's map in place of the car)
         const h = w.hole && on ? w.hole : null;
         if (!h) return [0, 0, 0, 0];
         const inset = isNum(w.holeInset) ? w.holeInset : 6;
@@ -4071,7 +4107,9 @@ class HudApp {
         if (w.type === 'vdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(VDASH_RPM)]]; }
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
-        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'gatach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        // Angolo's rev band: lit to the revs (a speed band moves on _update)
+        if (w.type === 'anband' && w.signal === 'rpm') return ['u_lvl', [w.lvl[0], w.lvl[1], isNum(w.red) ? w.red : 2, isNum(rpm) ? f(8000) : -1]];
+        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'gatach' || w.type === 'anlights') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         // Cinque's tach needle: its direction along the knots (thousands), red from "red" up
         if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
         if (w.type === 'ropod') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
@@ -4593,6 +4631,27 @@ class HudApp {
             x.last = key;
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0, b.x1, on ? b.y : -1000, bv[i]]));
             x.c.uniform(x.ref, 'u_warn', w.type === 'swbar' ? [wv[0], low, 0, 0] : [wv[0], B.length > 1 ? wv[1] : 2, 0, 0]);   // one bar (a progress bar, Cinque's fuel): no second level
+        } else if (w.type === 'anband' && w.signal !== 'rpm') {
+            // Angolo's speed band: the speed shown (as the readout) along the scale by the units ("max" [mph, km/h])
+            const us = this.setting('units') !== 'metric', sp = this._speedShown(us), mx = (w.max || [200, 300])[us ? 0 : 1];
+            const v = isNum(sp) ? Math.round(Math.min(1, Math.max(0, sp / mx)) * 1000) / 1000 : -1;
+            if (!force && v === x.last) return;
+            x.last = v;
+            x.c.uniform(x.ref, 'u_lvl', [w.lvl[0], w.lvl[1], isNum(w.red) ? w.red : 2, v]);
+        } else if (w.type === 'anlad') {
+            // Angolo's ladders: each one's reading along its scale, its red level ("warn": the setting's, else "red"), or
+            // hidden ("showWhen")
+            const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, on = this._shownNow(w);
+            const C = w.lads.map((l) => {
+                const v = l.signal.indexOf('tyre:') === 0 ? this.tyres.p[l.signal.slice(5)] : this._raw(l.signal);
+                const lv = l.warn ? Number(this.setting(l.warn)) : 0;
+                const red = lv > 0 ? q((lv - l.min) / (l.max - l.min)) : l.red;
+                return [on && isNum(v) ? q((v - l.min) / (l.max - l.min)) : -1, isNum(red) ? red : 2, on ? l.style : -1, 0];
+            });
+            const key = C.map((c) => c.join(',')).join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            C.forEach((c, i) => x.c.uniform(x.ref, 'u_c' + i, c));
         } else if (w.type === 'cotyre') {
             // Corsa: each tyre at or over "low" bar (1), under it (0), no reading (-1)
             const lo = w.low || 2.07, s0 = TYRE_CORNERS.map((k) => { const p = this.tyres.p[k]; return isNum(p) ? (p >= lo ? 1 : 0) : -1; });
