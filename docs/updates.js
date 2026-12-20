@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-20', app: 'pro', version: '1.26.2', kind: 'fix',
+    themes: ['Angolo'],
+    title: 'Angolo: clean map view',
+    text: 'The map in the middle now has a solid backing, so BMW\'s own cluster no longer shows faintly through it.',
+  },
+  {
     date: '2026-12-20', app: 'pro', version: '1.26.1', kind: 'look',
     themes: ['Angolo'],
     title: 'Angolo: sits lower, top in view',
