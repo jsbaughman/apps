@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-20', app: 'pro', version: '1.25.0', kind: 'new',
+    themes: ['Gara'],
+    title: 'New theme: Gara',
+    text: 'A neon blue race cluster: a straight rev bar under nine hex shift lights, a big centre gear, boost, water and oil temperature and oil pressure bars, and a car showing each tyre\'s pressure <b>and temperature</b>.',
+  },
+  {
     date: '2026-12-20', app: 'pro', version: '1.24.1', kind: 'look',
     themes: ['Arco Garage', 'ArcoX6M', 'ArcoM3', 'Corsa'],
     title: 'Exhaust flames only above 2000 rpm',
