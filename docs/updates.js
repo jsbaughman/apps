@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-20', app: 'pro', version: '1.26.0', kind: 'new',
+    themes: ['Angolo'],
+    title: 'New theme: Angolo',
+    text: 'An angular blue cluster: speed and rev bands that light up either side (up to 200 mph), nine shift lights, fuel and oil temperature ladders, and a car with each tyre\'s pressure. Press BC and the <b>Waze map</b> fills the middle panel in the car\'s place.',
+  },
+  {
     date: '2026-12-20', app: 'pro', version: '1.25.3', kind: 'look',
     themes: ['Gara'],
     title: 'Gara: bigger tach numbers, tidier layout',
