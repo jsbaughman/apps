@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-20', app: 'pro', version: '1.25.2', kind: 'look',
+    themes: ['Gara'],
+    title: 'Gara: cleaner, sharper look',
+    text: 'The borders around the gear, boost and gauges are gone for a cleaner look, and the background is sharp again.',
+  },
+  {
     date: '2026-12-20', app: 'pro', version: '1.25.1', kind: 'fix',
     themes: ['Gara'],
     title: 'Gara: no more stock cluster showing through',
