@@ -443,6 +443,8 @@ const GIALLO_FACES = {
 };     // ms: Hexa's peak mark stays this long after a pull before it fades
 const TUNE_STALE_MS = 6000, TUNE_RAIL_MAX = 35, TUNE_TIMEOUT_MS = 600, TUNE_RETRY_MS = 5000;   // Vetro's Tuning tiles: a reading older than this shows none; the rail's scale, MPa
 const FLAME_MS = [450, 700];       // Corsa's exhaust flames (coflame): an upshift's burst, a downshift's pops (ms)
+const FLAME_MIN_RPM = 2000;        // no flames on a gear change unless the revs reached this around it
+const FLAME_RPM_HOLD = 1500;       // ms: the revs' recent high is kept this long (the gear signal can lag the revs)
 const TACH_MS = 16;              // ~60 Hz: the rev counter's needle / band alone (_tachTick), the display's own frame rate
 const TEXT_MS = 200;             // text re-draws at most 5 times a second (what BMW's own readouts do)
 const TARGET_SIZES = { hud: [800, 480], panel: [1920, 720] };
@@ -2289,7 +2291,7 @@ class HudApp {
             case 'boost': { const v = this._raw('boost'); return usP ? fix(isNum(v) ? v * 14.5038 : v, 1) : fix(v, 2); }
             case 'oilP': { const v = this._raw('oilP'); return usP ? fix(isNum(v) ? v * 14.5038 : v, 0) : fix(v, 1); }
             case 'oilPRun': {                   // Corsa: oil pressure with its unit, '' until the engine runs (over 500 rpm)
-                const r = this._raw('rpm');
+                const r = d.rpm;
                 if (!(isNum(r) && r > 500)) return '';
                 const v = this._raw('oilP');
                 return (usP ? fix(isNum(v) ? v * 14.5038 : v, 0) : fix(v, 1)) + ' ' + (usP ? 'psi' : 'bar');
@@ -3999,13 +4001,17 @@ class HudApp {
 
     /**
      * Corsa's exhaust flames (coflame), every frame: a burst on each change between forward gears (a downshift's crackle
-     * lasts longer), FLAME_MS; not with a guessed gear (it can flicker), nor with the setting "corsaFlames" off.
+     * lasts longer), FLAME_MS; not with a guessed gear (it can flicker), nor with the setting "corsaFlames" off, nor
+     * when the revs stayed under FLAME_MIN_RPM (their high over the last FLAME_RPM_HOLD ms, so an upshift's drop counts its peak).
      */
     _flameTick(x, now) {
-        const F = x.flame || (x.flame = { g: null, at: 0, down: 0, seed: 0 });
+        const F = x.flame || (x.flame = { g: null, at: 0, down: 0, seed: 0, hi: 0, hiAt: 0 });
         const d = this.car.data();
+        const r = d.rpm;
+        if (isNum(r) && (r >= F.hi || now - F.hiAt > FLAME_RPM_HOLD)) { F.hi = r; F.hiAt = now; }
+        const revved = isNum(r) && Math.max(r, F.hi) >= FLAME_MIN_RPM;
         const g = d.stage === 'P' || d.stage === 'R' || d.stage === 'N' ? 0 : isNum(d.gear) && d.gear > 0 && !d.gearGuessed ? d.gear : null;
-        if (g > 0 && F.g > 0 && g !== F.g && this.setting('corsaFlames') !== false) {
+        if (g > 0 && F.g > 0 && g !== F.g && revved && this.setting('corsaFlames') !== false) {
             F.at = now; F.down = g < F.g ? 1 : 0; F.seed = Math.round(Math.random() * 100) / 100;
         }
         if (g !== null) F.g = g;
