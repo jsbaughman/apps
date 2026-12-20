@@ -16,7 +16,7 @@ window.UPDATES = [
     date: '2026-12-20', app: 'pro', version: '1.25.3', kind: 'look',
     themes: ['Gara'],
     title: 'Gara: bigger tach numbers, tidier layout',
-    text: 'The tach numbers are larger and sit centred under their notches, the tyre gauge sits a little lower, and the readings on the right are a touch smaller.',
+    text: 'The tach numbers are larger and sit centred under their notches, the tyre gauge sits a little lower, and the readings on the right are a touch smaller, and their bars stand out more.',
   },
   {
     date: '2026-12-20', app: 'pro', version: '1.25.2', kind: 'look',
