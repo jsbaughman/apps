@@ -141,6 +141,8 @@
  *   swbar     effect layer; a fuel bar (Arco's bottom left, shaders.js swbar): one bar as cobars ("bars" [{ x0, x1, y,
  *             signal, min, max, warn }], "cfg" [height, the quarters' gap px]): white in four pieces, a red marker;
  *             "below" as a text's (amber / red under its levels: low fuel)
+ *   gabar     effect layer; Gara's gauge bars (shaders.js gabar, tools/gen_gara.py): as cobars ("bars", up to 2), each one smooth
+ *             blue bar with a white mark at the reading on a dark track; "cfg" [height, slant px, the track's red zone from 0..1, 0]
  *   gatach    effect layer; Gara's straight rev bar and nine hexagonal shift lights over the owner's mockup (shaders.js gatach,
  *             tools/gen_gara.py): "bar" [x at 0 rpm, px per thousand, top y, bottom y], "end" [left x, right x], "notch" [top y,
  *             flat half width, slant run] (the bottom edge notched up over each thousand), "red" (thousands), "inset" px,
@@ -3205,7 +3207,7 @@ class HudApp {
                 c.uniform(ref, 'u_c' + i, b ? [b.slant || 0, -1, b.style || 0, isNum(b.red) ? b.red : 2] : [0, -1, 0, 2]);
             });
             c.uniform(ref, 'u_low', [0, 0, 0, 0]);
-        } else if (w.type === 'cobars') {
+        } else if (w.type === 'cobars' || w.type === 'gabar') {
             // Corsa's BC view gauges: "bars" (2: { x0, x1, y, signal, min, max, warn }) on the panel, "cfg" [height, slant,
             // segments, gap]; "showWhen" ("bcAlt"): hidden, the bars moved off the layer
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -4578,7 +4580,7 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             P.forEach((p, i) => x.c.uniform(x.ref, 'u_p' + i, p));
-        } else if (w.type === 'cobars' || w.type === 'swbar') {
+        } else if (w.type === 'cobars' || w.type === 'swbar' || w.type === 'gabar') {
             // Corsa: the BC view's two readings and their warning levels, or hidden (Arco's swbar: one bar, the same)
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, B = w.bars, on = this._shownNow(w);
             const rpm = this._raw('rpm'), running = isNum(rpm) && rpm > 500;    // a bar with "run": empty until the engine runs (oil pressure)
