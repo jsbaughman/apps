@@ -61,7 +61,8 @@
  *             "holeWhen" is on (true: always; the cluster's map window), shrunk by "holeInset" px on every side (6) with
  *             "holeRadius" px corners (28), so BMW's own cluster doesn't peek out at the window's corners;
  *             "holeBc": true closes it in the BC button's other views (Cinque: HV charge, now playing in the map's place);
- *             "holeBc": "alt" opens it only in the second view, "bcAlt" (Angolo: the car first, the map on a BC press).
+ *             "holeBc": "alt" opens it only in the second view, "bcAlt" (Angolo: the car first, the map on a BC press);
+ *             "holePoly" [[x, y], ...] cuts a convex window of up to 6 points (clockwise) in its place ("hole" its bounding box).
  *             Opaque fill hides BMW's gauges under it.
  *   box       effect layer; a framed box: "fill" and "line" roles, "border" px, "radius" px, and a
  *             header strip "head" px tall in role "headColor" (its label is a text widget on top)
@@ -367,12 +368,12 @@ function paintPicture(name, w, h, flip) {
     return out;
 }
 /**
- * An own picture layer (icon "picture", no "alt" / "showWhen") whose hud/pics file is smaller than the widget's box: the
+ * An own picture layer (icon "picture", no "alt"; a "showWhen" clears it) whose hud/pics file is smaller than the widget's box: the
  * image is the picture's own size and cluster-render scales it into the box (bilinear), so it costs only its own pixels
  * of the 16 MiB (Corsa's side plates, 1.7.1). Null when the picture is the box's size or missing.
  */
 function picImage(w) {
-    if (w.type !== 'icon' || w.icon !== 'picture' || w.alt || w.showWhen || !w.pic) return null;
+    if (w.type !== 'icon' || w.icon !== 'picture' || w.alt || !w.pic) return null;
     const p = hudData.json('pics/' + w.pic + '.json') || {};
     if (!(p.w > 0 && p.h > 0) || (p.w === w.w && p.h === w.h)) return null;
     return { iw: p.w, ih: p.h, sampling: 'bilinear' };
@@ -2902,8 +2903,9 @@ class HudApp {
         else if (w.type === 'icon' && (w.showWhen || w.alt)) {
             // "alt" on a picture (Corsa's G-meter, its BC view the gauges): another picture in the same layer
             const a = this._alt(w), on = this._shownNow(a);
+            const im = sheet ? null : picImage(w), iw = im ? im.iw : w.w, ih = im ? im.ih : w.h;   // stored smaller (Angolo's middle): its own size
             x.iconOn = on + '|' + a.icon + '|' + a.color + '|' + a.pic;
-            this._blit(x, null, !on ? Buffer.alloc(w.w * w.h * 4) : a.icon === 'picture' ? paintPicture(a.pic, w.w, w.h, a.flip === true) : paintIcon(a.icon, w.w, w.h, color(t, a.color || 'fg')));
+            this._blit(x, null, !on ? Buffer.alloc(iw * ih * 4) : a.icon === 'picture' ? paintPicture(a.pic, iw, ih, a.flip === true) : paintIcon(a.icon, w.w, w.h, color(t, a.color || 'fg')));
         }
         else if (w.type === 'icon') this._blit(x, null, paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')));
         if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'gdash' || w.type === 'adash' || w.type === 'rdash' || w.type === 'gibase' || w.type === 'robase') this._dashLook(x);
@@ -3631,6 +3633,13 @@ class HudApp {
             const wv = Array.isArray(w.weave) ? w.weave : null;
             c.uniform(ref, 'u_weave', wv ? [wv[0], wv[1], isNum(wv[2]) ? wv[2] : 1, 0] : [0, 0, 0, 0]);
             c.uniform(ref, 'u_org', [w.x || 0, w.y || 0]);
+            // "holePoly": [[x, y], ...] screen px, up to 6 points of a convex window, clockwise (Angolo's slanted middle);
+            // "hole" stays its bounding box (the map's picture is sized and aimed by it)
+            const hp = Array.isArray(w.holePoly) ? w.holePoly.filter((q) => Array.isArray(q) && isNum(q[0]) && isNum(q[1])).slice(0, 6) : [];
+            const pts = hp.map((q) => [q[0] - (w.x || 0), q[1] - (w.y || 0)]);
+            while (pts.length && pts.length < 6) pts.push(pts[pts.length - 1]);
+            c.uniform(ref, 'u_polyOn', [pts.length >= 3 ? 1 : 0]);
+            c.uniform(ref, 'u_poly', pts.length >= 3 ? [].concat(...pts) : new Array(12).fill(0), { type: 'vec4' });
         } else if (w.type === 'box') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_fill', rgba(color(t, w.fill || 'panel')));
@@ -4371,7 +4380,8 @@ class HudApp {
             const on = this._shownNow(w), role = this._belowRole(w) || w.color || 'fg', key = on + '|' + w.icon + '|' + role + '|' + w.pic;
             if (!force && key === x.iconOn) return;
             x.iconOn = key;
-            this._blit(x, null, !on ? Buffer.alloc(w.w * w.h * 4) : w.icon === 'picture' ? paintPicture(w.pic, w.w, w.h, w.flip === true)
+            const im = x.sheet ? null : picImage(w), iw = im ? im.iw : w.w, ih = im ? im.ih : w.h;   // stored smaller: its own size
+            this._blit(x, null, !on ? Buffer.alloc(iw * ih * 4) : w.icon === 'picture' ? paintPicture(w.pic, iw, ih, w.flip === true)
                 : paintIcon(w.icon, w.w, w.h, color(this.theme, role)));
         } else if (w.type === 'badge') {
             if (!force && now - x.lastPaint < TEXT_MS) return;

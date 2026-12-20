@@ -281,7 +281,8 @@ void main() {
 `;
 
 const FILL = `// Solid fill for a cluster-render "effect" layer (GLSL ES 1.00): u_color everywhere, except a
-// see-through rounded hole u_hole (x, y, w, h px from the layer's top left; w = 0: no hole), radius u_holeR.
+// see-through rounded hole u_hole (x, y, w, h px from the layer's top left; w = 0: no hole), radius u_holeR, or the
+// convex polygon u_poly in its place (u_polyOn).
 // On the cluster, an opaque fill hides BMW's own gauges under it; the hole lets the map window show.
 precision mediump float;
 varying vec2 v_uv;
@@ -291,14 +292,30 @@ uniform vec4 u_hole;
 uniform float u_holeR;
 uniform vec4 u_weave;      // a carbon twill from screen y u_weave.x to .y (fading out toward .y), u_weave.z its strength (0: none)
 uniform vec2 u_org;        // the layer's top left on the screen, so the weave lines up across fills
+uniform vec4 u_poly[3];    // "holePoly": the hole as a convex polygon instead (up to 6 points, clockwise, layer px; the last repeated)
+uniform float u_polyOn;    // 1: cut u_poly (u_hole still says whether the hole is open)
+
+// how far p is outside the edge a -> b (negative inside); a point given twice adds no edge
+float polyEdge(vec2 p, vec2 a, vec2 b) {
+    vec2 e = b - a;
+    float l = length(e);
+    return l < 0.5 ? -1e4 : dot(p - a, vec2(e.y, -e.x)) / l;
+}
 
 void main() {
     vec2 p = vec2(v_uv.x * u_size.x, v_uv.y * u_size.y);
     float a = u_color.a;
     if (u_hole.z > 0.0) {
-        vec2 hs = u_hole.zw * 0.5;
-        vec2 q = abs(p - (u_hole.xy + hs)) - (hs - vec2(u_holeR));
-        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_holeR;
+        float d;
+        if (u_polyOn > 0.5) {
+            vec2 p0 = u_poly[0].xy, p1 = u_poly[0].zw, p2 = u_poly[1].xy, p3 = u_poly[1].zw, p4 = u_poly[2].xy, p5 = u_poly[2].zw;
+            d = max(max(max(polyEdge(p, p0, p1), polyEdge(p, p1, p2)), max(polyEdge(p, p2, p3), polyEdge(p, p3, p4))),
+                    max(polyEdge(p, p4, p5), polyEdge(p, p5, p0)));
+        } else {
+            vec2 hs = u_hole.zw * 0.5;
+            vec2 q = abs(p - (u_hole.xy + hs)) - (hs - vec2(u_holeR));
+            d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_holeR;
+        }
         a *= clamp(d + 0.5, 0.0, 1.0);
     }
     vec3 c = u_color.rgb;
