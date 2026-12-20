@@ -5385,10 +5385,13 @@ void bar(vec2 px, vec4 b, float warn, inout vec3 c, inout float al) {
     float L = b.y - b.x, u = (xs - b.x) / L;
     float e = min(min(yy, h - yy), min(xs - b.x, b.y - xs));   // px inside the bar
     float inside = clamp(e + 0.5, 0.0, 1.0);
-    // the track: dark, a faint light top edge; its red zone at the end
-    vec3 tr = mix(vec3(0.07, 0.10, 0.15), vec3(0.03, 0.05, 0.08), v);
-    tr = mix(tr, mix(vec3(0.30, 0.03, 0.06), vec3(0.18, 0.01, 0.03), v), step(u_cfg.z, u));
-    over(c, al, tr, inside * 0.92);
+    // the track: slate blue (stands out on the dark plate: the owner, Dec 20), its red zone at the end; a thin pale
+    // blue edge round it and a faint glow outside
+    vec3 tr = mix(vec3(0.17, 0.24, 0.36), vec3(0.09, 0.13, 0.21), v);
+    tr = mix(tr, mix(vec3(0.52, 0.07, 0.12), vec3(0.32, 0.03, 0.07), v), step(u_cfg.z, u));
+    over(c, al, vec3(0.20, 0.55, 1.0), exp(-max(-e, 0.0) / 2.5) * 0.35 * step(e, 0.0));
+    over(c, al, tr, inside * 0.95);
+    over(c, al, mix(vec3(0.45, 0.70, 1.0), vec3(1.0, 0.45, 0.5), step(u_cfg.z, u)), clamp(1.6 - abs(e - 0.6), 0.0, 1.0) * 0.7);
     if (b.w >= 0.0) {
         float fx = b.x + b.w * L;                           // the reading's x along the bar
         float lit = clamp(fx - xs + 0.5, 0.0, 1.0) * inside;
