@@ -3,7 +3,7 @@ previews.py - the pictures the settings page shows of each theme (shared/page.js
 
 The centre screen can't draw our themes live (they are cluster-render layers, many of them GLSL), so each
 one is shot on the bench with fixed demo values and shipped as a picture inside the app:
-apps/<app>/hud/previews/<layout>.json = { big, small[, full]: {w, h, z} } (full: the HUD's whole 800x480), z = base64 of the
+apps/<app>/hud/previews/<layout>.json = { big[, small][, full]: {w, h, z} } (no small on the panel: made from big) (full: the HUD's whole 800x480), z = base64 of the
 zlib-deflated RGBA rows (opaque). The build packs hud/ into hud.pack; previews.js inflates them.
 
     # the app's bench must be running (node bench/server.js <app>, BENCH_PORT=...)
@@ -33,7 +33,8 @@ SIGNALS = {'rpm': 4200, 'speed': 98, 'gear': 3, 'oil': 95, 'coolant': 90, 'boost
            'mediaTitle': 'Demo Song', 'mediaArtist': 'Artist Name', 'mediaElapsed': 83, 'mediaTotal': 250}
 # picture sizes in device px (the page is drawn at logical px and scaled about 1.165 on the car's screen)
 SIZES = {
-    'panel': {'src': (1920, 720), 'crop': (0, 0, 1920, 720), 'big': (616, 231), 'small': (280, 105)},
+    # the panel's small picture (280 x 105) is made from the big one on the car (shared/previews.js): disk room
+    'panel': {'src': (1920, 720), 'crop': (0, 0, 1920, 720), 'big': (616, 231)},
     # the HUD: the part seen through the windshield (shared/visible.js HUD_WINDOW 120,100 560x280) with room around it,
     # cut at the pictures' 1.6 : 1
     'hud': {'src': (800, 480), 'crop': (90, 47, 710, 433), 'big': (560, 349), 'small': (300, 187), 'full': (840, 504)},
@@ -112,7 +113,9 @@ def main():
             shot(port, sz['src'], png)
             whole = Image.open(png).convert('RGB')
             img = whole.crop(sz['crop'])
-            out[name] = {'big': pack(img, sz['big']), 'small': pack(img, sz['small'])}
+            out[name] = {'big': pack(img, sz['big'])}
+            if 'small' in sz:
+                out[name]['small'] = pack(img, sz['small'])
             if 'full' in sz:         # the whole HUD, the layout unmoved (the page's Position tab)
                 out[name]['full'] = pack(whole, sz['full'])
             print('  %s: %s' % (name, ', '.join('%s %d KB' % (k, len(v['z']) // 1024) for k, v in out[name].items())))

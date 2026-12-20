@@ -284,6 +284,19 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
     },
+    // Gara (Cluster Themes Pro, layout gara.json, tools/gen_gara.py): the owner's neon race mockup as the plate, white
+    // italic numbers, pale blue units and tyre temperatures.
+    gara: {
+        name: 'Gara',
+        fg: [248, 250, 255, 255], dim: [150, 200, 255, 255], track: [20, 40, 60, 255], arc: [30, 150, 255, 255],
+        glow: 0.9, stripe: false,
+        bar: { low: [30, 150, 255], mid: [30, 150, 255], high: [255, 26, 60], midAt: 'shift' },
+        rev: { from: [255, 26, 60], to: [255, 26, 60] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [80, 180, 255, 255], head: [248, 250, 255, 255],
+        ink: [3, 5, 9, 255], soft: [140, 210, 255, 255], label: [248, 250, 255, 255], muted: [110, 195, 255, 255],
+        times: [170, 210, 245, 255], hot: [255, 30, 50, 255], red8: [255, 30, 50, 255], cool: [200, 206, 218, 255],
+        icon: [248, 250, 255, 255], numWhite: [248, 250, 255, 255], amber: [255, 170, 30, 255],
+    },
     // Cromo (Cluster Themes Pro, layout cromo.json, tools/gen_cromo.py): five dials in polished dark chrome, a yellow needle,
     // yellow accents, white type.
     cromo: {
