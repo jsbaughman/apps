@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-20', app: 'pro', version: '1.26.1', kind: 'look',
+    themes: ['Angolo'],
+    title: 'Angolo: sits lower, top in view',
+    text: 'The whole theme moved down, so its top clears the hood and its bottom row (range and outside temperature) covers BMW\'s strip like the other themes.',
+  },
+  {
     date: '2026-12-20', app: 'pro', version: '1.26.0', kind: 'new',
     themes: ['Angolo'],
     title: 'New theme: Angolo',
