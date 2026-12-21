@@ -284,6 +284,19 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
     },
+    // Angled (Cluster Themes Pro, layout angled.json, tools/gen_angled.py): the owner's angled red tach / map mockup as the
+    // plate, white numbers.
+    angled: {
+        name: 'Angled',
+        fg: [246, 249, 255, 255], dim: [150, 200, 255, 255], track: [20, 40, 70, 255], arc: [20, 130, 250, 255],
+        glow: 0.9, stripe: false,
+        bar: { low: [20, 130, 250], mid: [20, 130, 250], high: [240, 30, 45], midAt: 'shift' },
+        rev: { from: [240, 30, 45], to: [240, 30, 45] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [40, 180, 250, 255], head: [246, 249, 255, 255],
+        ink: [3, 5, 9, 255], soft: [205, 225, 250, 255], label: [246, 249, 255, 255], muted: [110, 180, 250, 255],
+        times: [170, 210, 245, 255], hot: [245, 35, 50, 255], red8: [245, 35, 50, 255], cool: [200, 206, 218, 255],
+        icon: [246, 249, 255, 255], numWhite: [246, 249, 255, 255], amber: [255, 170, 30, 255],
+    },
     // Angolo (Cluster Themes Pro, layout angolo.json, tools/gen_angolo.py): the owner's angular blue mockup as the plate,
     // white squared numbers, pale blue units.
     angolo: {

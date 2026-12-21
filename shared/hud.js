@@ -147,7 +147,8 @@
  *             blue bar with a white mark at the reading on a dark track; "cfg" [height, slant px, the track's red zone from 0..1, 0]
  *   anband    effect layer; Angolo's speed or rev band (shaders.js anband, tools/gen_angolo.py): "mask" the band's outline (R8,
  *             this layer's size), "lvl" [the 0 mark's y, the top mark's y] (panel px), "signal" 'rpm' (0 .. 8000, every frame)
- *             or 'speed' ("max" [mph, km/h]: the top mark by the units), "red" from 0..1 (over 1 none)
+ *             or 'speed' ("max" [mph, km/h]: the top mark by the units), "red" from 0..1 (over 1 none), "lit" (Angled) the
+ *             lit part's colours [[r, g, b] at the 0 mark, just under the reading, at it] (0..255; Angolo's blue without)
  *   anlad     effect layer; Angolo's ladders (shaders.js anlad): "lads" (up to 4: { a, b (the shader's u_a, u_b), style,
  *             signal 'fuel' | 'oil' | 'tyre:FL' .., min, max, red 0..1, warn (a setting: red from it instead) }), "showWhen"
  *   anlights  effect layer; Angolo's nine shift lights (shaders.js anlights): "lights" [first centre x, y, pitch, half width,
@@ -3203,6 +3204,9 @@ class HudApp {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
             c.uniform(ref, 'u_lvl', [w.lvl[0], w.lvl[1], isNum(w.red) ? w.red : 2, -1]);
+            // "lit" (Angled): the lit part's colours [[r, g, b] at the 0 mark, just under the reading, at it], 0..255
+            const lit = Array.isArray(w.lit) && w.lit.length === 3 ? w.lit : null;
+            [0, 1, 2].forEach((i) => c.uniform(ref, 'u_lit' + i, lit ? lit[i].map((v) => v / 255).concat([1]) : [0, 0, 0, 0]));
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
         } else if (w.type === 'anlad') {
@@ -3995,7 +3999,8 @@ class HudApp {
 
     /**
      * "showWhen": "media" / "!media" (the music panel or what shows instead), "mapUp" / "!mapUp", "bcAlt" / "!bcAlt" (the BC
-     * button's other view), "a&b" both, "a|b" either ("&" binds first): empty otherwise.
+     * button's other view), "nav" / "!nav" (the nav widget shows a turn), "a&b" both, "a|b" either ("&" binds first): empty
+     * otherwise.
      */
     _shownNow(w) {
         const sw = w.showWhen;
@@ -4013,6 +4018,8 @@ class HudApp {
         if (sw === '!media') return !this._mediaOn();
         if (sw === 'mapUp') return this.setting('mapUp') === true;
         if (sw === '!mapUp') return this.setting('mapUp') !== true;
+        if (sw === 'nav') return this.navShown === true;      // the nav widget shows a turn now (Angled's turn card)
+        if (sw === '!nav') return this.navShown !== true;
         return true;
     }
 

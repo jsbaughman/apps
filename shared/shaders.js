@@ -5697,11 +5697,16 @@ const ANBAND = `// The Angolo theme's speed and rev bands (GLSL ES 1.00), tools/
 // (R8, this layer's size, the ticks left out), lit from its bottom up to the reading in blue (red from u_lvl.z up), a
 // white line with a glow at the reading. Panel px through u_org.
 // u_lvl: the 0 mark's y, the top mark's y, red from (0..1, over 1: none), the reading 0..1 (below 0: unknown).
+// u_lit0 / u_lit1 / u_lit2 (Angled's "lit"): the lit part's colour at the 0 mark, just under the reading and right at it
+// (0..1 rgb, w 1 to use them; w 0: Angolo's blue).
 precision mediump float;
 varying vec2 v_uv;
 uniform vec2 u_size;
 uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
 uniform vec4 u_lvl;
+uniform vec4 u_lit0;
+uniform vec4 u_lit1;
+uniform vec4 u_lit2;
 uniform sampler2D u_mask;
 
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
@@ -5719,6 +5724,10 @@ void main() {
         float near = exp(-max(d, 0.0) / 70.0);
         bool red = t >= u_lvl.z;
         vec3 k = red ? mix(vec3(0.50, 0.02, 0.07), vec3(0.92, 0.10, 0.16), near) : mix(vec3(0.0, 0.26, 0.62), vec3(0.04, 0.42, 0.92), near);
+        if (u_lit0.w > 0.5 && !red) {
+            float s = clamp(d / max(u_lvl.x - yl, 1.0), 0.0, 1.0);   // 0 at the reading, 1 at the 0 mark
+            k = mix(mix(u_lit1.rgb, u_lit0.rgb, s), u_lit2.rgb, exp(-max(d, 0.0) / 14.0));
+        }
         over(c, a, k, clamp(d + 0.5, 0.0, 1.0) * m * 0.96);
         // the reading: a white line across the band, glowing under it
         over(c, a, red ? vec3(1.0, 0.55, 0.6) : vec3(0.55, 0.85, 1.0), exp(-max(d - 2.0, 0.0) / 6.0) * step(0.0, d) * m * 0.45);
