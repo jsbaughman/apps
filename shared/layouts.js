@@ -55,6 +55,7 @@ const TYPES = {
     cotach: ['mask'],
     cobars: ['bars'],
     gabar: ['bars', 'cfg'],
+    twarc: ['mask', 'centre', 'knots', 'signal'],
     anband: ['mask', 'lvl'],
     anlad: ['lads'],
     anlights: ['lights'],

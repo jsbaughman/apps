@@ -5854,4 +5854,71 @@ void main() {
 }
 `;
 
-module.exports = { anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+const TWARC = `// The Gemelli theme's arcs (GLSL ES 1.00), tools/gen_gemelli.py over the owner's twin-arc mockup (the plate,
+// tools/gen_gemelli_pics.py, draws each arc's rim, ticks and numbers unlit): from the arc's start along its rim to the
+// reading a blue glow inside the rim (brighter towards the reading), and a needle at the reading: a white blade from the
+// rim inward along the rim's normal there, a blue glow round it, a bright spot where it meets the rim; red while hot.
+// How far in from the rim a pixel is comes from the R8 asset u_mask over this layer (any size): px in + 40, one level a
+// px; how far along the arc from its direction (phi, degrees, 0 straight up, + clockwise) round u_geo's centre. The
+// needle's foot on the rim and the normal there come from the layout's rim table (hud.js, by the reading's phi).
+// u_org: this layer's x, y (panel px), night 0 / 1, +1 when phi grows with the reading (else -1). u_geo: the centre x,
+// y (panel px), phi at the start, the glow's depth px. u_val: hot 0 / 1, the needle's length px (0: no reading, nothing
+// drawn), its foot's width px, phi at the reading. u_ndl: the needle's foot x, y (panel px), the inward normal there.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;
+uniform vec4 u_geo;
+uniform vec4 u_val;
+uniform vec4 u_ndl;
+uniform sampler2D u_mask;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    float L = u_val.y;
+    float m = texture2D(u_mask, v_uv).r * 255.0 - 40.0;   // px in from the rim
+    if (L < 0.5 || m < -22.0 || m > L + 20.0) { gl_FragColor = vec4(0.0); return; }
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec2 q = p - u_geo.xy;
+    float d = max(length(q), 1.0);
+    float ph = degrees(atan(q.x, -q.y));
+    float dir = u_org.w;
+    float px = radians(1.0) * d;                              // px along the arc per degree here
+    float fromStart = (ph - u_geo.z) * dir * px;              // px along the arc from the start (> 0: past it)
+    float toRead = (u_val.w - ph) * dir * px;                 // px along the arc to the reading (> 0: before it)
+    bool hot = u_val.x > 0.5;
+    vec3 blue = hot ? vec3(1.0, 0.16, 0.12) : vec3(0.05, 0.58, 1.0);
+    vec3 pale = hot ? vec3(1.0, 0.62, 0.56) : vec3(0.60, 0.90, 1.0);
+    // the lit part: a glow inside the rim (and a little outside), strongest near the reading
+    float lit = clamp(fromStart + 0.5, 0.0, 1.0) * clamp(toRead + 0.5, 0.0, 1.0);
+    if (lit > 0.0) {
+        float near = 0.45 + 0.55 * exp(-max(toRead, 0.0) / 140.0);
+        float prof = m >= 0.0 ? exp(-m / u_geo.w) : exp(m / 4.0);
+        over(c, a, blue, lit * near * prof * 0.9);
+        over(c, a, pale, lit * near * clamp(1.8 - abs(m), 0.0, 1.0) * 0.8);
+    }
+    // the needle: a blade from just outside the rim to L in along the normal, w wide at the rim tapering to a point
+    vec2 r = p - u_ndl.xy;
+    float t = dot(r, u_ndl.zw);                               // px in from the foot
+    float s = dot(r, vec2(-u_ndl.w, u_ndl.z));                // px across
+    float f = clamp(t / L, 0.0, 1.0);
+    float hw = mix(u_val.z * 0.5, 0.5, sqrt(f));
+    float ins = clamp(t + 3.5, 0.0, 1.0) * clamp(L - t + 0.5, 0.0, 1.0);
+    float dd = length(vec2(max(abs(s) - hw, 0.0), max(-t - 2.0, 0.0) + max(t - L, 0.0)));
+    over(c, a, blue, 0.65 * exp(-dd * dd / 70.0) * (1.0 - 0.5 * f));
+    over(c, a, pale, 0.95 * exp(-(s * s + t * t) / 160.0));                  // the spot on the rim
+    float blade = clamp(hw - abs(s) + 0.5, 0.0, 1.0) * ins;
+    over(c, a, mix(vec3(1.0), pale, smoothstep(0.3, 1.0, abs(s) / max(hw, 0.6))), blade);
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
