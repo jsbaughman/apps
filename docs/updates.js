@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-20', app: 'pro', version: '1.26.3', kind: 'fix',
+    themes: ['Angolo'],
+    title: 'Angolo: no stock cluster in the map view',
+    text: 'In the map view the theme\'s background no longer turns see-through, so the stock cluster stays hidden.',
+  },
+  {
     date: '2026-12-20', app: 'pro', version: '1.26.2', kind: 'fix',
     themes: ['Angolo'],
     title: 'Angolo: clean map view',
