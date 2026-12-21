@@ -295,11 +295,15 @@ uniform vec2 u_org;        // the layer's top left on the screen, so the weave l
 uniform vec4 u_poly[3];    // "holePoly": the hole as a convex polygon instead (up to 6 points, clockwise, layer px; the last repeated)
 uniform float u_polyOn;    // 1: cut u_poly (u_hole still says whether the hole is open)
 
-// how far p is outside the edge a -> b (negative inside); a point given twice adds no edge
+// how far p is outside the edge a -> b (negative inside); a point given twice adds no edge. Kept small for the car's
+// mediump floats (max ~65000): the edge is scaled down before its length (a 900 px edge squared overflowed, the
+// length came out inf, the distance NaN, and the whole fill went see-through while the map showed: Angolo 1.26.2)
 float polyEdge(vec2 p, vec2 a, vec2 b) {
-    vec2 e = b - a;
+    vec2 e = (b - a) / 64.0;
     float l = length(e);
-    return l < 0.5 ? -1e4 : dot(p - a, vec2(e.y, -e.x)) / l;
+    if (l < 0.01) return -1000.0;
+    vec2 n = vec2(e.y, -e.x) / l;
+    return dot(p - a, n);
 }
 
 void main() {
