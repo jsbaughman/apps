@@ -155,7 +155,9 @@
  *             (speed: km/h), "rim" [[phi, x, y, nx, ny], ...] (the rim's point and inward normal along phi, in the
  *             knots' order: the needle's foot), "signal" 'rpm' (thousands, every frame; "red" thousands: hot from
  *             there) | 'speed' | 'fuel' | 'coolant' | any reading, "warn" a setting (hot at or over it), "low" (hot
- *             under it), "needle" [length, foot width] px, "depth" the glow's px in: lit along the rim to the reading
+ *             under it), "needle" [length, foot width] px, "depth" the glow's px in: lit along the rim to the reading;
+ *             "color" [r, g, b] (0..1) the glow and needle's colour (default blue, white needle), "style" 'needle': no
+ *             glow, only a solid needle in "color" across the rim (the small gauges)
  *   anlad     effect layer; Angolo's ladders (shaders.js anlad): "lads" (up to 4: { a, b (the shader's u_a, u_b), style,
  *             signal 'fuel' | 'oil' | 'tyre:FL' .., min, max, red 0..1, warn (a setting: red from it instead) }), "showWhen"
  *   anlights  effect layer; Angolo's nine shift lights (shaders.js anlights): "lights" [first centre x, y, pitch, half width,
@@ -3225,6 +3227,7 @@ class HudApp {
             c.uniform(ref, 'u_geo', [w.centre[0], w.centre[1], K[0][1], w.depth || 20]);
             c.uniform(ref, 'u_val', [0, 0, 0, K[0][1]]);
             c.uniform(ref, 'u_ndl', [0, 0, 0, 1]);
+            c.uniform(ref, 'u_col', w.color ? [w.color[0], w.color[1], w.color[2], w.style === 'needle' ? 2 : 1] : [0.05, 0.58, 1, 0]);
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
         } else if (w.type === 'anlad') {

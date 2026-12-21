@@ -5864,6 +5864,8 @@ const TWARC = `// The Gemelli theme's arcs (GLSL ES 1.00), tools/gen_gemelli.py 
 // u_org: this layer's x, y (panel px), night 0 / 1, +1 when phi grows with the reading (else -1). u_geo: the centre x,
 // y (panel px), phi at the start, the glow's depth px. u_val: hot 0 / 1, the needle's length px (0: no reading, nothing
 // drawn), its foot's width px, phi at the reading. u_ndl: the needle's foot x, y (panel px), the inward normal there.
+// u_col: the colour (rgb) and the look: 0 blue glow, white needle; 1 the glow and needle in this colour (Gemelli's red
+// rev counter); 2 no glow, a solid needle in this colour across the rim (the small gauges).
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -5875,6 +5877,7 @@ uniform vec4 u_org;
 uniform vec4 u_geo;
 uniform vec4 u_val;
 uniform vec4 u_ndl;
+uniform vec4 u_col;
 uniform sampler2D u_mask;
 
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
@@ -5884,6 +5887,7 @@ void main() {
     float a = 0.0;
     float L = u_val.y;
     float m = texture2D(u_mask, v_uv).r * 255.0 - 40.0;   // px in from the rim
+    float look = u_col.w;
     if (L < 0.5 || m < -22.0 || m > L + 20.0) { gl_FragColor = vec4(0.0); return; }
     vec2 p = v_uv * u_size + u_org.xy;
     vec2 q = p - u_geo.xy;
@@ -5894,8 +5898,21 @@ void main() {
     float fromStart = (ph - u_geo.z) * dir * px;              // px along the arc from the start (> 0: past it)
     float toRead = (u_val.w - ph) * dir * px;                 // px along the arc to the reading (> 0: before it)
     bool hot = u_val.x > 0.5;
-    vec3 blue = hot ? vec3(1.0, 0.16, 0.12) : vec3(0.05, 0.58, 1.0);
-    vec3 pale = hot ? vec3(1.0, 0.62, 0.56) : vec3(0.60, 0.90, 1.0);
+    vec3 blue = hot ? vec3(1.0, 0.16, 0.12) : u_col.rgb;
+    vec3 pale = look > 0.5 && !hot ? mix(u_col.rgb, vec3(1.0), 0.45) : hot ? vec3(1.0, 0.62, 0.56) : vec3(0.60, 0.90, 1.0);
+    vec2 r = p - u_ndl.xy;
+    float t = dot(r, u_ndl.zw);                               // px in from the foot
+    float s = dot(r, vec2(-u_ndl.w, u_ndl.z));                // px across
+    if (look > 1.5) {                                         // a solid needle across the rim, no glow
+        float hw2 = u_val.z * 0.5;
+        float bar = clamp(hw2 - abs(s) + 0.5, 0.0, 1.0) * clamp(t + 7.5, 0.0, 1.0) * clamp(L - t + 0.5, 0.0, 1.0);
+        float edge = clamp(hw2 + 1.5 - abs(s), 0.0, 1.0) * clamp(t + 8.5, 0.0, 1.0) * clamp(L - t + 1.5, 0.0, 1.0);
+        over(c, a, vec3(0.0), edge * 0.6);
+        over(c, a, mix(u_col.rgb, vec3(1.0), 0.12 * (1.0 - abs(s) / max(hw2, 0.5))), bar);
+        if (u_org.z > 0.5) c *= 0.82;
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+        return;
+    }
     // the lit part: a glow inside the rim (and a little outside), strongest near the reading
     float lit = clamp(fromStart + 0.5, 0.0, 1.0) * clamp(toRead + 0.5, 0.0, 1.0);
     if (lit > 0.0) {
@@ -5905,9 +5922,6 @@ void main() {
         over(c, a, pale, lit * near * clamp(1.8 - abs(m), 0.0, 1.0) * 0.8);
     }
     // the needle: a blade from just outside the rim to L in along the normal, w wide at the rim tapering to a point
-    vec2 r = p - u_ndl.xy;
-    float t = dot(r, u_ndl.zw);                               // px in from the foot
-    float s = dot(r, vec2(-u_ndl.w, u_ndl.z));                // px across
     float f = clamp(t / L, 0.0, 1.0);
     float hw = mix(u_val.z * 0.5, 0.5, sqrt(f));
     float ins = clamp(t + 3.5, 0.0, 1.0) * clamp(L - t + 0.5, 0.0, 1.0);
@@ -5915,7 +5929,8 @@ void main() {
     over(c, a, blue, 0.65 * exp(-dd * dd / 70.0) * (1.0 - 0.5 * f));
     over(c, a, pale, 0.95 * exp(-(s * s + t * t) / 160.0));                  // the spot on the rim
     float blade = clamp(hw - abs(s) + 0.5, 0.0, 1.0) * ins;
-    over(c, a, mix(vec3(1.0), pale, smoothstep(0.3, 1.0, abs(s) / max(hw, 0.6))), blade);
+    vec3 core = look > 0.5 && !hot ? mix(pale, vec3(1.0), 0.35) : vec3(1.0);
+    over(c, a, mix(core, pale, smoothstep(0.3, 1.0, abs(s) / max(hw, 0.6))), blade);
     if (u_org.z > 0.5) c *= 0.82;
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }
