@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-21', app: 'pro', version: '1.27.0', kind: 'new',
+    themes: ['Angled'],
+    title: 'New theme: Angled',
+    text: 'A slanted red bar tach that lights up to your revs, beside a big <b>Waze map</b> with the next turn on a card (BMW nav or Apple Maps). Your speed and gear sit over the map, the speed limit sign over the gauges, with oil temperature and fuel ladders.',
+  },
+  {
     date: '2026-12-21', app: 'pro', version: '1.26.4', kind: 'look',
     themes: ['Angolo'],
     title: 'Angolo: clear of the hood',
