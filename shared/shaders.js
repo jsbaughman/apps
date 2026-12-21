@@ -5954,4 +5954,55 @@ void main() {
 }
 `;
 
-module.exports = { twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
+const TWBAR = `// The Gemelli theme's BC view bars (GLSL ES 1.00), tools/gen_gemelli.py, as the owner's reference (Dec 21: a BMW
+// cluster's water temperature and boost bars): up to two flat bars, a thin dark track, filled from the left to the
+// reading in grey brightening to white at it, the end from u_cfg.z on a red zone (red track, the fill red there), a
+// small white mark at the reading. Same uniforms as cobars (u_b: x0, x1, y0 panel px, the reading 0..1, below 0
+// unknown; u_warn: the warning levels 0..1, over 1 none: the fill red from there); u_cfg: height, 0, the red zone's
+// start 0..1 (over 1: none), 0.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_b0;
+uniform vec4 u_b1;
+uniform vec4 u_cfg;
+uniform vec4 u_warn;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void bar(vec2 px, vec4 b, float warn, inout vec3 c, inout float al) {
+    float h = u_cfg.x;
+    float yy = px.y - b.z;
+    if (b.z < -100.0 || yy < -6.0 || yy > h + 6.0) return;
+    float L = b.y - b.x, u = (px.x - b.x) / L;
+    float e = min(min(yy, h - yy), min(px.x - b.x, b.y - px.x));    // px inside the bar
+    float inside = clamp(e + 0.5, 0.0, 1.0);
+    float v = clamp(yy / h, 0.0, 1.0);
+    bool red = u >= u_cfg.z;
+    vec3 tr = red ? vec3(0.62, 0.06, 0.08) : vec3(0.20, 0.21, 0.23);
+    over(c, al, vec3(0.0), clamp(e + 2.5, 0.0, 1.0) * 0.55);        // a dark edge round it (the map under it)
+    over(c, al, tr * (1.08 - 0.25 * v), inside);
+    if (b.w >= 0.0) {
+        float fx = b.x + b.w * L;
+        float lit = clamp(fx - px.x + 0.5, 0.0, 1.0) * inside;
+        float t = clamp(u / max(b.w, 0.02), 0.0, 1.0);
+        vec3 k = mix(vec3(0.42, 0.43, 0.46), vec3(0.97, 0.98, 1.0), t * t);
+        if (red || b.w >= warn) k = mix(vec3(0.75, 0.10, 0.12), vec3(1.0, 0.30, 0.30), t);
+        over(c, al, k * (1.06 - 0.18 * v), lit);
+        float dm = abs(px.x - (fx - 1.0));
+        over(c, al, vec3(1.0), clamp(1.8 - dm, 0.0, 1.0) * clamp(min(yy + 3.0, h + 3.0 - yy) + 0.5, 0.0, 1.0));
+    }
+}
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    bar(px, u_b0, u_warn.x, c, al);
+    bar(px, u_b1, u_warn.y, c, al);
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+module.exports = { twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, robase: ROBASE, ropod: ROPOD, rogear: ROGEAR, vibase: VIBASE, vitach: VITACH };
