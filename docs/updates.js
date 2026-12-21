@@ -15,8 +15,8 @@ window.UPDATES = [
   {
     date: '2026-12-21', app: 'pro', version: '1.28.2', kind: 'look',
     themes: ['Gemelli'],
-    title: 'Gemelli: darker shade along the gauges',
-    text: 'The dark shade where the map meets the speedometer and rev counter is darker and reaches further in, so the scales stand out over the map.',
+    title: 'Gemelli: darker shade, deeper sweep',
+    text: 'The dark shade where the map meets the speedometer and rev counter is darker and reaches further in, and their grey sweep now reaches the tips of the long ticks.',
   },
   {
     date: '2026-12-21', app: 'pro', version: '1.28.1', kind: 'fix',
