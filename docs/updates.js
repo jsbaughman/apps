@@ -15,8 +15,8 @@ window.UPDATES = [
   {
     date: '2026-12-21', app: 'pro', version: '1.28.1', kind: 'fix',
     themes: ['Gemelli'],
-    title: 'Gemelli: covers the bottom strip, arrow higher',
-    text: 'The theme now covers BMW\'s bottom strip (only the gear letter shows through), and the Waze arrow sits higher in the map instead of on its bottom edge.',
+    title: 'Gemelli: covers the bottom strip, easier to read over the map',
+    text: 'The theme now covers BMW\'s bottom strip (only the gear letter shows through), the Waze arrow sits higher in the map, the speed and tyre pressures sit on see-through dark panels, and the dark shade round the map reaches further in.',
   },
   {
     date: '2026-12-21', app: 'pro', version: '1.28.0', kind: 'new',
