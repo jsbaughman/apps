@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-21', app: 'pro', version: '1.28.1', kind: 'fix',
+    themes: ['Gemelli'],
+    title: 'Gemelli: covers the bottom strip, arrow higher',
+    text: 'The theme now covers BMW\'s bottom strip (only the gear letter shows through), and the Waze arrow sits higher in the map instead of on its bottom edge.',
+  },
+  {
     date: '2026-12-21', app: 'pro', version: '1.28.0', kind: 'new',
     themes: ['Gemelli'],
     title: 'New theme: Gemelli',
