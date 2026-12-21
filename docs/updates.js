@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-21', app: 'pro', version: '1.28.2', kind: 'look',
+    themes: ['Gemelli'],
+    title: 'Gemelli: darker shade along the gauges',
+    text: 'The dark shade where the map meets the speedometer and rev counter is darker and reaches further in, so the scales stand out over the map.',
+  },
+  {
     date: '2026-12-21', app: 'pro', version: '1.28.1', kind: 'fix',
     themes: ['Gemelli'],
     title: 'Gemelli: covers the bottom strip, easier to read over the map',
