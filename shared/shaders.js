@@ -5866,7 +5866,8 @@ const TWARC = `// The Gemelli theme's arcs (GLSL ES 1.00), tools/gen_gemelli.py 
 // y (panel px), phi at the start, the glow's depth px. u_val: hot 0 / 1, the needle's length px (0: no reading, nothing
 // drawn), its foot's width px, phi at the reading. u_ndl: the needle's foot x, y (panel px), the inward normal there.
 // u_col: the colour (rgb) and the look: 0 blue glow, white needle; 1 the glow and needle in this colour (Gemelli's red
-// rev counter); 2 no glow, a solid needle in this colour across the rim (the small gauges). Under the arc's ticks
+// rev counter); 2 no glow, a solid needle in this colour across the rim. u_ndc: when its w is 1, the needle is a
+// solid bar of its colour (rgb) across the rim instead of the blade (Gemelli Dec 21: red bars, grey sweeps). Under the arc's ticks
 // (the plate's rim pieces lie over this layer) it also draws the arc's static parts: u_shd the dark shade over the
 // map's edge (px deep, alpha at the rim) and the red zone fill's px deep; u_red the red zone's phi (fading in from,
 // full from, the arc's end) and 1 when there is one.
@@ -5882,6 +5883,7 @@ uniform vec4 u_geo;
 uniform vec4 u_val;
 uniform vec4 u_ndl;
 uniform vec4 u_col;
+uniform vec4 u_ndc;
 uniform vec4 u_red;
 uniform vec4 u_shd;
 uniform sampler2D u_mask;
@@ -5938,6 +5940,16 @@ void main() {
                               : exp(m / 3.0);
         over(c, a, blue, lit * near * prof * 0.88);
         over(c, a, pale, lit * near * clamp(1.8 - abs(m), 0.0, 1.0) * 0.8);
+    }
+    if (u_ndc.w > 0.5) {                                      // a solid bar across the rim
+        float hw2 = u_val.z * 0.5;
+        float bar = clamp(hw2 - abs(s) + 0.5, 0.0, 1.0) * clamp(t + 7.5, 0.0, 1.0) * clamp(L - t + 0.5, 0.0, 1.0);
+        float edge = clamp(hw2 + 1.5 - abs(s), 0.0, 1.0) * clamp(t + 8.5, 0.0, 1.0) * clamp(L - t + 1.5, 0.0, 1.0);
+        over(c, a, vec3(0.0), edge * 0.6);
+        over(c, a, mix(u_ndc.rgb, vec3(1.0), 0.12 * (1.0 - abs(s) / max(hw2, 0.5))), bar);
+        if (u_org.z > 0.5) c *= 0.82;
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+        return;
     }
     // the needle: a blade from just outside the rim to L in along the normal, w wide at the rim tapering to a point
     float f = clamp(t / L, 0.0, 1.0);

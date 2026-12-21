@@ -160,7 +160,7 @@
  *             there) | 'speed' | 'fuel' | 'coolant' | any reading, "warn" a setting (hot at or over it), "low" (hot
  *             under it), "needle" [length, foot width] px, "depth" the glow's px in: lit along the rim to the reading;
  *             "color" [r, g, b] (0..1) the glow and needle's colour (default blue, white needle), "style" 'needle': no
- *             glow, only a solid needle in "color" across the rim (the small gauges); "shade" [px deep, alpha at the
+ *             glow, only a solid needle in "color" across the rim; "needleColor" [r, g, b] the needle a solid bar of it; "shade" [px deep, alpha at the
  *             rim, red fill px deep] a dark shade over the map's edge, "redZone" [phi fading in from, full from, the
  *             arc's end] its red zone fill (the plate's ticks lie over this layer)
  *   anlad     effect layer; Angolo's ladders (shaders.js anlad): "lads" (up to 4: { a, b (the shader's u_a, u_b), style,
@@ -3235,6 +3235,7 @@ class HudApp {
             c.uniform(ref, 'u_ndl', [0, 0, 0, 1]);
             c.uniform(ref, 'u_shd', w.shade ? [w.shade[0], w.shade[1], w.shade[2] || 48, 0] : [0, 0, 1, 0]);
             c.uniform(ref, 'u_red', w.redZone ? [w.redZone[0], w.redZone[1], w.redZone[2], 1] : [0, 1, 1, 0]);
+            c.uniform(ref, 'u_ndc', w.needleColor ? [w.needleColor[0], w.needleColor[1], w.needleColor[2], 1] : [1, 1, 1, 0]);
             c.uniform(ref, 'u_col', w.color ? [w.color[0], w.color[1], w.color[2], w.style === 'needle' ? 2 : 1] : [0.05, 0.58, 1, 0]);
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
