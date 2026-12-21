@@ -5858,6 +5858,7 @@ const TWARC = `// The Gemelli theme's arcs (GLSL ES 1.00), tools/gen_gemelli.py 
 // tools/gen_gemelli_pics.py, draws each arc's rim, ticks and numbers unlit): from the arc's start along its rim to the
 // reading a blue glow inside the rim (brighter towards the reading), and a needle at the reading: a white blade from the
 // rim inward along the rim's normal there, a blue glow round it, a bright spot where it meets the rim; red while hot.
+// The lit part is a solid band as deep as the ticks (u_geo.w), even along the arc (the owner's Dec 21 ask).
 // How far in from the rim a pixel is comes from the R8 asset u_mask over this layer (any size): px in + 40, one level a
 // px; how far along the arc from its direction (phi, degrees, 0 straight up, + clockwise) round u_geo's centre. The
 // needle's foot on the rim and the normal there come from the layout's rim table (hud.js, by the reading's phi).
@@ -5865,7 +5866,10 @@ const TWARC = `// The Gemelli theme's arcs (GLSL ES 1.00), tools/gen_gemelli.py 
 // y (panel px), phi at the start, the glow's depth px. u_val: hot 0 / 1, the needle's length px (0: no reading, nothing
 // drawn), its foot's width px, phi at the reading. u_ndl: the needle's foot x, y (panel px), the inward normal there.
 // u_col: the colour (rgb) and the look: 0 blue glow, white needle; 1 the glow and needle in this colour (Gemelli's red
-// rev counter); 2 no glow, a solid needle in this colour across the rim (the small gauges).
+// rev counter); 2 no glow, a solid needle in this colour across the rim (the small gauges). Under the arc's ticks
+// (the plate's rim pieces lie over this layer) it also draws the arc's static parts: u_shd the dark shade over the
+// map's edge (px deep, alpha at the rim) and the red zone fill's px deep; u_red the red zone's phi (fading in from,
+// full from, the arc's end) and 1 when there is one.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -5878,6 +5882,8 @@ uniform vec4 u_geo;
 uniform vec4 u_val;
 uniform vec4 u_ndl;
 uniform vec4 u_col;
+uniform vec4 u_red;
+uniform vec4 u_shd;
 uniform sampler2D u_mask;
 
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
@@ -5888,12 +5894,22 @@ void main() {
     float L = u_val.y;
     float m = texture2D(u_mask, v_uv).r * 255.0 - 40.0;   // px in from the rim
     float look = u_col.w;
-    if (L < 0.5 || m < -22.0 || m > L + 20.0) { gl_FragColor = vec4(0.0); return; }
+    if (m < -22.0 || m > max(L + 20.0, u_shd.x)) { gl_FragColor = vec4(0.0); return; }
     vec2 p = v_uv * u_size + u_org.xy;
     vec2 q = p - u_geo.xy;
     float d = max(length(q), 1.0);
     float ph = degrees(atan(q.x, -q.y));
     float dir = u_org.w;
+    if (m >= 0.0 && u_shd.y > 0.0) {                          // the shade over the map's edge
+        over(c, a, vec3(0.008, 0.024, 0.047), u_shd.y * pow(clamp(1.0 - m / u_shd.x, 0.0, 1.0), 1.6));
+        if (u_red.w > 0.5) {                                  // the red zone
+            float z = pow(clamp((ph - u_red.x) / (u_red.y - u_red.x), 0.0, 1.0), 1.5);
+            z *= step(0.0, (u_red.z - ph) / (u_red.z - u_red.y) + 0.02);
+            over(c, a, vec3(0.725, 0.03, 0.07), z * pow(clamp(1.0 - m / u_shd.z, 0.0, 1.0), 0.8) * 0.9);
+            over(c, a, vec3(1.0, 0.16, 0.16), z * exp(-m / 7.0) * 0.35);
+        }
+    }
+    if (L < 0.5) { gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0)); return; }
     float px = radians(1.0) * d;                              // px along the arc per degree here
     float fromStart = (ph - u_geo.z) * dir * px;              // px along the arc from the start (> 0: past it)
     float toRead = (u_val.w - ph) * dir * px;                 // px along the arc to the reading (> 0: before it)
@@ -5916,9 +5932,11 @@ void main() {
     // the lit part: a glow inside the rim (and a little outside), strongest near the reading
     float lit = clamp(fromStart + 0.5, 0.0, 1.0) * clamp(toRead + 0.5, 0.0, 1.0);
     if (lit > 0.0) {
-        float near = 0.45 + 0.55 * exp(-max(toRead, 0.0) / 140.0);
-        float prof = m >= 0.0 ? exp(-m / u_geo.w) : exp(m / 4.0);
-        over(c, a, blue, lit * near * prof * 0.9);
+        // a solid band the ticks' depth (u_geo.w), even all the way round, a little brighter near the reading
+        float near = 0.85 + 0.15 * exp(-max(toRead, 0.0) / 60.0);
+        float prof = m >= 0.0 ? (1.0 - smoothstep(u_geo.w * 0.55, u_geo.w, m)) * (0.78 + 0.22 * exp(-m / 6.0))
+                              : exp(m / 3.0);
+        over(c, a, blue, lit * near * prof * 0.88);
         over(c, a, pale, lit * near * clamp(1.8 - abs(m), 0.0, 1.0) * 0.8);
     }
     // the needle: a blade from just outside the rim to L in along the normal, w wide at the rim tapering to a point
