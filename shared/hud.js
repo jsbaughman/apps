@@ -11,7 +11,9 @@
  * "panel" (1920x720, the whole instrument cluster, drawn over BMW's own gauges).
  * config.statusName names it on the status row ("HUD", "Cluster").
  * Which layout: with the "byMode" setting on and the car's drive mode known (FES
- * statusFESVehicleDynamicSwitchHMI), the "inComfort" / "inSport" / "inEco" setting; otherwise "hudLayout".
+ * statusFESVehicleDynamicSwitchHMI), the "inComfort" / "inSport" / "inSportPlus" / "inEco" setting; otherwise
+ * "hudLayout". "inSportPlus" is optional (an app without it shows its Sport layout in Sport Plus) and starts on
+ * "same", the Sport layout.
  * The layout name "off" draws nothing, so BMW's own HUD or cluster shows (and the other app can have the
  * shared scene: cluster-render never shows the HUD and the cluster panel at once). The two apps tell each other
  * what they show (screen.js): when the driver gives the screen to the other one (page.js asks first), this one
@@ -515,7 +517,7 @@ function cachedText(w, h, s, o) {
 }
 // settings that always rebuild (they pick another layout, change the theme's colours or what is placed where); every
 // other setting first tries _softSwitch, which swaps text in the layers already on the cluster
-const HARD_KEYS = ['hudLayout', 'byMode', 'inComfort', 'inSport', 'inEco', 'keepStrip', 'holiday', 'nightDim', 'redline', 'demo', 'mapInTheme', 'circuitMap', 'vetroRev', 'vetroBright', 'vetroRight', 'vetroCamTach', 'showBoost', 'vetroHv', 'gialloRight', 'gialloFace', 'gialloLeft', 'viaggioFace'];
+const HARD_KEYS = ['hudLayout', 'byMode', 'inComfort', 'inSport', 'inSportPlus', 'inEco', 'keepStrip', 'holiday', 'nightDim', 'redline', 'demo', 'mapInTheme', 'circuitMap', 'vetroRev', 'vetroBright', 'vetroRight', 'vetroCamTach', 'showBoost', 'vetroHv', 'gialloRight', 'gialloFace', 'gialloLeft', 'viaggioFace'];
 // (0.17.4: "Leave BMW's bottom strip clear" is gone. Since 0.17.0 every cluster theme ends above BMW's strip anyway;
 // its squeeze to 662 / 720 only lifted the theme off the bottoms of BMW's own gauges, car photo Nov 14 2026.)
 // settings that only change what a text shows (the next tick paints it), no rebuild
@@ -874,7 +876,7 @@ class HudApp {
         }
         ctx.settings.onChange((key) => {
             // a theme or layout picked anywhere (the page asks first, the kit's All settings list doesn't): no longer stepping aside
-            if (['hudLayout', 'inComfort', 'inSport', 'inEco', 'byMode'].indexOf(key) >= 0 && this.screen.yielded) this.screen.release();
+            if (['hudLayout', 'inComfort', 'inSport', 'inSportPlus', 'inEco', 'byMode'].indexOf(key) >= 0 && this.screen.yielded) this.screen.release();
             if (PLACE_KEYS.indexOf(key) >= 0) this._guard('place', () => this._place());
             else if (LIVE_KEYS.indexOf(key) >= 0) this.widgets.forEach((x) => { x.last = null; });
             else if (LOOK_KEYS.indexOf(key) >= 0) this.widgets.forEach((x) => { if (!x.sheet && (/^[clgar]dash$/.test(x.w.type) || x.w.type === 'gibase')) this._dashLook(x); });
@@ -1697,12 +1699,22 @@ class HudApp {
     }
     /** The layout the driver picked for now, before anything that makes us step aside. */
     _chosenName() {
-        if (this.setting('byMode') === true && this.driveMode && MODE_KEY[this.driveMode]) {
-            const v = this.setting(MODE_KEY[this.driveMode]);
-            if (v) return v;
-        }
-        return this.setting('hudLayout');
+        const key = this.setting('byMode') === true ? this.modeKey() : null;
+        const v = key && this.modeLayout(key);
+        return v || this.setting('hudLayout');
     }
+    /** The setting that holds the layout for the drive mode the car is in, null before the car has said. */
+    modeKey() {
+        if (this.driveMode === 'sport' && this.driveVariant === 'plus' && this.ctx.settings.item('inSportPlus')) return 'inSportPlus';
+        return MODE_KEY[this.driveMode] || null;
+    }
+    /** A drive mode setting's layout, with Sport Plus's "same" (Same as Sport) followed to Sport's. */
+    modeLayout(key) {
+        const v = this.setting(key);
+        return key === 'inSportPlus' && v === 'same' ? this.setting('inSport') : v;
+    }
+    /** Whether this car has ever been in Eco Pro (kept): M cars have none, so the page leaves its row out until then. */
+    ecoSeen() { return this.ctx.settings.get('_ecoSeen') === 1; }
 
     /**
      * Another kit app (Redline) holding the HUD: step aside while its claim is fresh, come back when it lets go.
@@ -1824,7 +1836,7 @@ class HudApp {
         if (this.problem) return this.label + ': ' + this.problem;
         const byMode = this.setting('byMode') === true;
         const mode = byMode ? (this.driveRaw ? ' (drive mode not recognised: the car sends ' + this.driveRaw + ')'
-            : this.driveMode ? ' (' + MODE_NAME[this.driveMode] + ')' : ' (drive mode not seen yet)') : '';
+            : this.driveMode ? ' (' + this._modeName() + ')' : ' (drive mode not seen yet)') : '';
         const what = this.target === 'panel' ? 'cluster' : 'HUD';
         if (this.activeName === 'off' && this.vehHeld) return this.label + ' paused: the car is off or switching on / off (vehicle state ' + this.vstate.text() + '); it comes back when the car is on';
         if (this.activeName === 'off' && this.claimBy) return this.label + ' off: ' + this.claimBy.charAt(0).toUpperCase() + this.claimBy.slice(1) + ' has the HUD; it comes back when that app lets go';
@@ -1859,12 +1871,16 @@ class HudApp {
      * (FES HMI switch, MDrive's engine mode, FES engine display, FES sport display 2) for a driver to photograph in each
      * mode. Fields that change all the time while driving (boost, power, torque) are left out. Never throws.
      */
+    /** The drive mode as the status line names it. */
+    _modeName() { return this.driveMode === 'sport' && this.driveVariant === 'plus' ? 'Sport Plus' : MODE_NAME[this.driveMode]; }
+
     /** A drive mode from the car (FES, or M Drive on M cars): the layout for it, or the status line. */
     _driveMode(m, variant, raw) {
         if (this.demoKeep) { this.demoKeep.mode = m; this.demoKeep.variant = variant; return; }   // the demo show has the mode; kept for after
         if (m === this.driveMode && variant === this.driveVariant) return;
         this.log.info('drive mode ' + MODE_NAME[m] + (variant ? ' ' + variant : '') + ' (' + raw + ')');
         this.driveMode = m; this.driveVariant = variant;
+        if (m === 'eco' && !this.ecoSeen()) this.ctx.settings.set('_ecoSeen', 1);
         if (this._layoutName() !== this.activeName) this._rebuild();
         else if (this.mapLayout && this.setting('mapUp') !== this.mapShown) { if (this.mapLive) this._mapLive(); else this._rebuild(); }   // "mapNotIn"
         else this._status();

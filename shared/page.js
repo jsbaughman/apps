@@ -37,8 +37,7 @@ const RAIL = { x: 16, y: 54, w: 252, h: 66, gap: 8 };
 const RAIL7 = { x: 16, y: 54, w: 252, h: 58, gap: 6 };     // seven tabs or more: a little shorter, so they fit
 const CX = 300, CR = 1584, CW = CR - CX;
 const LOOK_PER = 8;                 // Themes tab: theme cards a page (two rows of four)
-const MODES = [['inComfort', 'Comfort'], ['inSport', 'Sport'], ['inEco', 'Eco Pro']];
-const MODE_KEY = { comfort: 'inComfort', sport: 'inSport', eco: 'inEco' };
+const MODES = [['inComfort', 'Comfort'], ['inSport', 'Sport'], ['inSportPlus', 'Sport Plus'], ['inEco', 'Eco Pro']];
 const TAB = {
     look: { icon: 'screen' },
     readouts: { name: 'Readouts', icon: 'lines' },
@@ -98,7 +97,12 @@ class Page {
         return o ? o[1] : String(v);
     }
     /** a layout's short name: "Off (BMW's own cluster)" -> "BMW's own" */
-    layoutName(v) { return v === 'off' ? "BMW's own" : this.optLabel('hudLayout', v); }
+    layoutName(v) { return v === 'off' ? "BMW's own" : v === 'same' ? 'Same as Sport' : this.optLabel('hudLayout', v); }
+    /** the drive modes to offer: an app with a Sport Plus setting lists Eco Pro only once the car has been in it (M cars have none) */
+    modes() {
+        const plus = !!this.item('inSportPlus');
+        return MODES.filter((m) => (m[0] === 'inSportPlus' ? plus : m[0] === 'inEco' ? !plus || this.hud.ecoSeen() : true));
+    }
     valueText(k) {
         const s = this.item(k), v = this.get(k);
         if (!s) return '';
@@ -119,8 +123,8 @@ class Page {
      * the screen (the other app steps aside), Cancel changes nothing. Any pick here ends our own stepping aside.
      */
     chooseLayout(key, v) {
-        const scr = this.hud.screen;
-        if (v === 'off' || !scr || !scr.otherOn()) {
+        const scr = this.hud.screen, shows = v === 'same' ? this.get('inSport') : v;     // Sport Plus's "Same as Sport"
+        if (shows === 'off' || !scr || !scr.otherOn()) {
             if (scr) scr.release();
             this.set(key, v);
             return;
@@ -129,8 +133,8 @@ class Page {
         this.confirm = {
             title: scr.otherName + ' is on',
             lines: cluster
-                ? ['A cluster theme and the HUD can\'t show at the same time.', 'Turn HUD Widgets off so ' + this.layoutName(v) + ' shows?']
-                : ['The HUD and a cluster theme can\'t show at the same time.', 'Turn the cluster theme off so ' + this.layoutName(v) + ' shows?'],
+                ? ['A cluster theme and the HUD can\'t show at the same time.', 'Turn HUD Widgets off so ' + this.layoutName(shows) + ' shows?']
+                : ['The HUD and a cluster theme can\'t show at the same time.', 'Turn the cluster theme off so ' + this.layoutName(shows) + ' shows?'],
             yes: cluster ? 'Turn HUD off' : 'Turn theme off',
             run: () => { scr.claim(); this.set(key, v); },
         };
@@ -144,8 +148,7 @@ class Page {
 
     /** the key a tap on a theme sets: the drive mode's own while it changes with the drive mode */
     lookKey() {
-        const m = this.hud.driveMode;
-        return this.get('byMode') === true && MODE_KEY[m] ? MODE_KEY[m] : 'hudLayout';
+        return (this.get('byMode') === true && this.hud.modeKey()) || 'hudLayout';
     }
 
     /* ---------- drawing ---------- */
@@ -255,8 +258,8 @@ class Page {
         cv.text(this.yieldNote() || this.tag(shown), rx, py + 58, 17, this.yieldNote() ? '#e0a340' : C.dim, { literal: true });
         const y = this.toggleRow(cv, rx, py + 72, rw, 'Change with the drive mode', 'byMode', 46);
         if (this.get('byMode') === true) {
-            const now = MODE_KEY[this.hud.driveMode], cw = (rw - 24) / 3;
-            MODES.forEach((m, i) => this.modeCell(cv, rx + i * (cw + 12), y, cw, m[1] + (m[0] === now ? '  ·  now' : ''), m[0]));
+            const modes = this.modes(), now = this.hud.modeKey(), cw = (rw - 12 * (modes.length - 1)) / modes.length;
+            modes.forEach((m, i) => this.modeCell(cv, rx + i * (cw + 12), y, cw, m[1] + (m[0] === now ? '  ·  now' : ''), m[0]));
         } else this.pickRow(cv, rx, y, rw, 'Theme', 'hudLayout', (v) => this.layoutName(v), 52);
         // the gallery: LOOK_PER themes a page, four across in two rows (a tap shows that theme, in the drive mode the car
         // is in when it changes with it). More than a page: an arrow each side turns the page (round, so one arrow pages
@@ -305,7 +308,7 @@ class Page {
         const h = 52;
         glass(cv, x, y, w, h, false);
         cv.text(name, x + 14, y + 20, 14, C.dim, { literal: true });
-        cv.text(this.layoutName(this.get(key)), x + 14, y + 42, 18, C.blueHi, { font: 'bold', literal: true });
+        cv.text(fit(cv, this.layoutName(this.get(key)), 18, w - 44, { font: 'bold', literal: true }), x + 14, y + 42, 18, C.blueHi, { font: 'bold', literal: true });
         chevron(cv, x + w - 18, y + h / 2, C.dim);
         cv.target(x, y, w, h, () => { this.picker = { key, title: name, fmt: (v) => this.layoutName(v) }; this.kick(); }, 'set:' + key, 14);
     }
@@ -332,7 +335,7 @@ class Page {
             }
             cv.target(x, y, cw, ih + 20, () => this.chooseLayout(this.lookKey(), v), 'look:' + v, 16);
             let cx = x + 12;
-            MODES.forEach((m) => {
+            this.modes().forEach((m) => {
                 const lit = this.get(m[0]) === v;
                 cx += miniChip(cv, cx, ty + 12, m[1], lit, () => this.chooseLayout(m[0], lit ? 'off' : v), 'mode:' + v + ':' + m[0]) + 6;
             });
@@ -813,7 +816,7 @@ class Page {
 }
 
 /* ---------- small pieces ---------- */
-const LOOK_KEYS = ['hudLayout', 'inComfort', 'inSport', 'inEco'];
+const LOOK_KEYS = ['hudLayout', 'inComfort', 'inSport', 'inSportPlus', 'inEco'];
 const WARN_KEYS = ['warnOil', 'warnCoolant', 'warnBoost', 'warnIntake', 'warnOilP'];
 /** A warning limit as the page shows it, in the display units: "266 °F", "1.2 bar", "Off". */
 function warnText(k, v, us) {

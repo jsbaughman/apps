@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-22', app: 'pro', version: '1.32.0', kind: 'feature',
+    themes: ['Gara'],
+    title: 'Sport Plus gets its own theme',
+    text: 'With "Change with the drive mode" on, Sport Plus now has its own pick in the Themes tab, next to Comfort and Sport. It starts on Same as Sport, so nothing changes until you pick one. Eco Pro shows in the list once your car has been in Eco Pro, and keeps the theme you gave it.',
+  },
+  {
     date: '2026-12-22', app: 'pro', version: '1.31.1', kind: 'fix',
     themes: ['Fiamma', 'Veloce'],
     title: 'Fiamma and Veloce: the map shows',
