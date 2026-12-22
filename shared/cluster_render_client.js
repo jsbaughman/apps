@@ -126,6 +126,7 @@ class ClusterRender extends EventEmitter {
         this.targets = '';
         this.hostLayers = false;   /* the service takes a host from layers (hello host_layers 1) */
         this.hostHide = false;     /* and a hidden one (hello host_hide 1) */
+        this.hostLayout = false;   /* and one that names a map layout (hello host_layout 1) */
         this.hosts = new Map();      /* 'into target' -> host message, sent again after each hello */
     }
 
@@ -214,7 +215,8 @@ class ClusterRender extends EventEmitter {
             this.targets = ev.targets;
             this.hostLayers = ev.host_layers === 1;
             this.hostHide = ev.host_hide === 1;
-            if (this.hostLayers) this.hosts.forEach((m) => { if (!m.hide || this.hostHide) this._send(m); });
+            this.hostLayout = ev.host_layout === 1;
+            if (this.hostLayers) this.hosts.forEach((m) => this._sendHost(m));
             this.ready = true;
             this.backoff = 0;
             this._pump();
@@ -571,7 +573,9 @@ class ClusterRender extends EventEmitter {
      * Host another target (the Waze map, "map") in this client's layers on
      * `into` (PROTOCOL.md "Hosting from layers"): opts { x, y, w, h } the
      * rect on `into`, src_x/src_y/src_w/src_h the part of the target shown
-     * (all four or none), shown (default 1). Kept and sent again after each
+     * (all four or none), shown (default 1), layout '<app id>/<name>' the
+     * map layout wanted (PROTOCOL.md "The host's layout"; without one that
+     * is served, the src_* part of the standard map is shown). Kept and sent again after each
      * hello; only to a service with host_layers (an older one waits).
      */
     host(into, target, opts) {
@@ -582,8 +586,16 @@ class ClusterRender extends EventEmitter {
          * no frames (PROTOCOL.md "Hidden"). Only to a service with host_hide: an older one would put the picture
          * back on its own target, as with no host at all, so it is sent nothing. */
         if (opts.hide && !m.shown) m.hide = 1;
+        if (opts.layout) m.layout = opts.layout;
         this.hosts.set(into + ' ' + target, m);
-        if (this.ready && this.hostLayers && (!m.hide || this.hostHide)) this._send(m);
+        if (this.ready && this.hostLayers) this._sendHost(m);
+    }
+
+    /* A kept host message, as this service takes it (hostHide, hostLayout). */
+    _sendHost(m) {
+        if (m.hide && !this.hostHide) return;
+        if (m.layout && !this.hostLayout) { m = Object.assign({}, m); delete m.layout; }
+        this._send(m);
     }
 
     /* End this client's host of `target` on `into` (sent even when none is kept). */

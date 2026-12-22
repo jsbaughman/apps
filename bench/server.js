@@ -231,7 +231,7 @@ const renderServer = net.createServer((sock) => {
             st.app = m.app || '?';
             if (m.proto !== 1) bad('hello proto ' + m.proto + ', service speaks 1');
             log('info', 'renderer: hello from ' + st.app + ' (proto ' + m.proto + ')');
-            writeEv(sock, { ev: 'hello', backend: 'bench', targets: Object.keys(TARGETS).join(','), host_layers: 1 });
+            writeEv(sock, { ev: 'hello', backend: 'bench', targets: Object.keys(TARGETS).join(','), host_layers: 1, host_layout: 1 });
             return;
         }
         if (!st.hello) return bad(m.op + ' before hello');
@@ -365,7 +365,7 @@ const renderServer = net.createServer((sock) => {
                     return;
                 }
                 log('info', 'renderer: ' + st.app + ' hosts ' + m.target + ' on ' + m.into + ' at ' + [m.x, m.y, m.w, m.h].join(',') +
-                    (m.src_w !== undefined ? ', part ' + [m.src_x, m.src_y, m.src_w, m.src_h].join(',') : '') + (m.shown === 0 ? ' (not shown)' : ''));
+                    (m.src_w !== undefined ? ', part ' + [m.src_x, m.src_y, m.src_w, m.src_h].join(',') : '') + (m.layout ? ', map layout ' + m.layout : '') + (m.shown === 0 ? ' (not shown)' : ''));
                 writeEv(sock, { ev: 'hosting', target: m.target, into: m.into, state: m.shown === 0 ? 'waiting' : 'live', reason: m.shown === 0 ? 'it shows the target nowhere (shown 0)' : '', by: '' });
                 return;
             }

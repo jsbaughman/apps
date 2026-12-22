@@ -397,6 +397,32 @@ def build_start_widget(spec, app_id, icon_src, out, pkg_out=None):
     return {'component': comp, 'layout': ui['containers']['500']['components'][str(WIDGET_COMPONENT_ID)]['cells']['Widget']['value']}
 
 
+def map_layouts(app_id):
+    """The map layouts the app's cluster layouts ask for: "mapLayout" { name, w, h, safe { w, h, x, y } } of a widget
+    with a map window (hud/layouts/*.json). Checked by waze-on-cluster's rules (its README "Map layouts"), as a layout
+    that breaks one is refused on the car without a word on the cluster."""
+    out = {}
+    folder = os.path.join(APPS, app_id, 'hud', 'layouts')
+    for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if not f.endswith('.json'):
+            continue
+        for w in json.load(open(os.path.join(folder, f), encoding='utf-8')).get('widgets', []):
+            m = w.get('mapLayout')
+            if not m:
+                continue
+            s = m['safe']
+            ok = (re.match(r'^[a-z0-9][a-z0-9_-]{0,31}$', m['name'])
+                  and all(type(v) is int for v in (m['w'], m['h'], s['w'], s['h'], s['x'], s['y']))
+                  and 64 <= m['w'] <= 1920 and m['w'] % 4 == 0 and 32 <= m['h'] <= 720 and m['h'] % 2 == 0
+                  and s['w'] >= 8 and s['h'] >= 16 and s['x'] >= 0 and s['y'] >= 0
+                  and s['x'] + s['w'] <= m['w'] and s['y'] + s['h'] <= m['h'])
+            if not ok:
+                raise SystemExit('%s: %s: mapLayout %s breaks waze-on-cluster\'s rules' % (app_id, f, json.dumps(m)))
+            if out.setdefault(m['name'], m) != m:
+                raise SystemExit('%s: %s: mapLayout "%s" is given twice, differently' % (app_id, f, m['name']))
+    return [out[k] for k in sorted(out)]
+
+
 def build(app_id, language='en'):
     spec = json.load(open(os.path.join(APPS, app_id, 'app.json'), encoding='utf-8'))
     spec = localize_spec(spec, language)
@@ -435,6 +461,11 @@ def build(app_id, language='en'):
     # writes its lease to data/uplink.json (robertnisipeanu/mgu-store docs/PUBLISHING.md, native/mgu-uplink/README.md)
     if spec.get('internet'):
         pkg['mguInternet'] = True
+    # the cluster map's layouts of the app's own, read by waze-on-cluster from beside package.json
+    lays = map_layouts(app_id)
+    if lays:
+        json.dump({'version': 1, 'layouts': lays},
+                  open(os.path.join(src, 'cluster-map-layouts.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     json.dump(pkg, open(os.path.join(src, 'package.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     json.dump(manifest, open(os.path.join(src, 'manifest.json'), 'w', encoding='utf-8', newline='\n'), indent=2)
     shutil.copy(os.path.join(KIT, 'platform', 'permissions.json'), os.path.join(src, 'permissions.json'))

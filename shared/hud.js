@@ -1301,6 +1301,10 @@ class HudApp {
             const ax = Array.isArray(w.holeAim) ? w.holeAim[0] : 0.5, ay = Array.isArray(w.holeAim) ? w.holeAim[1] : 0.5;
             let sw = Math.min(MW / 2 / Math.max(ax, 1 - ax), MH / 2 / Math.max(ay, 1 - ay) * a), sh = sw / a;
             m = { x: h[0], y: h[1], w: h[2], h: h[3], src_x: MW / 2 - ax * sw, src_y: MH / 2 - ay * sh, src_w: sw, src_h: sh };
+            // "mapLayout" { name, w, h, safe }: the phone draws the map at that size for this window, not cut from the
+            // 1088x480 one (kit/tools/build.py declares it to waze-on-cluster 0.18+; cluster-render 0.10+). Until the
+            // phone has it (its next connection), or with older ones, the part above is shown as before
+            if (w.mapLayout) m.layout = this.ctx.spec.id + '/' + w.mapLayout.name;
         }
         // not wanted in the theme (the setting off, or a theme without a map window) while our layers cover the cluster:
         // a hidden host (cluster-render 0.8.14+), so Waze's map is shown nowhere and sends no frames. Without it the map
@@ -1324,6 +1328,7 @@ class HudApp {
         if (hidden) { this.mapHiddenCi = hci; this.log.info('map: Waze\'s map hidden while the theme covers the cluster'); return; }
         this.mapHiddenCi = -1;
         this.log.info('map: hosting Waze\'s map at ' + [m.x, m.y, m.w, m.h].join(',') + ' on connection ' + (ci + 1)
+            + (m.layout ? ', map layout ' + m.layout + (c.ready && !c.hostLayout ? ' (this cluster-render has no map layouts: the standard map)' : '') : '')
             + (c.ready && !c.hostLayers ? ' (this cluster-render can\'t host: it needs a release after 0.8.1)' : ''));
         this._mapNote();
     }
