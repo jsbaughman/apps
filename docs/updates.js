@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-21', app: 'pro', version: '1.28.5', kind: 'look',
+    themes: ['Gemelli'],
+    title: 'Gemelli: blue sweeps and bolder ticks',
+    text: 'The speed and rev sweeps are now a blue gradient behind the red needle, with thicker ticks that fade inward and a shadow under the numbers. The dark shade reaches further over the map, and the panels behind the speed, tyre and BC gauges are more see-through.',
+  },
+  {
     date: '2026-12-21', app: 'pro', version: '1.28.4', kind: 'look',
     themes: ['Angled'],
     title: 'Angled: smaller range and outside temperature',

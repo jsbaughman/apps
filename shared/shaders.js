@@ -5885,6 +5885,7 @@ uniform vec4 u_ndl;
 uniform vec4 u_col;
 uniform vec4 u_ndc;
 uniform vec4 u_red;
+uniform vec4 u_mid;      // the shade between the arcs: from panel x (x), towards y (1 right, -1 left), eased over z px to w px deep; z 0: none
 uniform vec4 u_grd;      // a gradient sweep (the owner's Dec 21 ask): rgb, alpha (0: none, the solid u_col band)
 uniform vec4 u_shd;
 uniform sampler2D u_mask;
@@ -5904,7 +5905,8 @@ void main() {
     float ph = degrees(atan(q.x, -q.y));
     float dir = u_org.w;
     if (m >= 0.0 && u_shd.y > 0.0) {                          // the shade over the map's edge
-        over(c, a, vec3(0.008, 0.024, 0.047), u_shd.y * pow(clamp(1.0 - m / u_shd.x, 0.0, 1.0), 1.6));
+        float deep = u_mid.z > 0.0 ? mix(u_shd.x, u_mid.w, clamp((p.x - u_mid.x) * u_mid.y / u_mid.z, 0.0, 1.0)) : u_shd.x;
+        over(c, a, vec3(0.008, 0.024, 0.047), u_shd.y * pow(clamp(1.0 - m / deep, 0.0, 1.0), 1.6));
         if (u_red.w > 0.5) {                                  // the red zone
             float z = pow(clamp((ph - u_red.x) / (u_red.y - u_red.x), 0.0, 1.0), 1.5);
             z *= step(0.0, (u_red.z - ph) / (u_red.z - u_red.y) + 0.02);

@@ -163,6 +163,8 @@
  *             glow, only a solid needle in "color" across the rim; "needleColor" [r, g, b] the needle a solid bar of it; "shade" [px deep, alpha at the
  *             rim, red fill px deep] a dark shade over the map's edge, "redZone" [phi fading in from, full from, the
  *             arc's end] its red zone fill (the plate's ticks lie over this layer)
+ *             "shadeMid" [x, way, ease, depth]: past panel x (way 1: rightwards, -1: leftwards) the shade eases over
+ *             "ease" px to "depth" px deep; "gradient" [r, g, b, alpha]: the sweep bright at the rim, fading inward
  *   anlad     effect layer; Angolo's ladders (shaders.js anlad): "lads" (up to 4: { a, b (the shader's u_a, u_b), style,
  *             signal 'fuel' | 'oil' | 'tyre:FL' .., min, max, red 0..1, warn (a setting: red from it instead) }), "showWhen"
  *   anlights  effect layer; Angolo's nine shift lights (shaders.js anlights): "lights" [first centre x, y, pitch, half width,
@@ -3259,6 +3261,8 @@ class HudApp {
             c.uniform(ref, 'u_shd', w.shade ? [w.shade[0], w.shade[1], w.shade[2] || 48, 0] : [0, 0, 1, 0]);
             c.uniform(ref, 'u_red', w.redZone ? [w.redZone[0], w.redZone[1], w.redZone[2], 1] : [0, 1, 1, 0]);
             c.uniform(ref, 'u_ndc', w.needleColor ? [w.needleColor[0], w.needleColor[1], w.needleColor[2], 1] : [1, 1, 1, 0]);
+            // "shadeMid" [x, way, ease, depth]: the shade's depth past panel x (between the arcs)
+            c.uniform(ref, 'u_mid', Array.isArray(w.shadeMid) ? w.shadeMid : [0, 0, 0, 0]);
             // "gradient" [r, g, b, alpha]: the sweep a gradient (bright at the rim, fading inward) in place of the solid band
             c.uniform(ref, 'u_grd', Array.isArray(w.gradient) ? w.gradient : [0, 0, 0, 0]);
             c.uniform(ref, 'u_col', w.color ? [w.color[0], w.color[1], w.color[2], w.style === 'needle' ? 2 : 1] : [0.05, 0.58, 1, 0]);
