@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-22', app: 'pro', version: '1.32.2', kind: 'feature',
+    themes: ['Angolo'],
+    title: 'Angolo: water temperature',
+    text: 'Angolo shows the water temperature in its bottom row, next to the range.',
+  },
+  {
     date: '2026-12-22', app: 'pro', version: '1.32.0', kind: 'feature',
     themes: ['Gara'],
     title: 'Sport Plus gets its own theme',
