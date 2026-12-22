@@ -3259,6 +3259,9 @@ class HudApp {
             c.uniform(ref, 'u_shd', w.shade ? [w.shade[0], w.shade[1], w.shade[2] || 48, 0] : [0, 0, 1, 0]);
             c.uniform(ref, 'u_red', w.redZone ? [w.redZone[0], w.redZone[1], w.redZone[2], 1] : [0, 1, 1, 0]);
             c.uniform(ref, 'u_ndc', w.needleColor ? [w.needleColor[0], w.needleColor[1], w.needleColor[2], 1] : [1, 1, 1, 0]);
+            // "track" [r, g, b, alpha]: a gradient under the sweep along the whole arc (the owner's Dec 21 mockup)
+            c.uniform(ref, 'u_trk', Array.isArray(w.track) ? w.track : [0, 0, 0, 0]);
+            c.uniform(ref, 'u_tre', [K[K.length - 1][1], 0, 0, 0]);
             c.uniform(ref, 'u_col', w.color ? [w.color[0], w.color[1], w.color[2], w.style === 'needle' ? 2 : 1] : [0.05, 0.58, 1, 0]);
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);

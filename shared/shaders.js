@@ -5885,6 +5885,8 @@ uniform vec4 u_ndl;
 uniform vec4 u_col;
 uniform vec4 u_ndc;
 uniform vec4 u_red;
+uniform vec4 u_trk;      // the track under the sweep: rgb, alpha (0: none), the arc's start to u_tre.x
+uniform vec4 u_tre;      // the track's end phi
 uniform vec4 u_shd;
 uniform sampler2D u_mask;
 
@@ -5911,9 +5913,14 @@ void main() {
             over(c, a, vec3(1.0, 0.16, 0.16), z * exp(-m / 7.0) * 0.35);
         }
     }
-    if (L < 0.5) { gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0)); return; }
     float px = radians(1.0) * d;                              // px along the arc per degree here
     float fromStart = (ph - u_geo.z) * dir * px;              // px along the arc from the start (> 0: past it)
+    if (u_trk.w > 0.0 && m >= -1.0) {                         // the track: a gradient as deep as the sweep, the whole arc
+        float on = clamp(fromStart + 0.5, 0.0, 1.0) * clamp((u_tre.x - ph) * dir * px + 0.5, 0.0, 1.0);
+        float g = (1.0 - smoothstep(u_geo.w * 0.55, u_geo.w, m)) * mix(1.0, 0.25, clamp(m / u_geo.w, 0.0, 1.0));
+        over(c, a, u_trk.rgb, on * g * u_trk.w);
+    }
+    if (L < 0.5) { gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0)); return; }
     float toRead = (u_val.w - ph) * dir * px;                 // px along the arc to the reading (> 0: before it)
     bool hot = u_val.x > 0.5;
     vec3 blue = hot ? vec3(1.0, 0.16, 0.12) : u_col.rgb;
