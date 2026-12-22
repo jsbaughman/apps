@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-22', app: 'pro', version: '1.29.0', kind: 'feature',
+    themes: ['Veloce'],
+    title: 'Veloce: a map view',
+    text: 'Veloce now shows the Waze map in a window under its rev arc, with the speed in the window\'s corner (turn on "Show Waze map inside the theme"). The arc is wider, with a silver frame, and the four small gauges sit in the upper corners. With no map, the speed is big in the middle.',
+  },
+  {
     date: '2026-12-22', app: 'pro', version: '1.28.7', kind: 'look',
     themes: ['Arco Map', 'Viaggio'],
     title: 'Arco Map and Viaggio: a sharper map',

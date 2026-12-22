@@ -128,7 +128,10 @@
  *   ldash     effect layer; the whole Veloce theme (shaders.js ldash, layout made by tools/gen_veloce.py): "arc" [cx, cy, rx,
  *             ry, start deg, sweep deg, blocks, thousands, band fraction] (a wide elliptical rev arc of bevelled blocks, lit to
  *             the revs), "red" rpm (red from), "band" [x, y, w, h] (a grey strip across the middle), "minis" (at most 4 small
- *             scales: {x, y (the line), w, signal, min, max, red: 0..1 where the red zone starts}) on a hex-cell backdrop
+ *             scales: {x, y (the line), w, signal, min, max, red: 0..1 where the red zone starts}) on a hex-cell backdrop;
+ *             the Waze map's window ("hole", its bounding box, "holeWhen" mapUp; the layout is "mapLive"): "win" [radius of its
+ *             sides round the arc's centre, top y, bottom y, top corners' radius], "plate" [top edge's right end x, top y, lean,
+ *             corner radius] (behind the speed), "card" [x, y, w, h] (behind the nav widget, drawn while that shows a turn)
  *   sdash     effect layer; the whole Sport theme (shaders.js sdash), optional "road" [horizonY, scale] (a road in the
  *             middle while no map shows, its dashes running with the speed): "geo" [yTop, yBend, yBottom, xBend] and
  *             "k" [above, below, round] for the left bracket's outer line (the right one is mirrored), "band"
@@ -3041,6 +3044,11 @@ class HudApp {
             c.uniform(ref, 'u_red', [(w.red || 7000) / (A[7] * 1000), A[8] || 0.16, A[7]]);
             c.uniform(ref, 'u_band', [B[0] - w.x, B[1] - w.y, B[2], B[3]]);
             c.uniform(ref, 'u_miniZ', [0, 1, 2, 3].map((i) => { const m = this._vetroBar((w.minis || [])[i]); return m && isNum(m.red) ? m.red : 1; }));
+            // the Waze map's window under the arc: "win" [side radius, top y, bottom y, corner radius], "plate" [x, y, lean, r]
+            const Wn = w.win || [0, 0, 0, 0], Pl = w.plate || [0, 0, 0, 0];
+            c.uniform(ref, 'u_win', [Wn[0], Wn[1] - w.y, Wn[2] - w.y, Wn[3]]);
+            c.uniform(ref, 'u_plate', [Pl[0] - w.x, Pl[1] - w.y, Pl[2], Pl[3]]);
+            c.uniform(ref, 'u_hole', w.win ? this._hole(w) : [0, 0, 0, 0]);
         } else if (w.type === 'adash') {
             // Aero (tools/gen_aero.py): "rail" [top-line y at the middle, middle x, curve radius, track depth], "scale" [x at 0,
             // x at the top, thousands], "zones" [amber, red] rpm, "bars" (2: [left x, top-line y, width, depth]), "frames" (4:
@@ -4620,11 +4628,13 @@ class HudApp {
             const mv = ms.map((m) => { const v = m && m.signal ? this._raw(m.signal) : null; return isNum(v) ? q((v - m.min) / (m.max - m.min)) : 0; });
             const rv = isNum(rpm) ? q(rpm / (A[7] * 1000)) : 0;
             const sh = this._shiftNow(now);
-            const key = [].concat(mv).join('|');
+            const cd = w.card && this.navShown ? w.card : null;   // the turn card: only while the nav widget shows a turn
+            const key = [].concat(mv, cd ? 1 : 0).join('|');
             if (!force && key === x.last) return;
             x.last = key;
             x.lastShift = sh.join(','); x.c.uniform(x.ref, 'u_shift', sh);
             { const tu = this._tachUniform(x); x.lastTach = tu[1][3]; x.c.uniform(x.ref, tu[0], tu[1]); }
+            x.c.uniform(x.ref, 'u_card', cd ? [cd[0] - w.x, cd[1] - w.y, cd[2], cd[3]] : [0, 0, 0, 0]);
             const mu = [];
             ms.forEach((m, i) => mu.push(m ? m.x - w.x : 0, m ? m.y - w.y : 0, m ? m.w : 0, mv[i]));
             x.c.uniform(x.ref, 'u_mini', mu, { type: 'vec4' });

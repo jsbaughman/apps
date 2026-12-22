@@ -103,7 +103,7 @@ A needle dash in a mid-engine supercar style: boost and oil temperature bars on 
 
 ### Veloce
 
-An Italian supercar style: a wide arc of lit rev tiles round a big red gear, on a dark hex-cell backdrop.
+An Italian supercar style: a wide arc of lit rev tiles round a big red gear, with the Waze map in a window under it. With no map, the speed fills the middle.
 
 <p align="center"><img src="docs/images/cluster-veloce.png" width="900" alt="Veloce"></p>
 

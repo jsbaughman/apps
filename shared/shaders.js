@@ -2036,9 +2036,10 @@ void main() {
 `;
 
 const LDASH = `// The Veloce theme in one cluster-render "effect" layer (GLSL ES 1.00), layout made by tools/gen_veloce.py: a hex-cell
-// backdrop, a wide elliptical rev arc of bevelled blocks (u_arc, u_arcA) lit silver up to the revs and red from the redline
-// (u_red), a grey band across the middle (u_band), and up to 4 small horizontal scales with a red end zone and a red needle
-// (u_mini, u_miniZ). v_uv (0,0) is the top-left.
+// backdrop, a wide rev arc of bevelled blocks (u_arc, u_arcA) in a silver frame, lit silver up to the revs and red from the
+// redline (u_red), a grey band across the middle (u_band), up to 4 small horizontal scales with a red end zone and a red
+// needle (u_mini, u_miniZ), and, while the Waze map shows (u_hole), the map's window under the arc (u_win) with the
+// speed's plate in its corner (u_plate) and the next turn's card (u_card). v_uv (0,0) is the top-left.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -2054,11 +2055,22 @@ uniform vec4 u_mini[4];    // small scales: left x, y (the scale line), width (0
 uniform vec4 u_miniZ;      // each scale's red zone from (0..1; 1 = none)
 uniform float u_plain;     // 1: no hex backdrop, plain black (the "Backgrounds" setting off)
 uniform vec2 u_shift;      // the shift light: x the count towards the shift point 0..1, y 1 while it flashes on (hud.js _shiftNow)
+uniform vec4 u_hole;       // the map window's bounding box (w 0: no map, no window)
+uniform vec4 u_win;        // the window: its sides' radius round the arc's centre, top y, bottom y, top corners' radius
+uniform vec4 u_plate;      // the speed's plate: right end of its top edge x, top y, how far its right side leans out by the window's foot, corner radius
+uniform vec4 u_card;       // the turn card: x, y, w, h (w 0: no turn)
 
 const vec3 RED = vec3(0.95, 0.1, 0.1);
 
 float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
 vec3 put(vec3 c, vec3 col, float a) { return mix(c, col, clamp(a, 0.0, 1.0)); }
+// both of two half spaces (< 0 inside), the corner between them rounded by r
+float both(float a, float b, float r) { return min(max(a, b), -r) + length(max(vec2(a, b) + r, 0.0)); }
+// a silver frame line w px thick outside the edge d = 0, lighter on its upper side
+vec3 frame(vec3 c, float d, float w, float up) {
+    vec3 m = mix(vec3(0.34, 0.34, 0.37), vec3(0.74, 0.74, 0.78), up);
+    return put(c, m, cov(abs(d - 0.5 * w) - 0.5 * w));
+}
 
 // distance to the nearest hex cell edge (pointy-top hexagons, cell size s)
 float hexEdge(vec2 p, float s) {
@@ -2074,13 +2086,14 @@ float hexEdge(vec2 p, float s) {
 
 void main() {
     vec2 p = v_uv * u_size;
+    float alpha = 1.0;
     // backdrop: hex cells, their edges lit a little, brighter round the arc and fading to black at the sides and bottom
     float e = hexEdge(p, 34.0);
     vec2 an = (p - u_arc.xy) / u_arc.zw;
-    float near = 1.0 - smoothstep(0.55, 1.45, length(an * vec2(0.85, 1.0)));
-    float cell = 0.02 + 0.012 * near;
-    vec3 c = vec3(cell) * vec3(0.95, 0.97, 1.0);
-    c = put(c, vec3(0.085 + 0.07 * near) * vec3(0.95, 0.97, 1.0), cov(e - 1.1) * (0.3 + 0.6 * near));
+    float rn = length(an);
+    float near = 1.0 - smoothstep(0.75, 1.15, rn);
+    vec3 c = vec3(0.016 + 0.01 * near) * vec3(0.95, 0.97, 1.0);
+    c = put(c, vec3(0.075 + 0.05 * near) * vec3(0.95, 0.97, 1.0), cov(e - 1.1) * (0.25 + 0.35 * near));
     c *= 1.0 - 0.6 * smoothstep(0.6, 1.0, abs(v_uv.x - 0.5) * 2.0);
     c *= 1.0 - smoothstep(0.6, 0.95, v_uv.y);    // fading to black well above the bottom strip
     c *= 1.0 - u_plain;
@@ -2090,109 +2103,131 @@ void main() {
         float bx = (p.x - u_band.x) / u_band.z, by = (p.y - u_band.y) / u_band.w;
         if (bx > 0.0 && bx < 1.0 && by > 0.0 && by < 1.0) {
             float fade = smoothstep(0.0, 0.18, bx) * smoothstep(1.0, 0.82, bx);
-            vec3 bc = mix(vec3(0.26, 0.27, 0.29), vec3(0.4, 0.41, 0.43), 1.0 - abs(by - 0.5) * 2.0);
+            vec3 bc = mix(vec3(0.3, 0.31, 0.33), vec3(0.46, 0.47, 0.5), 1.0 - abs(by - 0.5) * 2.0);
             c = mix(c, bc, 0.85 * fade);
         }
     }
 
-    // the rev arc: rounded "pillow" tiles round an ellipse in a dark trough, each with a light rim, a dark groove and a
-    // face that darkens toward its edges; lit pale silver to the revs, muted red from the redline (glowing when lit), a
-    // thin rail outside, a rail inside notched at each thousand, and a thin red needle across the tiles at the revs
+    // the rev arc: rounded "pillow" tiles in a dark trough with a silver frame round it, each tile with a light rim, a dark
+    // groove and a face that darkens toward its edges; lit pale silver to the revs, dark red from the redline (bright when
+    // lit), and a thin red needle across the band at the revs
     {
-        float rn = length(an);
-        float th = u_red.y;
-        float ang = mod(degrees(atan(an.y, an.x)) - u_arcA.x + 720.0, 360.0);
-        float f = ang / u_arcA.y;
-        float onArc = step(f, 1.0);
+        float th = u_red.y, rIn = 1.0 - th;
+        float ang = mod(degrees(atan(an.y, an.x)) - u_arcA.x - 0.5 * u_arcA.y + 900.0, 360.0) - 180.0;   // from the arc's middle
+        float f = ang / u_arcA.y + 0.5;
         float n = u_arcA.z;
-        float k = floor(f * n), within = fract(f * n);
-        float mid = (k + 0.5) / n;
-        bool red = mid >= u_red.x;
-        bool lit = mid <= u_arcA.w;
-        float rad = length(u_arc.zw * an / max(rn, 0.001));           // the ellipse's radius in px this way
+        float rad = length(u_arc.zw * an / max(rn, 0.001) * 0.01) * 100.0;    // the radius in px this way
         float pxA = radians(u_arcA.y) * rn * rad;                       // px along the arc for f 0..1 at this radius
-        float rIn = 1.0 - th;
-        // the trough: a dark bed under the tiles, 4 px wider each way
-        float tr = max(rn - 1.0, rIn - rn) * rad;
-        float ends = max(-f, f - 1.0) * pxA;
-        float trough = max(tr, ends) - 4.0;
-        c = put(c, vec3(0.018, 0.018, 0.022), cov(trough) * 0.92);
-        // the tile: a rounded box in local px (along the arc, across the band)
-        vec2 q = vec2((within - 0.5) * pxA / n, (rn - (1.0 - 0.5 * th)) * rad);
-        vec2 hb = vec2(0.5 * pxA / n - 2.5, 0.5 * th * rad);
-        float rr = 7.0;
-        vec2 dq = abs(q) - hb + rr;
-        float d = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0) - rr;   // < 0 inside
-        float across = clamp((rn - rIn) / th, 0.0, 1.0);                 // 0 inner .. 1 outer edge
-        float inTile = cov(d) * onArc * step(0.0, f);
-        if (inTile > 0.0) {
-            float depth = -d;                                            // px in from the tile's edge
-            vec3 face, faceE, rim;
-            if (red) {
-                face = lit ? vec3(0.8, 0.14, 0.12) : vec3(0.38, 0.06, 0.065);
-                faceE = lit ? vec3(0.5, 0.06, 0.06) : vec3(0.19, 0.03, 0.035);
-                rim = lit ? vec3(0.92, 0.38, 0.32) : vec3(0.5, 0.15, 0.15);
-                face *= 0.8 + 0.3 * across;
-            } else if (lit) {
-                face = mix(vec3(0.66, 0.66, 0.7), vec3(0.92, 0.92, 0.95), across);
-                faceE = mix(vec3(0.42, 0.42, 0.47), vec3(0.62, 0.62, 0.67), across);
-                rim = vec3(0.8, 0.8, 0.84);
-            } else {
-                face = mix(vec3(0.075, 0.075, 0.085), vec3(0.29, 0.29, 0.31), across * across);
-                faceE = mix(vec3(0.045, 0.045, 0.05), vec3(0.15, 0.15, 0.165), across);
-                rim = vec3(0.4, 0.4, 0.44);
+        float rc = (rn - (1.0 - 0.5 * th)) * rad;                       // px out from the band's middle
+        // the trough and its frame, 10 px round the tiles
+        vec2 tq = abs(vec2((f - 0.5) * pxA, rc)) - vec2(0.5 * pxA + 7.0, 0.5 * th * rad + 10.0) + 16.0;
+        float tr = length(max(tq, 0.0)) + min(max(tq.x, tq.y), 0.0) - 16.0;
+        c = put(c, vec3(0.012, 0.012, 0.015), cov(tr));
+        c = frame(c, tr, 3.6, clamp(0.55 + 0.45 * sign(rc) * smoothstep(0.0, 1.0, abs(an.y)), 0.0, 1.0));
+        if (tr < 0.0) {
+            float k = clamp(floor(f * n), 0.0, n - 1.0), within = f * n - k;
+            float mid = (k + 0.5) / n;
+            bool red = mid >= u_red.x;
+            bool lit = mid <= u_arcA.w;
+            vec2 q = vec2((within - 0.5) * pxA / n, rc);                 // px along the arc and across the band
+            vec2 hb = vec2(0.5 * pxA / n - 4.5, 0.5 * th * rad);
+            vec2 dq = abs(q) - hb + 7.0;
+            float d = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0) - 7.0;   // < 0 inside
+            if (d < 0.5) {
+                float across = clamp((rn - rIn) / th, 0.0, 1.0);             // 0 inner .. 1 outer edge
+                vec3 face, faceE, rim;
+                if (red) {
+                    face = lit ? vec3(0.95, 0.13, 0.11) : vec3(0.52, 0.045, 0.05);
+                    faceE = lit ? vec3(0.62, 0.05, 0.05) : vec3(0.27, 0.02, 0.025);
+                    rim = lit ? vec3(1.0, 0.45, 0.4) : vec3(0.85, 0.13, 0.13);
+                } else if (lit) {
+                    face = mix(vec3(0.76, 0.76, 0.8), vec3(0.88, 0.88, 0.91), across);
+                    faceE = mix(vec3(0.5, 0.5, 0.55), vec3(0.62, 0.62, 0.67), across);
+                    rim = vec3(0.95, 0.95, 0.97);
+                } else {
+                    face = mix(vec3(0.05, 0.05, 0.056), vec3(0.17, 0.17, 0.18), across);
+                    faceE = mix(vec3(0.03, 0.03, 0.034), vec3(0.09, 0.09, 0.1), across);
+                    rim = vec3(0.42, 0.42, 0.45);
+                }
+                // the shift light: every tile reddens over the count-in, then all of them flash bright red
+                face = mix(face, vec3(0.75, 0.1, 0.08), u_shift.x * 0.4 * (1.0 - u_shift.y));
+                face = mix(face, vec3(1.0, 0.16, 0.12), u_shift.y);
+                faceE = mix(faceE, vec3(0.62, 0.06, 0.05), u_shift.y);
+                rim = mix(rim, vec3(1.0, 0.5, 0.45), u_shift.y);
+                vec2 ed = hb - abs(q) - 3.0;                                // px in from each pair of sides
+                float pil = smoothstep(0.0, 14.0, ed.x) * smoothstep(0.0, 18.0, ed.y);   // a soft pillow, no mitre creases
+                vec3 tc = mix(faceE, face, sqrt(pil));
+                tc = mix(tc, faceE * 0.45, cov(abs(d + 2.7) - 0.7));         // the groove
+                tc = mix(tc, rim, cov(-d - 1.7));                            // the rim
+                c = put(c, tc, cov(d));
             }
-            // the shift light: every tile reddens over the count-in, then all of them flash bright red
-            face = mix(face, vec3(0.75, 0.1, 0.08), u_shift.x * 0.4 * (1.0 - u_shift.y));
-            face = mix(face, vec3(1.0, 0.16, 0.12), u_shift.y);
-            faceE = mix(faceE, vec3(0.62, 0.06, 0.05), u_shift.y);
-            rim = mix(rim, vec3(1.0, 0.5, 0.45), u_shift.y);
-            vec2 ed = hb - abs(q) - 4.0;                                // px in from each pair of sides, past the groove
-            float pil = smoothstep(0.0, 14.0, ed.x) * smoothstep(0.0, 18.0, ed.y);   // a soft pillow, no mitre creases
-            vec3 tc = mix(faceE, face, sqrt(pil));
-            tc = mix(tc, faceE * 0.45, cov(abs(depth - 3.3) - 0.9));     // the groove
-            tc = mix(tc, rim, cov(depth - 1.8));                         // the rim
-            c = put(c, tc, inTile);
-        } else if (red && lit && f <= 1.0) {
-            // a soft red glow round the lit redline tiles
-            float away = max(rn - 1.0, rIn - rn) * rad;
-            c += RED * 0.28 * (1.0 - smoothstep(0.0, 18.0, away));
         }
-        vec3 rail = vec3(0.42, 0.42, 0.46);
-        float inArc = onArc * step(0.0, f);
-        // the outer rail
-        c = put(c, rail, cov(abs((rn - 1.0) * rad - 9.0) - 0.8) * inArc);
-        // the inner rail, notched inward at each thousand (a short step with slanted sides)
-        float kk = f * u_red.z;
-        float dk = abs(fract(kk + 0.5) - 0.5) / u_red.z * pxA;          // px along the arc to the nearest thousand
-        float notch = 9.0 * (1.0 - smoothstep(10.0, 22.0, dk));
-        float ri = (rn - rIn) * rad + 9.0 + notch;
-        c = put(c, f >= u_red.x ? RED * 0.85 : rail, cov(abs(ri) - 0.8) * inArc);
-        // the needle: a thin red line across the tiles at the revs
+        // the needle: a red line across the band at the revs, glowing
         if (u_arcA.w > 0.002) {
             float nd = abs(f - u_arcA.w) * pxA;
-            float span = step(rIn - 12.0 / rad, rn) * step(rn, 1.0 + 12.0 / rad);
-            c = put(c, vec3(1.0, 0.16, 0.12), cov(nd - 1.4) * span);
-            c += RED * 0.25 * (1.0 - smoothstep(0.0, 8.0, nd)) * span;
+            float span = cov(abs(rc) - 0.5 * th * rad - 14.0);
+            c += RED * 0.3 * (1.0 - smoothstep(0.0, 11.0, nd)) * span;
+            c = put(c, vec3(1.0, 0.12, 0.1), cov(nd - 2.0) * span);
         }
     }
 
-    // the small scales: a line with ticks, a red end zone, a red needle at the value
+    // the small scales: a line with ticks and its ends turned up, a red end zone, a red needle at the value
     for (int i = 0; i < 4; i++) {
         vec4 m = u_mini[i];
-        if (m.z <= 0.0) continue;
+        if (m.z <= 0.0 || abs(p.y - m.y) > 20.0) continue;
         float t = (p.x - m.x) / m.z;
         float on = step(-0.005, t) * step(t, 1.005);
         float rz = i == 0 ? u_miniZ.x : i == 1 ? u_miniZ.y : i == 2 ? u_miniZ.z : u_miniZ.w;
-        c = put(c, vec3(0.75, 0.76, 0.8), cov(abs(p.y - m.y) - 0.9) * on);
-        c = put(c, RED, cov(abs(p.y - m.y - 4.0) - 3.0) * step(rz, t) * on);
+        vec3 wh = vec3(0.86, 0.86, 0.9);
+        // the turned up ends: 13 px up, 9 px out
+        float up = m.y - p.y;
+        float out0 = max(m.x - p.x, p.x - m.x - m.z);
+        c = put(c, t > 0.5 && rz < 1.0 ? RED : wh, cov(abs(out0 - up * 0.7) * 0.82 - 1.2) * step(0.0, up) * step(up, 13.0));
+        if (rz >= 1.0) rz = 2.0;                                     // none
+        c = put(c, t >= rz ? RED : wh, cov(abs(p.y - m.y) - 1.2) * on);
+        c = put(c, RED, cov(abs(p.y - m.y - 2.5) - 3.0) * step(rz, t) * on);
         float tk = abs(fract(t * 8.0 + 0.5) - 0.5) * m.z / 8.0;
         float major = step(abs(fract(t * 2.0 + 0.5) - 0.5) * m.z / 2.0, 1.5);
-        c = put(c, t >= rz ? RED : vec3(0.75, 0.76, 0.8), cov(tk - 0.9) * step(m.y - (major > 0.5 ? 12.0 : 7.0), p.y) * step(p.y, m.y) * on);
-        float nx = m.x + m.z * m.w;
-        c = put(c, RED, cov(abs(p.x - nx) - 1.6) * step(m.y - 16.0, p.y) * step(p.y, m.y + 10.0));
+        c = put(c, t >= rz ? RED : wh * 0.8, cov(tk - 0.6) * step(m.y - (major > 0.5 ? 12.0 : 8.0), p.y) * step(p.y, m.y) * step(0.02, t) * step(t, 0.98));
+        float nx = abs(p.x - m.x - m.z * m.w);
+        float ny = cov(abs(p.y - m.y) - 13.0);
+        c = put(c, vec3(0.0), cov(nx - 4.5) * ny * 0.8);
+        c = put(c, RED, cov(nx - 2.2) * ny);
     }
-    gl_FragColor = vec4(c, 1.0);
+
+    // the map's window: sides round the arc's centre, a flat top and foot; the map darkens a little at its edge
+    if (u_hole.z > 0.0) {
+        float dc = length((p - u_arc.xy) * 0.01) * 100.0 - u_win.x;
+        float dw = both(both(dc, u_win.y - p.y, u_win.w), p.y - u_win.z, 18.0);
+        float foot = smoothstep(u_win.y, u_win.z, p.y);
+        c = put(c, vec3(0.0), (1.0 - smoothstep(0.0, 14.0, dw)) * 0.8);
+        float in1 = cov(dw);
+        float shade = 0.75 * smoothstep(-16.0, 0.0, dw);
+        c = mix(c, vec3(0.0), in1);
+        alpha = 1.0 - in1 * (1.0 - shade);
+        // the speed's plate in the lower left corner, its right side leaning out
+        float ln = (p.y - u_plate.y) / (u_win.z - u_plate.y);
+        float cs = (u_win.z - u_plate.y) / length(vec2(u_plate.z, u_win.z - u_plate.y));
+        float dp = both(both((p.x - u_plate.x - u_plate.z * ln) * cs, u_plate.y - p.y, u_plate.w), dw, 1.0);
+        c = mix(c, vec3(0.008, 0.012, 0.022), cov(dp));
+        alpha = mix(alpha, 1.0, cov(dp));
+        float pl = cov(abs(dp - 0.8) - 0.8) * in1;
+        c = mix(c, vec3(0.42, 0.43, 0.47), pl);
+        alpha = max(alpha, pl);
+        c = frame(c, dw, 4.0, 1.0 - 0.45 * foot);
+        alpha = max(alpha, cov(abs(dw - 2.0) - 2.0));
+    }
+    // the next turn's card (with no map too, on the backdrop)
+    if (u_card.z > 0.0) {
+        vec2 cq = abs(p - u_card.xy - 0.5 * u_card.zw) - 0.5 * u_card.zw + 12.0;
+        float dk = length(max(cq, 0.0)) + min(max(cq.x, cq.y), 0.0) - 12.0;
+        c = mix(c, vec3(0.012, 0.016, 0.026), cov(dk));
+        alpha = max(alpha, 0.92 * cov(dk));
+        float kl = cov(abs(dk) - 1.3);
+        c = mix(c, vec3(0.5, 0.51, 0.55), kl);
+        alpha = max(alpha, kl);
+    }
+    gl_FragColor = vec4(c, alpha);
 }
 `;
 
