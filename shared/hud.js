@@ -155,6 +155,12 @@
  *   twbar     effect layer; Gemelli's BC view bars (shaders.js twbar, tools/gen_gemelli.py): as cobars ("bars", up to 2),
  *             each a flat bar filled grey to white to the reading; "cfg" [height, 0, the red zone's start 0..1, 0];
  *             "bars2" / "cfg2" the bars in the third BC view ("bc2"), the same layer
+ *   fitach    effect layer; Fiamma's needle with the light behind it (shaders.js fitach, tools/gen_fiamma.py): "mask" the ring's
+ *             numbers (R8), "centre" [x, y, scale], "knots" [[thousands, degrees], ...], "box" [top y, its left and right x,
+ *             slope]; moved every frame, the band red with the shift light
+ *   fibars    effect layer; Fiamma's gauges (shaders.js fibars): "boost" [x0, x1, y, height] with "range" / "rangeUs" [bar,
+ *             bar], "arcs" [left x, right x, y, radius, depth, half angle] the coolant and oil with "temp" [[lo, hi], [lo, hi]] C,
+ *             "fuel" [x0, x1, y0, y1], "low" the fuel's red level 0..1
  *   twarc     effect layer; one of Gemelli's arcs (shaders.js twarc, tools/gen_gemelli.py): "mask" its rim (R8, any size:
  *             px in from the rim + 40), "centre" [x, y] (panel px), "knots" [[reading, phi], ...] (degrees round the
  *             centre, 0 straight up, + clockwise; rising readings, held at the ends) and "knotsM" the metric scale's
@@ -336,6 +342,7 @@
  * Units follow the "units" setting: us = mph, °F, psi; metric = km/h, °C, bar; uk = mph, °C, bar (sensors.imperial).
  * {{intake}} (intake air, from the engine unit: app.json config.dme.intake) {{boostPeak}} (the highest boost since the last
  * 0-60 run started) {{avgSpeed}} (average moving speed this drive, from its first minute) {{run}} (the 0-60 clock running, else the last time, s) {{runBest}} {{runState}} (READY / GO / DONE)
+ * {{tripDist}} (this drive's distance, 1 decimal, no unit)
  * {{runLabel}} (0-60 MPH, 0-100 KM/H): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
  * {{badge}}: the model picked on the Badge tab (badges.js), "BMW X3 M40i" with the lettering on, '' for none.
  * Warnings: a text showing oil, coolant or boost (a {{oil}} / {{coolant}} / {{boost}} token, or a readout slot with that
@@ -454,7 +461,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, gatach: 1, anlights: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, gatach: 1, anlights: 1, fitach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -2369,6 +2376,7 @@ class HudApp {
             case 'u:distLc': return us ? 'mi' : 'km';
             case 'u:dist': return us ? 'MI' : 'KM';
             case 'avgSpeed': { const v = this._avgSpeed(); return fix(isNum(v) ? (us ? v * 0.621371 : v) : v, 0); }
+            case 'tripDist': { const v = this.car.data().demo ? 343 : this.tripKm; return fix(us ? v * 0.621371 : v, 1); }   // this drive's distance (_trip)
             case 'range': { const v = this._raw('range'); return fix(isNum(v) ? (us ? v * 0.621371 : v) : v, 0); }
             case 'evRange': { const v = this._evRangeKm(); return fix(isNum(v) ? (us ? v * 0.621371 : v) : v, 0); }
             case 'ambient': {
@@ -3278,6 +3286,26 @@ class HudApp {
             c.uniform(ref, 'u_col', w.color ? [w.color[0], w.color[1], w.color[2], w.style === 'needle' ? 2 : 1] : [0.05, 0.58, 1, 0]);
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
+        } else if (w.type === 'fitach') {
+            // Fiamma's needle: "mask" the numbers' cover, "centre" [x, y, scale], "knots", "box"; the revs: _tachUniform
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            c.uniform(ref, 'u_c', w.centre.concat([w.knots[0][1]]));
+            c.uniform(ref, 'u_box', w.box);
+            c.uniform(ref, 'u_rev', [0, 0, 0, w.knots[0][1]]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            const m = this._maskAsset(w.mask, x.ci);
+            if (m) c.bind(ref, 'u_mask', m.ref);
+        } else if (w.type === 'fibars') {
+            // Fiamma's gauges: their geometry; the readings by _update
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            c.uniform(ref, 'u_boost', w.boost);
+            c.uniform(ref, 'u_arc', w.arcs.slice(0, 4));
+            c.uniform(ref, 'u_arcw', [w.arcs[4], w.arcs[5] * Math.PI / 180, 0, 0]);
+            c.uniform(ref, 'u_fuel', w.fuel);
+            c.uniform(ref, 'u_val', [-1, -1, -1, -1]);
+            c.uniform(ref, 'u_hot', [0, 0, 0, 0]);
         } else if (w.type === 'anlad') {
             // Angolo's ladders: "lads" (up to 4) their geometry, filled by _update
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -4190,6 +4218,8 @@ class HudApp {
         if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'gatach' || w.type === 'anlights') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         // Cinque's tach needle: its direction along the knots (thousands), red from "red" up
         if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
+        // Fiamma's needle: its direction along the knots (thousands)
+        if (w.type === 'fitach') return ['u_rev', [0, 0, 0, this._knotPhi(w.knots, isNum(rpm) ? Math.max(0, rpm) / 1000 : 0)]];
         // Hexa: the last pull's peak and its fade, then the revs
         if (w.type === 'hdash') { const rv = f(w.ang[2] * 1000), pv = this._revPeak(Date.now(), rv, HEXA_PEAK_HOLD); return ['u_rev', [pv[0], pv[1], 0, rv]]; }
         return null;
@@ -4712,6 +4742,19 @@ class HudApp {
             if (w.type === 'twbar' && w.cfg2) x.c.uniform(x.ref, 'u_cfg', alt2 ? w.cfg2 : w.cfg);
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0, b.x1, on ? b.y : -1000, bv[i]]));
             x.c.uniform(x.ref, 'u_warn', w.type === 'swbar' ? [wv[0], low, 0, 0] : [wv[0], B.length > 1 ? wv[1] : 2, 0, 0]);   // one bar (a progress bar, Cinque's fuel): no second level
+        } else if (w.type === 'fibars') {
+            // Fiamma: boost, coolant, oil, fuel along their scales (boost's by the pressure unit), red over the warning
+            // settings' levels (the fuel under "low")
+            const q = (v, a) => (isNum(v) ? Math.round(Math.min(1, Math.max(0, (v - a[0]) / (a[1] - a[0]))) * 400) / 400 : -1);
+            const over = (k, v) => { const l = Number(this.setting(k)); return isNum(v) && l > 0 && v >= l ? 1 : 0; };
+            const bo = this._raw('boost'), co = this._raw('coolant'), oi = this._raw('oil'), fu = this._raw('fuel');
+            const V = [q(bo, this._us('pressure') && w.rangeUs ? w.rangeUs : w.range), q(co, w.temp[0]), q(oi, w.temp[1]), q(fu, [0, 1])];
+            const H = [over('warnBoost', bo), over('warnCoolant', co), over('warnOil', oi), isNum(fu) && fu < (w.low || 0) ? 1 : 0];
+            const key = V.concat(H).join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_val', V);
+            x.c.uniform(x.ref, 'u_hot', H);
         } else if (w.type === 'twarc' && w.signal !== 'rpm') {
             // Gemelli's arcs: the reading along its knots (the speed as the readout, by the units: "knotsM" in km/h), hot at
             // or over the "warn" setting's level or under "low"; no reading: nothing drawn

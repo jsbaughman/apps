@@ -5846,4 +5846,152 @@ void main() {
 }
 `;
 
-module.exports = { twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
+const FITACH = `// The Fiamma theme's needle (GLSL ES 1.00), tools/gen_fiamma.py over the glowing orange ring (the plate,
+// tools/gen_fiamma_pics.py): a long white needle from inside the numbers to the ring's rim, a dark edge round it, and behind it
+// (towards 0) the ring's light spilling inward: yellow at the band's foot, orange, then red to nothing further in and
+// further back, with the fine rays lit in it; it stays under the numbers and marks (u_mask, R8, this layer's box) and out of the box
+// at the ring's foot. The whole band flashes red at the shift point. Lengths below are the mockup's px (u_c.z of ours each).
+precision highp float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_c;        // the ring's centre x, y (panel px), its scale, the scale's start (degrees)
+uniform vec4 u_box;      // the box at the foot: its top y, its top corners' x, its sides' slope (x per px down)
+uniform vec4 u_rev;      // 0, 0, 0, the needle's direction (degrees, 0 straight up, + clockwise)
+uniform vec2 u_shift;    // near the shift point 0..1, the flash 0 / 1
+uniform sampler2D u_mask;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec2 q = (px - u_c.xy) / u_c.z;
+    float r = length(q);
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    if (r < 330.0 && r > 100.0) {
+        float ph = degrees(atan(q.x, -q.y));
+        if (ph > 120.0) ph -= 360.0;
+        float num = texture2D(u_mask, v_uv).r;
+        // the shift flash: the band all red
+        float band = smoothstep(266.0, 269.0, r) * (1.0 - smoothstep(309.0, 313.0, r)) * step(ph, 90.0) * step(-181.0, ph) * (1.0 - num);
+        over(c, al, vec3(1.0, 0.05, 0.02), band * u_shift.y * 0.72);
+        // the light behind the needle
+        float d = u_rev.w - ph;
+        if (d > -1.0 && d < 48.0) {
+            float on = smoothstep(u_c.w - 6.0, u_c.w + 6.0, ph);          // none before the scale's start
+            float t = clamp((r - 142.0) / 74.0, 0.0, 1.0);
+            float fall = d < 4.0 ? 1.0 : exp(-pow((d - 4.0) / 17.0, 1.5));
+            float ray = abs(ph - floor(ph / 3.75 + 0.5) * 3.75) * 0.01745 * r;
+            float line = clamp(1.1 - ray, 0.0, 1.0);
+            float foot = 1.0 - smoothstep(266.5, 268.5, r);
+            float v = t * t * fall * on;
+            float hot = smoothstep(196.0, 262.0, r) * fall;
+            vec3 k = mix(vec3(1.0, 0.24, 0.0), vec3(1.0, 0.68, 0.02), hot);
+            over(c, al, k, min(v * 1.12, 1.0) * foot * (1.0 - 0.94 * num));
+            float far = clamp((r - 128.0) / 90.0, 0.0, 1.0) * exp(-max(d - 6.0, 0.0) / 17.0);
+            over(c, al, vec3(1.0, 0.52, 0.12), line * far * 0.5 * on * foot * (1.0 - num));
+            // the dim band lit up over it
+            float dim = smoothstep(267.5, 269.5, r) * (1.0 - smoothstep(284.0, 290.0, r));
+            over(c, al, vec3(1.0, 0.33, 0.0), dim * (1.0 - num) * fall * on * (0.35 + 0.4 * (r - 268.0) / 22.0));
+        }
+        // the needle: thin at its inner end, widest under the band, tapering again to the rim
+        float a = radians(u_rev.w);
+        vec2 u = vec2(sin(a), -cos(a));
+        float l = dot(q, u), s = q.x * u.y - q.y * u.x;                   // s > 0: the side it came from
+        if (l > 100.0) {
+            float w = l < 262.0 ? mix(0.5, 9.6, clamp((l - 122.0) / 140.0, 0.0, 1.0)) : mix(9.6, 3.2, clamp((l - 262.0) / 56.0, 0.0, 1.0));
+            float ends = smoothstep(118.0, 128.0, l) * (1.0 - smoothstep(317.0, 318.4, l));
+            float o = abs(s) - w;
+            float soft = s > 0.0 ? 7.0 : 2.6;                               // its shadow, deeper on the lit side
+            over(c, al, vec3(0.0), ends * (1.0 - smoothstep(0.0, soft, o)) * 0.92 * smoothstep(128.0, 190.0, l));
+            float tip = smoothstep(122.0, 176.0, l);
+            vec3 k = mix(vec3(0.55), vec3(1.0), tip) * (s > 0.0 ? 0.95 : 1.0);
+            k = mix(k, vec3(1.0, 0.16, 0.10), u_shift.y);
+            over(c, al, k, clamp(-o * u_c.z + 0.5, 0.0, 1.0) * ends * mix(0.45, 1.0, tip));
+        }
+        // nothing over the box at the ring's foot
+        float y = px.y - u_box.x;
+        if (y > -2.0) {
+            float in_ = min(px.x - (u_box.y - y * u_box.w), (u_box.z + y * u_box.w) - px.x);
+            al *= 1.0 - clamp(in_ + 0.7, 0.0, 1.0) * clamp(y + 0.7, 0.0, 1.0);
+        }
+    }
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+const FIBARS = `// The Fiamma theme's gauges (GLSL ES 1.00), tools/gen_fiamma.py, over the plate's frames and unlit cells
+// (tools/gen_fiamma_pics.py draws them with the same geometry): the boost under its arch, orange with a glow along the lit
+// part's outline; the coolant and oil temperatures, six cells each in a bent bar, green (red over their warning); the fuel,
+// six cells in green, red when low. Panel px through u_org.
+precision highp float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_boost;    // the arch: x0, x1, the scale's y, its height
+uniform vec4 u_arc;      // the bent bars: the left's centre x, the right's, y, the white line's radius
+uniform vec4 u_arcw;     // the cells' depth, half the angle (radians), 0, 0
+uniform vec4 u_fuel;     // x0, x1, y0, y1
+uniform vec4 u_val;      // boost, coolant, oil, fuel 0..1 (below 0: unknown, unlit)
+uniform vec4 u_hot;      // the same, 1: red
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+float cell(float c, float px) { return clamp(abs(fract(c + 0.5) - 0.5) * px - 0.4, 0.0, 1.0); }   // the gaps between cells px long
+
+void bent(vec2 d, float v, float hot, inout vec3 c, inout float al) {
+    if (d.x < 0.0 || v < 0.0) return;
+    float r = length(d), h = u_arcw.y, a = atan(d.y, d.x), u = (h - a) / (2.0 * h);       // 0 at its foot, 1 at the top
+    if (r > u_arc.w || r < u_arc.w - u_arcw.x - 1.0 || u < 0.0 || u > 1.0) return;
+    float len = 2.0 * h * r;
+    float cov = clamp(u_arc.w - 3.0 - r + 0.5, 0.0, 1.0) * clamp(r - u_arc.w + u_arcw.x + 0.5, 0.0, 1.0) * cell(u * 6.0, len / 6.0);
+    float in_ = (u_arc.w - 3.0 - r) / u_arcw.x;
+    vec3 k = mix(vec3(0.10, 0.93, 0.06), vec3(0.06, 0.70, 0.03), in_);
+    if (hot > 0.5) k = mix(vec3(1.0, 0.16, 0.10), vec3(0.75, 0.05, 0.03), in_);
+    over(c, al, k, cov * clamp((v - u) * len + 0.5, 0.0, 1.0));
+}
+
+void main() {
+    vec2 px = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float al = 0.0;
+    // boost
+    float L = u_boost.y - u_boost.x, t = (px.x - u_boost.x) / L;
+    if (px.y < u_boost.z + 14.0 && u_val.x > 0.001) {
+        float tt = clamp(t, 0.0, 1.0), e = 2.0 * tt - 1.0;
+        float top = u_boost.z - u_boost.w * (1.0 - e * e);
+        float sl = -4.0 * u_boost.w * e / L;
+        float d = (px.y - top) / sqrt(1.0 + sl * sl);                   // px under the arch's line
+        float lit = clamp((u_val.x - t) * L + 0.5, 0.0, 1.0);
+        float near = exp(-max((t - u_val.x) * L, 0.0) / 5.0) * exp(-max(-t * L, 0.0) / 5.0);
+        vec3 gk = u_hot.x > 0.5 ? vec3(1.0, 0.12, 0.05) : vec3(1.0, 0.32, 0.0);
+        float below = px.y - u_boost.z;
+        float out_ = max(max(-d, below), 0.0);
+        over(c, al, gk, near * (0.62 * exp(-out_ / 3.0) + 0.22 * exp(-out_ / 8.0)) * step(0.01, out_));
+        float in_ = step(0.0, t) * step(t, 1.0);
+        vec3 k = mix(vec3(1.0, 0.66, 0.12), vec3(1.0, 0.50, 0.04), t / max(u_val.x, 0.05));
+        if (u_hot.x > 0.5) k = vec3(1.0, 0.16, 0.08);
+        k *= 0.90 + 0.10 * clamp(d / 16.0, 0.0, 1.0);
+        over(c, al, vec3(0.16, 0.05, 0.0), lit * in_ * clamp(d, 0.0, 1.0) * clamp(-below - 1.0, 0.0, 1.0));
+        over(c, al, k, lit * in_ * clamp(d - 2.4, 0.0, 1.0) * clamp(-below - 2.0, 0.0, 1.0) * cell(t * 12.0, L / 12.0));
+        over(c, al, u_hot.x > 0.5 ? vec3(1.0, 0.6, 0.5) : vec3(1.0, 0.86, 0.62), lit * in_ * clamp(1.6 - abs(d), 0.0, 1.0));
+        over(c, al, vec3(1.0, 0.97, 0.92), lit * in_ * clamp(1.5 - abs(below), 0.0, 1.0));
+    }
+    // the temperatures
+    bent(vec2(u_arc.x - px.x, px.y - u_arc.z), u_val.y, u_hot.y, c, al);
+    bent(vec2(px.x - u_arc.y, px.y - u_arc.z), u_val.z, u_hot.z, c, al);
+    // the fuel
+    float F = u_fuel.y - u_fuel.x, f = (px.x - u_fuel.x) / F;
+    if (px.y > u_fuel.z && u_val.w >= 0.0 && f > 0.0 && f < 1.0) {
+        float y = (px.y - u_fuel.z) / (u_fuel.w - u_fuel.z);
+        float g = clamp(abs(fract(f * 6.0 + 0.5) - 0.5) * F / 6.0 - 1.6, 0.0, 1.0);
+        float cov = clamp(px.y - u_fuel.z - 1.6, 0.0, 1.0) * clamp(u_fuel.w - 1.6 - px.y, 0.0, 1.0) * g;
+        vec3 k = u_hot.w > 0.5 ? mix(vec3(1.0, 0.26, 0.16), vec3(0.85, 0.06, 0.04), y) : mix(vec3(0.45, 0.95, 0.12), vec3(0.25, 0.80, 0.02), y);
+        over(c, al, k, cov * clamp((u_val.w - f) * F + 0.5, 0.0, 1.0));
+    }
+    gl_FragColor = vec4(c, al);
+}
+`;
+
+module.exports = { fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };

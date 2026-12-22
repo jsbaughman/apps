@@ -284,6 +284,19 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
     },
+    // Fiamma (Cluster Themes Pro, layout fiamma.json, tools/gen_fiamma.py): the owner's glowing orange tach mockup, white
+    // text, orange small letters.
+    fiamma: {
+        name: 'Fiamma',
+        fg: [250, 250, 250, 255], dim: [205, 205, 208, 255], track: [40, 40, 44, 255], arc: [255, 122, 10, 255],
+        glow: 0.6, stripe: false,
+        bar: { low: [255, 122, 10], mid: [255, 122, 10], high: [255, 30, 20], midAt: 'shift' },
+        rev: { from: [255, 30, 20], to: [255, 30, 20] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [255, 122, 10, 255], head: [250, 250, 250, 255],
+        ink: [5, 4, 3, 255], soft: [190, 190, 194, 255], label: [250, 250, 250, 255], muted: [190, 190, 194, 255],
+        times: [205, 205, 208, 255], hot: [255, 30, 20, 255], red8: [255, 10, 5, 255], cool: [200, 206, 218, 255],
+        icon: [250, 250, 250, 255], numWhite: [250, 250, 250, 255], amber: [255, 170, 30, 255], accent: [255, 116, 8, 255],
+    },
     // Angled (Cluster Themes Pro, layout angled.json, tools/gen_angled.py): the owner's angled red tach / map mockup as the
     // plate, white numbers.
     angled: {

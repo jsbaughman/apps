@@ -53,6 +53,8 @@ const TYPES = {
     cobars: ['bars'],
     gabar: ['bars', 'cfg'],
     twbar: ['bars', 'cfg'],
+    fitach: ['mask', 'centre', 'box'],
+    fibars: ['boost', 'arcs', 'fuel'],
     twarc: ['mask', 'centre', 'knots', 'signal'],
     anband: ['mask', 'lvl'],
     anlad: ['lads'],
