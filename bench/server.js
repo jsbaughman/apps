@@ -159,11 +159,14 @@ function pixelRect(q) {
     const x = Number(q.x), y = Number(q.y), w = Number(q.w), h = Number(q.h);
     if (!l || !l.image || !(w > 0 && h > 0 && x >= 0 && y >= 0 && x + w <= l.iw && y + h <= l.ih)) return null;
     if (l.bpp === 1) {
-        // an R8 asset: the page gets it as RGBA, the byte in R (what a shader's .r reads) and A, grey in G and B
+        // an R8 asset: the page gets it as RGBA, the byte in R (what a shader's .r reads) and A, grey in G and B.
+        // Read as the car reads it: each row starts on a multiple of 4 bytes (GL's default unpack alignment), so an
+        // asset whose width isn't one comes out sheared, more every row (the owner's car, Angled's rev band, Dec 21 2026).
+        const row = Math.ceil(l.iw / 4) * 4;
         const out = Buffer.alloc(w * h * 4);
         for (let r = 0; r < h; r++) {
             for (let i = 0; i < w; i++) {
-                const v = l.image[(y + r) * l.iw + x + i], o = (r * w + i) * 4;
+                const v = l.image[(y + r) * row + x + i] || 0, o = (r * w + i) * 4;
                 out[o] = v; out[o + 1] = v; out[o + 2] = v; out[o + 3] = v;
             }
         }
@@ -305,6 +308,7 @@ const renderServer = net.createServer((sock) => {
                     x: 0, y: 0, w: m.w, h: m.h, iw: m.w, ih: m.h, visible: 0, opacity: 1, exclusive: 0, uniforms: {},
                     image: Buffer.alloc(m.w * m.h * bpp), state: 'shown', reason: '',
                 });
+                if (bpp === 1 && m.w % 4) log('warn', 'asset ' + m.ref + ': r8 width ' + m.w + ' is not a multiple of 4: the car shears it');
                 log('info', 'asset ' + m.ref + ': ' + format + ' ' + m.w + 'x' + m.h + ' (' + mib(m.w * m.h * bpp * 2) + ' of pixel memory)');
                 writeEv(sock, { ev: 'layer', ref: m.ref, state: 'shown' });
                 sceneChanged();

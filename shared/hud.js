@@ -585,6 +585,7 @@ const HV_SOC = { ecu: 0x07, did: 'DDBC', bytes: 2, at: 0, factor: 0.1, offset: 0
 // signal is litres only. Whether BMW engine units answer it is not known yet (Nov 11 2026): without an answer the
 // gauge falls back to litres / the "tankLitres" setting.
 const FUEL_OBD = { obd: '2F', bytes: 1, at: 0, factor: 100 / 255, offset: 0, min: 0, max: 100, timeoutMs: 1000 };
+const R8_ALIGN = 4;   // an R8 asset's width must be a multiple of this: the car reads each row from a 4 byte boundary, so any other width comes out sheared (Angled's rev band, Dec 21 2026)
 const VIN_FIRST_MS = 1000, VIN_RETRY_MS = [3000, 5000, 10000, 30000];   // a licensed app's VIN read (_vinProbe): first ask, then the waits after a miss
 const FUEL_EVERY_MS = 10000, FUEL_RETRY_MS = 300000, FUEL_STALE_MS = 60000;
 const HV_EVERY_MS = 5000, HV_RETRY_MS = 60000, HV_STALE_MS = 20000;
@@ -707,6 +708,28 @@ function changes(was, now, w, h) {
 }
 function rgba(c) { return [c[0] / 255, c[1] / 255, c[2] / 255, (c[3] === undefined ? 255 : c[3]) / 255]; }
 function isNum(v) { return typeof v === 'number' && isFinite(v); }
+
+/** A glyph atlas's columns: up to 16 in 2048 px, fewer when the row's width would not be a multiple of R8_ALIGN. */
+function atlasCols(cellW) {
+    let cols = Math.max(1, Math.min(16, Math.floor(2048 / cellW)));
+    while (cols > 1 && (cols * cellW) % R8_ALIGN) cols--;
+    return cols;
+}
+
+/**
+ * An R8 picture at a width the car reads right (R8_ALIGN): each row stretched by up to 3 px, linear between pixel
+ * centres. The shaders sample a mask over 0..1, so what they draw stays where it was.
+ */
+function r8Aligned(buf, w, h) {
+    const W = Math.ceil(w / R8_ALIGN) * R8_ALIGN;
+    if (W === w) return { w, buf: buf.slice(0, w * h) };
+    const out = Buffer.alloc(W * h);
+    for (let x = 0; x < W; x++) {
+        const s = Math.max(0, Math.min(w - 1, (x + 0.5) * w / W - 0.5)), i = Math.floor(s), j = Math.min(w - 1, i + 1), f = s - i;
+        for (let y = 0; y < h; y++) out[y * W + x] = Math.round(buf[y * w + i] * (1 - f) + buf[y * w + j] * f);
+    }
+    return { w: W, buf: out };
+}
 
 class HudApp {
     constructor(ctx) {
@@ -1514,7 +1537,7 @@ class HudApp {
         if (!chars.length) throw new Error('font "' + fontName + '" has no printable glyphs for an atlas');
         const cellW = Math.max(1, Math.ceil(Math.max.apply(null, chars.map((ch) => glyphs[ch].advance)))) + 2;
         const cellH = font.metrics.cellHeight;
-        const cols = Math.max(1, Math.min(16, Math.floor(2048 / cellW))), rows = Math.ceil(chars.length / cols);
+        const cols = atlasCols(cellW), rows = Math.ceil(chars.length / cols);
         const w = cols * cellW, h = rows * cellH;
         const buf = Buffer.alloc(w * h, 0);
         chars.forEach((ch, i) => {
@@ -1546,7 +1569,7 @@ class HudApp {
         const pen = 2 - Math.min(0, Math.min.apply(null, chars.map((ch) => glyphs[ch].ox || 0)));
         const cellW = Math.ceil(Math.max.apply(null, chars.map((ch) => pen + (glyphs[ch].ox || 0) + glyphs[ch].w))) + 2;
         const cellH = font.metrics.cellHeight;
-        const cols = Math.max(1, Math.min(16, Math.floor(2048 / cellW))), rows = Math.ceil(chars.length / cols);
+        const cols = atlasCols(cellW), rows = Math.ceil(chars.length / cols);
         const w = cols * cellW, h = rows * cellH;
         const buf = Buffer.alloc(w * h, 0);
         chars.forEach((ch, i) => {
@@ -1594,14 +1617,14 @@ class HudApp {
         if (this.atlases.has(key)) return this.atlases.get(key);
         const p = hudData.json('pics/' + name + '.json') || {};
         if (!(p.z && p.w && p.h)) { this.log.warn('mask "' + name + '": no picture'); return null; }
-        const buf = hudData.pixels(p);
+        const m = r8Aligned(hudData.pixels(p), p.w, p.h);
         const c = this._clientAt(ci);
-        const ref = c.asset({ target: this.target, format: 'r8', w: p.w, h: p.h, sampling: 'bilinear' });
-        if (!ref) { this.log.warn('mask "' + name + '": asset refused (' + p.w + 'x' + p.h + ')'); return null; }
-        c.pixels(ref, null, buf.slice(0, p.w * p.h));
-        const a = { ref, c, ci, bytes: p.w * p.h * 2 };
+        const ref = c.asset({ target: this.target, format: 'r8', w: m.w, h: p.h, sampling: 'bilinear' });
+        if (!ref) { this.log.warn('mask "' + name + '": asset refused (' + m.w + 'x' + p.h + ')'); return null; }
+        c.pixels(ref, null, m.buf);
+        const a = { ref, c, ci, bytes: m.w * p.h * 2 };
         this.atlases.set(key, a);
-        this.log.info('mask "' + name + '"' + (ci ? ' on connection ' + (ci + 1) : '') + ': ' + p.w + 'x' + p.h + ' R8 asset, ' + mib(a.bytes) + ' of pixel memory');
+        this.log.info('mask "' + name + '"' + (ci ? ' on connection ' + (ci + 1) : '') + ': ' + m.w + 'x' + p.h + ' R8 asset, ' + mib(a.bytes) + ' of pixel memory');
         return a;
     }
 

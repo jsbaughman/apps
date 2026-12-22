@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-21', app: 'pro', version: '1.28.3', kind: 'fix',
+    themes: ['Angled', 'Gemelli'],
+    title: 'Angled and Gemelli: the sweeps follow their gauges',
+    text: 'On the car, Angled\'s blue rev sweep was skewed and ran outside the tach. It now fills the slanted bar and climbs with your revs. The same fix straightens the sweeps on Gemelli\'s speedometer, fuel and coolant gauges.',
+  },
+  {
     date: '2026-12-21', app: 'pro', version: '1.28.2', kind: 'look',
     themes: ['Gemelli'],
     title: 'Gemelli: darker shade, deeper sweep',
