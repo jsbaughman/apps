@@ -454,12 +454,10 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, ropod: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, gatach: 1, anlights: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, gatach: 1, anlights: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
-// Rosso: a gauge bar's peak tick holds this long, then follows the value down; the gear's slide lasts GEAR_SLIDE_MS;
-// low fuel under ROSSO_FUEL_LOW, hot coolant over ROSSO_HOT_C
 // Viaggio's faces ("viaggioFace"): the band's colour and its top's (0..1); the turn card comes forward under VIAGGIO_NEAR_M
 const VIAGGIO_FACES = {
     white: { face: [0.93, 0.93, 0.94], zone: [1.0, 0.55, 0.24] },
@@ -469,7 +467,6 @@ const VIAGGIO_FACES = {
     black: { face: [0.157, 0.157, 0.169], zone: [0.47, 0.118, 0.055] },
 };
 const VIAGGIO_NEAR_M = 152;
-const ROSSO_PEAK_HOLD = 4000, GEAR_SLIDE_MS = 260, ROSSO_FUEL_LOW = 0.1, ROSSO_HOT_C = 118;
 // Giallo's faces ("gialloFace"): the band's colour, its stripes' near the top, the needle's (0..1)
 const GIALLO_FACES = {
     yellow: { face: [1.0, 0.737, 0.086], zone: [0.965, 0.5, 0.094], needle: [0.78, 0.08, 0.063] },
@@ -521,7 +518,7 @@ const CIRCUIT_COLORS = {
     yellow: { band: [0.95, 0.74, 0.04], ink: [255, 255, 255, 255] },
     blue: { band: [0.05, 0.33, 0.78], ink: [255, 255, 255, 255] },
 };
-const LOOK_KEYS = ['backdrops', 'apexBackdrop', 'aeroBackdrop', 'gialloBg', 'rossoBg'];   // only a dash's uniforms change (_dashLook): no rebuild
+const LOOK_KEYS = ['backdrops', 'apexBackdrop', 'aeroBackdrop', 'gialloBg'];   // only a dash's uniforms change (_dashLook): no rebuild
 const LIVE_KEYS = ['tachResponse', 'warnOil', 'warnCoolant', 'warnBoost', 'warnIntake', 'warnOilP', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
 // g (after cauliflowermossgrape's G-Force, MIT, idea only): a sample over G_BAD is a bad reading, not a corner;
 // the rest are averaged over G_AVG_MS so kerbs and potholes don't throw the dot about
@@ -566,7 +563,7 @@ function mediaText(v) {
 /** Seconds as m:ss. */
 function clockOf(sec) { const t = Math.max(0, Math.floor(sec)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }   // its speed scale: 0..200 mph by 20, 0..330 km/h by 30 (linear)
 const ROAD_DASH_M = 12;            // the Sport road: metres per dash and gap (shaders.js sdash u_road)
-const CUE_TYPES = { lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true, cdash: true, ldash: true, gdash: true, adash: true, rdash: true, hdash: true, gibase: true, giface: true, ropod: true, notach: true };
+const CUE_TYPES = { lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true, cdash: true, ldash: true, gdash: true, adash: true, rdash: true, hdash: true, gibase: true, giface: true, notach: true };
 // the shift-light test (page.js Alerts): rpm climbs from TEST_FROM to just past the shift point, then holds
 const TEST_FROM = 1500, TEST_CLIMB_MS = 2500, TEST_HOLD_MS = 1200;
 // night colours (Cluster Themes "nightDim"): after sunset the theme's whites and greys go to this brightness
@@ -873,7 +870,7 @@ class HudApp {
             if (['hudLayout', 'inComfort', 'inSport', 'inEco', 'byMode'].indexOf(key) >= 0 && this.screen.yielded) this.screen.release();
             if (PLACE_KEYS.indexOf(key) >= 0) this._guard('place', () => this._place());
             else if (LIVE_KEYS.indexOf(key) >= 0) this.widgets.forEach((x) => { x.last = null; });
-            else if (LOOK_KEYS.indexOf(key) >= 0) this.widgets.forEach((x) => { if (!x.sheet && (/^[clgar]dash$/.test(x.w.type) || x.w.type === 'gibase' || x.w.type === 'robase')) this._dashLook(x); });
+            else if (LOOK_KEYS.indexOf(key) >= 0) this.widgets.forEach((x) => { if (!x.sheet && (/^[clgar]dash$/.test(x.w.type) || x.w.type === 'gibase')) this._dashLook(x); });
             else if (key !== 'demo') {
                 let soft = false;
                 try { soft = this._softSwitch(key); } catch (e) { this.log.error('hud soft switch: ' + (e && e.stack || e)); }
@@ -2957,7 +2954,7 @@ class HudApp {
             this._blit(x, null, !on ? Buffer.alloc(iw * ih * 4) : a.icon === 'picture' ? paintPicture(a.pic, iw, ih, a.flip === true) : paintIcon(a.icon, w.w, w.h, color(t, a.color || 'fg')));
         }
         else if (w.type === 'icon') this._blit(x, null, paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')));
-        if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'gdash' || w.type === 'adash' || w.type === 'rdash' || w.type === 'gibase' || w.type === 'robase') this._dashLook(x);
+        if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'gdash' || w.type === 'adash' || w.type === 'rdash' || w.type === 'gibase') this._dashLook(x);
         if (w.type === 'sdash') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_geo', w.geo);
@@ -3406,34 +3403,6 @@ class HudApp {
             c.uniform(ref, 'u_face', F.face);
             c.uniform(ref, 'u_zone', F.zone);
             c.uniform(ref, 'u_misc', [this.nightOn ? 1 : 0, this.setting('viaggioFace') === 'red' ? 1 : 0, 0, 0]);
-        } else if (w.type === 'robase') {
-            // Rosso's backdrop (tools/gen_rosso.py): "geo" [tach cx, cy, the panels' cut radius, the dark disc's], "rows"
-            // [bars' x0, x1, first y, step], "bars" (4: { signal, min, max, alt... }), "prog" [x0, x1, y], "left"
-            // [separator y, tile x, y, size]; a full-panel layer at 0, 0
-            c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_geo', w.geo);
-            c.uniform(ref, 'u_rows', w.rows);
-            c.uniform(ref, 'u_left', w.left);
-            c.uniform(ref, 'u_look', [0, 0, 0, 0]);
-            c.uniform(ref, 'u_barV', [0, 0, 0, 0]);
-            c.uniform(ref, 'u_barP', [-1, -1, -1, -1]);
-            c.uniform(ref, 'u_prog', w.prog.concat([-1]));
-        } else if (w.type === 'ropod') {
-            // Rosso's rev counter: "tach" [cx, cy, the pod's radius] on the panel
-            c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_tach', [w.tach[0] - w.x, w.tach[1] - w.y, w.tach[2], 0]);
-            c.uniform(ref, 'u_arcs', [0, 0, 0, 0]);
-            c.uniform(ref, 'u_shift', [0, 0]);
-        } else if (w.type === 'rogear') {
-            // Rosso's gear: drawn from the font's spaced atlas, "disc" the inner disc's radius
-            const a = this._atlasSpaced(w.font, x.ci);
-            x.atlas = a;
-            c.bind(ref, 'u_font', a.ref);
-            c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_atlas', [a.cols, a.rows, a.cellW, a.cellH]);
-            c.uniform(ref, 'u_gear', [-1, -1, 1, 1]);
-            c.uniform(ref, 'u_pen', [0, 0, w.travel || 120, w.disc]);
-            c.uniform(ref, 'u_color', rgba(color(t, w.color || 'fg')));
         } else if (w.type === 'gihv') {
             // Giallo's HV battery: "bar" [x0, y0, x1, y1] of the segments, on the panel
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3800,7 +3769,6 @@ class HudApp {
      * (LOOK_KEYS): no rebuild for them (a rebuild re-sends every layer, seconds on the car).
      */
     _dashLook(x) {
-        if (x.w.type === 'robase') { x.bg = { dark: 1, plain: 2 }[this.setting('rossoBg')] || 0; x.last = null; return; }
         if (x.w.type !== 'gibase') x.c.uniform(x.ref, 'u_plain', [this.setting('backdrops') === false ? 1 : 0]);
         if (x.w.type === 'cdash') x.c.uniform(x.ref, 'u_bgStyle', [this.setting('apexBackdrop') === 'carbon' ? 1 : 0]);
         if (x.w.type === 'rdash') x.c.uniform(x.ref, 'u_dial', [{ red: 1, yellow: 2 }[this.setting('vetroDial')] || 0]);
@@ -4222,7 +4190,6 @@ class HudApp {
         if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'gatach' || w.type === 'anlights') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         // Cinque's tach needle: its direction along the knots (thousands), red from "red" up
         if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
-        if (w.type === 'ropod') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Hexa: the last pull's peak and its fade, then the revs
         if (w.type === 'hdash') { const rv = f(w.ang[2] * 1000), pv = this._revPeak(Date.now(), rv, HEXA_PEAK_HOLD); return ['u_rev', [pv[0], pv[1], 0, rv]]; }
         return null;
@@ -4439,8 +4406,6 @@ class HudApp {
                 if (w.coldWhen && sp[w.coldWhen]) role = VERDICT.COLD;
                 if (w.hotWhen && sp[w.hotWhen]) role = 'hot';
             }
-            // "sportColor": this colour in a Sport mode (Rosso's drive mode)
-            if (w.sportColor && this.driveMode === 'sport') role = w.sportColor;
             // "litBand" [from, to] rpm: the colour "litColor" while the revs are in that band (Aero's scale numbers)
             if (w.litBand) { const r = isNum(this.rpmF) ? this.rpmF : this._raw('rpm'); if (isNum(r) && r >= w.litBand[0] && r < w.litBand[1]) role = w.litColor || 'fg'; }
             role = smartTemps.role(this, w, role);       // temperature bands (cold, warming, hot), outside ice
@@ -4862,60 +4827,6 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             x.c.uniform(x.ref, 'u_cardS', st);
-        } else if (w.type === 'robase') {
-            // Rosso: the carbon's light (the revs), the shift flash on the outlines, the bars and their peaks, the progress
-            const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 200) / 200;
-            const rpm = isNum(this.rpmF) ? this.rpmF : this._raw('rpm');
-            const light = isNum(rpm) ? Math.round(Math.min(1, Math.max(0, (rpm - 1000) / 6000)) * 50) / 50 : 0;
-            const fl = this._shiftNow(now)[1] > 0.5 ? 1 : 0;
-            const bars = this._gialloBars(w);
-            x.peaks = x.peaks || [null, null, null, null];
-            const bv = bars.map((b) => { const v = b ? this._raw(b.signal) : null; return isNum(v) ? q((v - b.min) / (b.max - b.min)) : 0; });
-            const bp = bv.map((v, i) => {
-                const p = x.peaks[i];
-                if (!p || v >= p.v || now - p.t > ROSSO_PEAK_HOLD) x.peaks[i] = { v, t: now };
-                const k = x.peaks[i];
-                return k.v > v + 0.01 ? k.v : -1;
-            });
-            // the song's progress; its empty track while there is none, so the panel's block keeps its shape
-            const e = this._mediaElapsed(), pr = this._mediaOn() && e !== null && this.media.total > 0 ? q(e / this.media.total) : 0;
-            const key = [x.bg, light, fl].concat(bv, bp, [pr]).join('|');
-            if (!force && key === x.last) return;
-            x.last = key;
-            x.c.uniform(x.ref, 'u_look', [x.bg || 0, light, fl, 0]);
-            x.c.uniform(x.ref, 'u_barV', bv);
-            x.c.uniform(x.ref, 'u_barP', bp);
-            x.c.uniform(x.ref, 'u_prog', w.prog.concat([pr]));
-        } else if (w.type === 'ropod') {
-            // Rosso: the fuel and coolant arcs, their warnings (a slow pulse)
-            const fuel = this._raw('fuel'), cool = this._raw('coolant');
-            const ff = isNum(fuel) ? Math.round(Math.min(1, Math.max(0, fuel)) * 100) / 100 : 0;
-            const cf = isNum(cool) ? Math.round(Math.min(1, Math.max(0, (cool - 50) / 80)) * 100) / 100 : 0;
-            const wn = (isNum(fuel) && fuel < ROSSO_FUEL_LOW ? 1 : 0) + (isNum(cool) && cool > ROSSO_HOT_C ? 2 : 0);
-            const pulse = wn ? Math.round((0.5 + 0.5 * Math.sin(now / 318)) * 10) / 10 : 0;
-            const key = [ff, cf, wn, pulse].join('|');
-            if (!force && key === x.last) return;
-            x.last = key;
-            x.c.uniform(x.ref, 'u_arcs', [ff, cf, wn, pulse]);
-        } else if (w.type === 'rogear') {
-            // Rosso: the gear; on a change the old one slides out as the new one slides in (up on an upshift)
-            const g = this._token('gearnum'), a = x.atlas;
-            if (x.gear === undefined) { x.gear = g; x.from = null; x.at = 0; }
-            if (g !== x.gear) {
-                const n0 = parseInt(x.gear, 10), n1 = parseInt(g, 10);
-                x.dir = isNum(n0) && isNum(n1) && n1 < n0 ? -1 : 1;
-                x.from = x.gear; x.gear = g; x.at = now;
-            }
-            const t = x.from === null ? 1 : Math.min(1, (now - x.at) / GEAR_SLIDE_MS);
-            if (t >= 1) x.from = null;
-            const idx = (ch) => { const k = ch ? a.chars.indexOf(ch.charAt(0)) : -1; return k; };
-            // each glyph sits at the atlas pen with its advance: centred, its middle on the disc's
-            const shift = (ch) => (ch && isNum(a.adv[ch.charAt(0)]) ? a.cellW / 2 - (a.pen + a.adv[ch.charAt(0)] / 2) : 0);
-            const key = [x.from, x.gear, Math.round(t * 30)].join('|');
-            if (!force && key === x.last) return;
-            x.last = key;
-            x.c.uniform(x.ref, 'u_gear', [idx(x.from), idx(x.gear), t, x.dir || 1]);
-            x.c.uniform(x.ref, 'u_pen', [shift(x.from), shift(x.gear), w.travel || 120, w.disc]);
         } else if (w.type === 'gihv') {
             const v = this._raw('hvSoc'), lv = isNum(v) ? Math.round(Math.min(1, Math.max(0, v / 100)) * 200) / 200 : -1;
             if (!force && lv === x.last) return;

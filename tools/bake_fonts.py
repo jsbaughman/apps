@@ -208,21 +208,8 @@ CLUSTER_FONTS = [
     ('vi_big', 'Michroma-Regular.ttf', 150, DIGITS + '-', 0),
     ('vi_bigu', 'Michroma-Regular.ttf', 18, UPPER + '/', 0),
     ('vi_info', 'Barlow-Medium.ttf', 20, DIGITS + ':- APM\u00b7\u00b0FC'),
-    # Rosso (tools/gen_rosso.py): Saira Italic, bold for the numbers, the gear and the speed (SIL OFL)
-    ('ro_num', 'Saira-Italic[wdth,wght].ttf', 30, DIGITS, 0, [700, 100]),
-    ('ro_gear', 'Saira-Italic[wdth,wght].ttf', 141, DIGITS + 'PRNDSM-', 0, [700, 100]),   # the gear's atlas (drawn by the rogear shader)
-    ('ro_badge', 'Saira-Italic[wdth,wght].ttf', 24, 'AM', 0, [600, 100]),
-    ('ro_temp', 'Saira-Italic[wdth,wght].ttf', 29, DIGITS + '-\u00b0', 0, [700, 100]),
-    ('ro_speed', 'Saira-Italic[wdth,wght].ttf', 150, DIGITS + '-', 0, [700, 100]),
-    ('ro_mph', 'Saira-Italic[wdth,wght].ttf', 26, UPPER + '/', 0, [600, 100]),
-    ('ro_mode', 'Saira-Italic[wdth,wght].ttf', 22, UPPER + ' +', 0, [600, 100]),
-    ('ro_lab', 'Saira-Italic[wdth,wght].ttf', 18, UPPER + ' ', 0, [500, 100]),
-    ('ro_val', 'Saira-Italic[wdth,wght].ttf', 34, DIGITS + '.-', 0, [700, 100]),
-    ('ro_unit', 'Saira-Italic[wdth,wght].ttf', 17, LOWER + UPPER + '\u00b0/%', 0, [500, 100]),
+    # the song's title in Pista and Cromo: Saira Italic (SIL OFL)
     ('ro_title', 'Saira-Italic[wdth,wght].ttf', 26, ''.join(chr(i) for i in range(32, 127)), 0, [600, 100]),
-    ('ro_artist', 'Barlow-Medium.ttf', 20, ''.join(chr(i) for i in range(32, 127))),
-    ('ro_time', 'Saira-Italic[wdth,wght].ttf', 15, DIGITS + ':-', 0, [500, 100]),
-    ('ro_big', 'Saira-Italic[wdth,wght].ttf', 26, DIGITS + ':- APM', 0, [700, 100]),
     # Notte (tools/gen_notte.py): Saira Italic (at its widest, semi-bold, for the tach's numbers, the speed and the gear; bold
     # for the pods and the bottom gauges); Barlow for the header, the panels and small print
     ('no_num', 'Saira-Italic[wdth,wght].ttf', 54, DIGITS, 0, [600, 125]),   # Saira Italic at its widest, semi-bold

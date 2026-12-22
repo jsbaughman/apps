@@ -6,12 +6,18 @@
 //   version: the app's version, like '1.6.0'
 //   title:   one short line on what changed
 //   themes:  the themes it touches; the first one's picture (images/cluster-<name>.png) is shown
-//   kind:    'new' (a new theme), 'feature', 'look' (a visual change) or 'fix'
+//   kind:    'new' (a new theme), 'feature', 'look' (a visual change), 'fix' or 'removed' (a theme taken out)
 //   text:    a sentence or two for drivers; HTML is allowed
 //   car:     optional, true once it has been seen working on a car
 //   image:   optional, a picture in images/ to show instead of the theme's (a close-up of what changed)
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
+  {
+    date: '2026-12-22', app: 'pro', version: '1.30.0', kind: 'removed',
+    themes: ['Rosso'],
+    title: 'Rosso is no longer in Pro',
+    text: 'Rosso has been taken out of the Themes list. If it was your theme, or a drive mode\'s, the cluster shows Pista after the update: pick another in the Themes tab.',
+  },
   {
     date: '2026-12-22', app: 'pro', version: '1.29.0', kind: 'feature',
     themes: ['Veloce'],

@@ -52,6 +52,7 @@
   .tag.k-new { background: rgba(255, 200, 60, 0.14); color: #ffd25e; }
   .tag.k-feature { background: rgba(90, 160, 255, 0.14); color: #8dbdff; }
   .tag.k-look { background: rgba(190, 130, 255, 0.14); color: #c9a2ff; }
+  .tag.k-removed { background: rgba(255, 255, 255, 0.08); color: #c9ccd4; }
   .tag.k-fix { background: rgba(255, 255, 255, 0.08); color: #c9ccd4; }
   .tag.car { background: rgba(70, 200, 120, 0.10); color: #6fdc9a; }
 
@@ -133,9 +134,9 @@
 
 <div id="lb"><img alt=""></div>
 
-<script src="updates.js?v=2026-12-22c"></script>
+<script src="updates.js?v=2026-12-22d"></script>
 <script>
-  const KIND = { new: 'New theme', feature: 'Feature', look: 'Look', fix: 'Fix' };
+  const KIND = { new: 'New theme', feature: 'Feature', look: 'Look', fix: 'Fix', removed: 'Removed' };
   const slug = (name) => name.toLowerCase().replace(/ /g, '-');
   const fmt = (iso) => {
     const d = new Date(iso + 'T12:00:00');

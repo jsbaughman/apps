@@ -351,18 +351,6 @@ const THEMES = {
         hot: [240, 24, 34, 255], red8: [255, 86, 72, 255], cool: [200, 206, 218, 255], icon: [240, 244, 250, 255],
         numWhite: [244, 246, 250, 255],
     },
-    // Rosso (layout rosso.json, tools/gen_rosso.py): a round rev counter with the gear in its middle and a glow from under
-    // it to the revs, between two lens-shaped panels on red carbon; white type, grey labels, red accents.
-    rosso: {
-        name: 'Rosso',
-        fg: [246, 246, 248, 255], dim: [150, 148, 150, 255], track: [122, 64, 62, 255], arc: [246, 246, 248, 255],
-        glow: 0.85, stripe: false,
-        bar: { low: [230, 34, 30], mid: [230, 34, 30], high: [255, 60, 44], midAt: 'shift' },
-        rev: { from: [230, 34, 30], to: [230, 34, 30] },
-        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [205, 205, 208, 255], head: [246, 246, 248, 255],
-        ink: [14, 13, 13, 255], accent: [230, 34, 30, 255], well: [0, 0, 0, 255], faint: [150, 148, 150, 255],
-        hot: [255, 60, 44, 255], cool: [200, 200, 206, 255], icon: [236, 236, 238, 255],
-    },
     // Hexa (layout hexa.json, tools/gen_hexa.py): a glass rev arc over a floor of lit hex tiles, cyan-framed glass gauges
     // either side; white type, cyan icons and units, a red gear.
     hexa: {
