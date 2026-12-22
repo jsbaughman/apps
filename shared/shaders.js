@@ -5855,7 +5855,7 @@ precision highp float;
 varying vec2 v_uv;
 uniform vec2 u_size;
 uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
-uniform vec4 u_c;        // the ring's centre x, y (panel px), its scale, the scale's start (degrees)
+uniform vec4 u_c;        // the ring's centre x, y (panel px), its scale, where the light starts (degrees)
 uniform vec4 u_box;      // the box at the foot: its top y, its top corners' x, its sides' slope (x per px down)
 uniform vec4 u_rev;      // 0, 0, 0, the needle's direction (degrees, 0 straight up, + clockwise)
 uniform vec2 u_shift;    // near the shift point 0..1, the flash 0 / 1
@@ -5879,7 +5879,7 @@ void main() {
         // the light behind the needle
         float d = u_rev.w - ph;
         if (d > -1.0) {
-            float on = smoothstep(u_c.w - 6.0, u_c.w + 6.0, ph);          // none before the scale's start
+            float on = smoothstep(u_c.w - 6.0, u_c.w + 6.0, ph);          // none before its start
             float t = clamp((r - 142.0) / 74.0, 0.0, 1.0);
             float fall = 0.68 + 0.32 * exp(-pow(max(d - 4.0, 0.0) / 30.0, 1.5));
             float ray = abs(ph - floor(ph / 3.75 + 0.5) * 3.75) * 0.01745 * r;
@@ -5891,13 +5891,13 @@ void main() {
             over(c, al, k, min(v * 1.12, 1.0) * foot * (1.0 - 0.94 * num));
             float far = clamp((r - 128.0) / 90.0, 0.0, 1.0) * fall;
             over(c, al, vec3(1.0, 0.52, 0.12), line * far * 0.5 * on * foot * (1.0 - num));
-            // the numbers stay readable over the light: a dark edge round them, and the white ones at full white
+            // the numbers stay readable over the light: a dark edge round them, and full white (red would sink in it)
             if (r < 258.0) {
                 vec2 e = 2.4 / u_size;
                 float halo = max(max(texture2D(u_mask, v_uv + e).r, texture2D(u_mask, v_uv - e).r),
                                  max(texture2D(u_mask, v_uv + vec2(e.x, -e.y)).r, texture2D(u_mask, v_uv - vec2(e.x, -e.y)).r));
                 over(c, al, vec3(0.10, 0.02, 0.0), halo * (1.0 - num) * 0.62 * on);
-                over(c, al, vec3(1.0), num * on * step(ph, 45.0) * 0.9);
+                over(c, al, vec3(1.0), num * on * 0.9);
             }
             // the dim band lit up over it
             float dim = smoothstep(266.0, 268.0, r) * (1.0 - smoothstep(284.0, 290.0, r));

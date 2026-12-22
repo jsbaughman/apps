@@ -406,7 +406,17 @@ def map_layouts(app_id):
     for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         if not f.endswith('.json'):
             continue
-        for w in json.load(open(os.path.join(folder, f), encoding='utf-8')).get('widgets', []):
+        widgets = json.load(open(os.path.join(folder, f), encoding='utf-8')).get('widgets', [])
+        for w in widgets:
+            # The map is drawn just under the host's (this connection's) lowest layer over the window: a solid layer of
+            # the same connection under the backdrop would cover it (Veloce 1.29.0, Fiamma 1.31.0: a black window)
+            h = w.get('hole') if w.get('holeWhen') == 'mapUp' else None
+            for v in widgets if h else []:
+                if (v is not w and v.get('type') == 'fill' and not v.get('hole') and v.get('conn', 0) == w.get('conn', 0)
+                        and v.get('z', 0) < w.get('z', 0) and v['x'] < h[0] + h[2] and v['x'] + v['w'] > h[0]
+                        and v['y'] < h[1] + h[3] and v['y'] + v['h'] > h[1]):
+                    raise SystemExit('%s: %s: "%s" would cover the map in "%s"\'s window: give it another "conn"'
+                                     % (app_id, f, v['id'], w['id']))
             m = w.get('mapLayout')
             if not m:
                 continue

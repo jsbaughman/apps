@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-22', app: 'pro', version: '1.31.1', kind: 'fix',
+    themes: ['Fiamma', 'Veloce'],
+    title: 'Fiamma and Veloce: the map shows',
+    text: 'The Waze map was hidden behind a black panel in these two themes, and now shows in its window. Fiamma\'s tach also runs from 0 to 8 now, red from 7.',
+  },
+  {
     date: '2026-12-22', app: 'pro', version: '1.31.0', kind: 'new',
     themes: ['Fiamma'],
     title: 'New theme: Fiamma',

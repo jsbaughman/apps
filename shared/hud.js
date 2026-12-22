@@ -3287,10 +3287,10 @@ class HudApp {
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
         } else if (w.type === 'fitach') {
-            // Fiamma's needle: "mask" the numbers' cover, "centre" [x, y, scale], "knots", "box"; the revs: _tachUniform
+            // Fiamma's needle: "mask" the numbers' cover, "centre" [x, y, scale], "knots", "start", "box"; the revs: _tachUniform
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
-            c.uniform(ref, 'u_c', w.centre.concat([w.knots[0][1]]));
+            c.uniform(ref, 'u_c', w.centre.concat([isNum(w.start) ? w.start : w.knots[0][1]]));   // "start": where the light begins
             c.uniform(ref, 'u_box', w.box);
             c.uniform(ref, 'u_rev', [0, 0, 0, w.knots[0][1]]);
             c.uniform(ref, 'u_shift', [0, 0]);
