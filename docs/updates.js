@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-21', app: 'pro', version: '1.28.4', kind: 'look',
+    themes: ['Angled'],
+    title: 'Angled: smaller range and outside temperature',
+    text: 'The fuel range and outside temperature along the bottom are 20% smaller, and the oil temperature sits a little lower, clear of its label.',
+  },
+  {
     date: '2026-12-21', app: 'pro', version: '1.28.3', kind: 'fix',
     themes: ['Angled', 'Gemelli'],
     title: 'Angled and Gemelli: the sweeps follow their gauges',
