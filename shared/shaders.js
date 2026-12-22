@@ -5885,8 +5885,7 @@ uniform vec4 u_ndl;
 uniform vec4 u_col;
 uniform vec4 u_ndc;
 uniform vec4 u_red;
-uniform vec4 u_trk;      // the track under the sweep: rgb, alpha (0: none), the arc's start to u_tre.x
-uniform vec4 u_tre;      // the track's end phi
+uniform vec4 u_grd;      // a gradient sweep (the owner's Dec 21 ask): rgb, alpha (0: none, the solid u_col band)
 uniform vec4 u_shd;
 uniform sampler2D u_mask;
 
@@ -5915,11 +5914,6 @@ void main() {
     }
     float px = radians(1.0) * d;                              // px along the arc per degree here
     float fromStart = (ph - u_geo.z) * dir * px;              // px along the arc from the start (> 0: past it)
-    if (u_trk.w > 0.0 && m >= -1.0) {                         // the track: a gradient as deep as the sweep, the whole arc
-        float on = clamp(fromStart + 0.5, 0.0, 1.0) * clamp((u_tre.x - ph) * dir * px + 0.5, 0.0, 1.0);
-        float g = (1.0 - smoothstep(u_geo.w * 0.55, u_geo.w, m)) * mix(1.0, 0.25, clamp(m / u_geo.w, 0.0, 1.0));
-        over(c, a, u_trk.rgb, on * g * u_trk.w);
-    }
     if (L < 0.5) { gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0)); return; }
     float toRead = (u_val.w - ph) * dir * px;                 // px along the arc to the reading (> 0: before it)
     bool hot = u_val.x > 0.5;
@@ -5945,6 +5939,10 @@ void main() {
         float near = 0.85 + 0.15 * exp(-max(toRead, 0.0) / 60.0);
         float prof = m >= 0.0 ? (1.0 - smoothstep(u_geo.w * 0.55, u_geo.w, m)) * (0.78 + 0.22 * exp(-m / 6.0))
                               : exp(m / 3.0);
+        if (u_grd.w > 0.0 && !hot) {                          // bright at the rim, fading inward, brighter near the reading
+            float g = (1.0 - smoothstep(u_geo.w * 0.55, u_geo.w, m)) * mix(1.0, 0.2, clamp(m / u_geo.w, 0.0, 1.0));
+            over(c, a, u_grd.rgb, lit * near * (m >= 0.0 ? g : exp(m / 3.0)) * u_grd.w);
+        } else
         over(c, a, blue, lit * near * prof * 0.88);
         over(c, a, pale, lit * near * clamp(1.8 - abs(m), 0.0, 1.0) * 0.8);
     }
