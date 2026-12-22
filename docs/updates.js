@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-22', app: 'pro', version: '1.28.7', kind: 'look',
+    themes: ['Arco Map', 'Viaggio'],
+    title: 'Arco Map and Viaggio: a sharper map',
+    text: 'As in Gemelli, the phone now draws the map at a bigger size for these themes, so it is stretched less and looks sharper in the same window. Roads and street names are smaller and more of the area shows. It needs Waze on Cluster 0.18.0 and cluster-render 0.10.0 or newer, and starts the next time the phone connects.',
+  },
+  {
     date: '2026-12-22', app: 'pro', version: '1.28.6', kind: 'look',
     themes: ['Gemelli'],
     title: 'Gemelli: a sharper map',
