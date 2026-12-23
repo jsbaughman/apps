@@ -586,7 +586,8 @@ const unitName = (map, v) => map[v] || (Object.values(map).indexOf(v) >= 0 ? v :
 const PROGRAMS = { S_MINUS_PROGRAMM: 'S', M_MINUS_PROGRAMM: 'M', 1: 'S', 2: 'M' };
 const MODE_NAME = { comfort: 'Comfort', sport: 'Sport', eco: 'Eco Pro' };
 const FRESH_MS = 3000;
-const TZ_AUTO = -9999;           // the "timeZone" setting's Automatic: the head unit's own time zone
+const KOMBI_IF = 'de.bmw.infotainment.KombiIF';
+const TZ_AUTO = -9999;           // the "timeZone" setting's Automatic: the car's own time (shared/tz.js)
 // A plug-in hybrid's high-voltage battery charge: read-only UDS 22 DDBC from its battery unit (SME, 0x07), 0.1 %.
 // The read Redline 2.0 and eDrive use (cauliflowermossgrape/idrive7-apps, MIT; apps/redline/electrical.js).
 // Asked every HV_EVERY_MS only while a shown readout uses it; a car that doesn't answer is asked once a minute.
@@ -779,6 +780,9 @@ class HudApp {
         this.hvSoc = null; this.hvSocAt = 0;  // %, a plug-in hybrid's battery charge (HV_SOC)
         this.licenseFile = path.join(ctx.dataDir || '.', 'license.json');   // a licensed app: the VIN licensed last time (_licenseCached)
         if (this.config.license) this._licenseCached();
+        this.tzFile = path.join(ctx.dataDir || '.', 'car-tz.json');
+        this.carTz = null;                   // minutes from UTC by the time the car's cluster shows (_carTime); kept for the next start
+        try { const m = JSON.parse(fs.readFileSync(this.tzFile, 'utf8')).offsetMin; if (tz.valid(m)) this.carTz = m; } catch (e) { /* none yet */ }
         this.evFile = path.join(ctx.dataDir || '.', 'evrange.json');
         this.ev = { km: 0, pct: 0 };         // electric driving learned: km, % of charge it used
         try { const e = JSON.parse(fs.readFileSync(this.evFile, 'utf8')); if (isNum(e.km) && isNum(e.pct)) this.ev = { km: e.km, pct: e.pct }; } catch (e) { /* none yet */ }
@@ -1047,7 +1051,7 @@ class HudApp {
             // BMW's vehicle state, for the switch-off guard (vehicle_state.js)
             'de.bmw.infrastructure.VehicleCondition': { VehicleCondition: (v) => this.vstate.feed(v) },
             // fuel and range (cauliflowermossgrape's live_data, MIT): litres (255 = none) and km (4095 = none)
-            'de.bmw.infotainment.KombiIF': {
+            [KOMBI_IF]: {
                 statusRangeTankStatus: (v) => {
                     const f = v && v.fluidLevelFuelTank, r = v && v.range, o = v && v.mileageKilometre;
                     this.fuelL = isNum(f) && f >= 0 && f < 255 ? f : null;
@@ -1133,6 +1137,8 @@ class HudApp {
                 },
             },
         };
+        // the time the car's own cluster shows, for the clock's zone; only for an app that declares it
+        if (this._declaresField(KOMBI_IF, 'statusShowTimeDate')) extra[KOMBI_IF].statusShowTimeDate = (v) => this._carTime(v);
         // now playing (the Vector layouts' music panel): the head unit's own media state, front screen only. Optional
         // (app.json): not every unit may have it, and whether CarPlay fills it is not known yet. Added last, so the
         // one-at-a-time SOME/IP setup (signals.js) reaches every vehicle signal before it, whatever this one does
@@ -2541,15 +2547,28 @@ class HudApp {
         return isNum(s) && s > 0 ? s : (this.config.tankLitres || 65);
     }
 
+    /** The time the car's cluster shows (KombiIF statusShowTimeDate): the car's offset from UTC, kept for the next start. */
+    _carTime(v) {
+        const m = tz.fromShown(v, Date.now());
+        if (m === null || m === this.carTz) return;
+        this.log.info('clock: the car shows UTC' + (m < 0 ? '' : '+') + m / 60 + (this.carTz === null ? '' : ', was UTC' + (this.carTz < 0 ? '' : '+') + this.carTz / 60));
+        this.carTz = m;
+        try { fs.writeFileSync(this.tzFile, JSON.stringify({ offsetMin: m, at: Date.now() })); } catch (e) { this.log.warn('clock: cannot save ' + this.tzFile + ' (' + e.message + ')'); }
+    }
+
     /**
-     * Local time. The head unit's clock runs on UTC (issues #6, #8: the clock 5 to 7 hours ahead), so the "timeZone"
-     * setting wins (minutes from UTC, or a named zone that follows its own daylight saving: shared/tz.js;
-     * TZ_AUTO = the unit's own), then config.utcOffsetMinutes.
+     * Minutes from UTC for the clock and the date, null: the head unit's own clock. That runs on UTC (issues #6, #8: the
+     * clock 5 to 7 hours ahead), so the "timeZone" setting wins (minutes from UTC, or a named zone that follows its own
+     * daylight saving: shared/tz.js), then on TZ_AUTO the car's own time (_carTime), then config.utcOffsetMinutes.
      */
+    _tzOffset() {
+        const zoned = tz.offset(this.ctx.settings.item('timeZone') ? this.setting('timeZone') : TZ_AUTO);
+        return [zoned, this.carTz, this.config.utcOffsetMinutes].find(isNum);
+    }
+
+    /** Local time (_tzOffset). */
     _now() {
-        const setting = this.ctx.settings.item('timeZone') ? this.setting('timeZone') : TZ_AUTO;
-        const zoned = tz.offset(setting);            // a fixed offset, or a named zone with its daylight saving
-        const off = isNum(zoned) ? zoned : this.config.utcOffsetMinutes;
+        const off = this._tzOffset();
         if (!isNum(off)) return new Date();
         const d = new Date(Date.now() + off * 60000);
         return { getHours: () => d.getUTCHours(), getMinutes: () => d.getUTCMinutes() };
@@ -2557,9 +2576,7 @@ class HudApp {
 
     /** Today's local date { y, m (1..12), d } by the same time zone as the clock (_now). */
     _localDate() {
-        const setting = this.ctx.settings.item('timeZone') ? this.setting('timeZone') : TZ_AUTO;
-        const zoned = tz.offset(setting);
-        const off = isNum(zoned) ? zoned : this.config.utcOffsetMinutes;
+        const off = this._tzOffset();
         if (!isNum(off)) { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate() }; }
         const n = new Date(Date.now() + off * 60000);
         return { y: n.getUTCFullYear(), m: n.getUTCMonth() + 1, d: n.getUTCDate() };
@@ -2567,13 +2584,14 @@ class HudApp {
 
     /**
      * Where sunrise and sunset are worked out (the Auto theme, Night colours): config.location if a layout author set
-     * one, else the middle of the zone the "timeZone" setting names (shared/tz.js), else the middle of the US.
+     * one, else the middle of the zone the "timeZone" setting names (shared/tz.js), else a place by the car's own
+     * offset, else the middle of the US.
      */
     _sunPlace() {
         const c = this.config.location;
         if (c && isNum(c.lat) && isNum(c.lon)) return [c.lat, c.lon];
         const setting = this.ctx.settings.item('timeZone') ? this.setting('timeZone') : TZ_AUTO;
-        const p = tz.place(isNum(setting) && setting !== TZ_AUTO ? setting : this.config.utcOffsetMinutes);
+        const p = tz.place(isNum(setting) && setting !== TZ_AUTO ? setting : isNum(this.carTz) ? this.carTz : this.config.utcOffsetMinutes);
         return p ? [p.lat, p.lon] : [tz.FALLBACK.lat, tz.FALLBACK.lon];
     }
 
@@ -4070,6 +4088,15 @@ class HudApp {
         if (!sig || !sig.loadConfig) return false;
         if (sig.hasNative && !sig.hasNative()) return true;      // the bench / emulator: its stub takes any interface
         try { sig.loadConfig(iface); return true; } catch (e) { return false; }
+    }
+
+    /** Does app.json declare this field of an interface? */
+    _declaresField(iface, field) {
+        if (!this._declares(iface)) return false;
+        const sig = this.ctx.signals;
+        if (sig.hasNative && !sig.hasNative()) return true;      // the bench / emulator, as in _declares
+        const f = sig.loadConfig(iface).fields;
+        return !!(f && f[field]);
     }
 
     /**

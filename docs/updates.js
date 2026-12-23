@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-23', app: 'pro', version: '1.33.0', kind: 'feature',
+    themes: ['Fiamma', 'Aero', 'Veloce', 'Apex', 'Giallo', 'Viaggio', 'Notte', 'Sportivo', 'Rotondo'],
+    title: 'Clocks set themselves',
+    text: 'Every theme with a clock now follows the time your car shows, daylight saving included, so there is no time zone to pick. If you already picked one it stays; set "Time zone (clock)" to Automatic to follow the car.',
+  },
+  {
     date: '2026-12-23', app: 'pro', version: '1.32.9', kind: 'fix',
     themes: ['Fiamma'],
     title: 'Fiamma: clock settings where you need them',

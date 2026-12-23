@@ -1,8 +1,10 @@
 'use strict';
 /**
- * Time zones for the clock. The head unit's clock runs on UTC and no car signal gives the local zone (issues #6, #8),
- * so the "timeZone" setting picks one. Its value is minutes from UTC (a fixed offset), AUTO (the head unit's own),
- * or a ZONES code (10000+): a named zone that follows its daylight saving rules by itself.
+ * Time zones for the clock. The head unit's clock runs on UTC (issues #6, #8) and no car signal names the local zone,
+ * but the car says what time its own cluster shows (KombiIF statusShowTimeDate, the zone and summer time set in
+ * iDrive): the difference to UTC is the car's offset (fromShown; after carclock.js in cauliflowermossgrape's
+ * idrive7-apps, MIT). The "timeZone" setting on AUTO uses it. Its other values: minutes from UTC (a fixed offset), or
+ * a ZONES code (10000+): a named zone that follows its daylight saving rules by itself.
  * US rules: from the second Sunday of March, 2:00 local, to the first Sunday of November, 2:00 local (since 2007).
  * EU rules: from the last Sunday of March to the last Sunday of October, both at 1:00 UTC.
  */
@@ -67,13 +69,32 @@ function offset(v, t) {
     return z[1] + (dst(t, z[1], z[2]) ? 60 : 0);
 }
 
-/** The setting value as the settings row shows it. */
-function name(v) {
-    if (v === AUTO || typeof v !== 'number') return 'Not set (UTC)';   // the head unit's clock is UTC: pick a zone
+/** Is `m` a possible offset: whole quarter hours from UTC-12 to UTC+14? */
+function valid(m) { return typeof m === 'number' && m >= -720 && m <= 840 && m % 15 === 0; }
+
+/**
+ * Minutes from UTC by the time the car's cluster shows (`v`: KombiIF statusShowTimeDate) at UTC ms `t`: that time of
+ * day less UTC's, to the nearest quarter hour; null when it shows none. The status is odd while a time is shown, even
+ * while it shows --:--, 15 when not filled in.
+ */
+function fromShown(v, t) {
+    const s = v && v.statusDisplayClockTimeDate;
+    if (typeof s !== 'number' || s === 15 || s % 2 !== 1) return null;
+    if (!(v.displayHour >= 0 && v.displayHour < 24 && v.displayMinute >= 0 && v.displayMinute < 60)) return null;
+    const sec = v.displaySecond >= 0 && v.displaySecond < 60 ? v.displaySecond : 0, DAY = 86400000;
+    const diff = ((((v.displayHour * 60 + v.displayMinute) * 60 + sec) * 1000 - t) % DAY + DAY) % DAY;
+    let m = Math.round(diff / 900000) * 15 % 1440;
+    if (m > 840) m -= 1440;
+    return valid(m) ? m : null;
+}
+
+/** The setting value as the settings row shows it; `car`: the car's own offset, null while it isn't known. */
+function name(v, car) {
+    if (v === AUTO || typeof v !== 'number') return valid(car) ? 'Automatic' : 'Not set (UTC)';   // UTC: pick a zone
     if (ZONES[v]) return ZONES[v][0];
     if (v === 0) return 'UTC';
     const a = Math.abs(v), h = Math.floor(a / 60), m = a % 60;
     return 'UTC' + (v < 0 ? '-' : '+') + h + (m ? ':' + (m < 10 ? '0' : '') + m : '');
 }
 
-module.exports = { AUTO, ZONES, FALLBACK, offset, name, place, dst };
+module.exports = { AUTO, ZONES, FALLBACK, offset, name, place, dst, valid, fromShown };

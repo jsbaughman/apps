@@ -122,7 +122,7 @@ HUD Widgets and Cluster Themes Pro each have their own page on the center screen
 1. Install **cluster-render** first. HUD Widgets and Cluster Themes Pro draw through it. It comes from the `robertnisipeanu/idrive-apps` Store source. With version 0.5.1 or newer, a cluster theme and a HUD layout can show at the same time.
 2. In the Store, go to **Settings, Add source**, enter **`jsbaughman/apps`**, and install HUD Widgets.
 3. Open the app from the apps menu on the center screen to pick a theme or layout.
-4. The head unit's clock runs on UTC, so set **Settings, Time zone (clock)** to your zone once (for example US Eastern). Named zones change for daylight saving by themselves.
+4. Cluster Themes Pro (1.33.0 and later) takes the time zone from the car's own clock. In HUD Widgets the clock runs on UTC, so set **Settings, Time zone (clock)** to your zone once (for example US Eastern). Named zones change for daylight saving by themselves.
 
 ### Getting Cluster Themes Pro
 
