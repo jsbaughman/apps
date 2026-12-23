@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-23', app: 'pro', version: '1.32.9', kind: 'fix',
+    themes: ['Fiamma'],
+    title: 'Fiamma: clock settings where you need them',
+    text: 'Fiamma\'s settings now include "Clock" (12 or 24 hour) and "Time zone (clock)". They were missing while Fiamma was on the cluster. If its clock is hours off, pick your time zone there.',
+  },
+  {
     date: '2026-12-23', app: 'pro', version: '1.32.8', kind: 'feature',
     themes: ['Aero'], image: 'aero-backgrounds.png',
     title: 'Aero: brushed gunmetal and perforated leather',
