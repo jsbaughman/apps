@@ -5861,7 +5861,7 @@ void main() {
 const FITACH = `// The Fiamma theme's needle (GLSL ES 1.00), tools/gen_fiamma.py over the glowing orange ring (the plate,
 // tools/gen_fiamma_pics.py): a long white needle from inside the numbers to the ring's rim, a dark edge round it, and behind it
 // the ring's light spilling inward all the way back to the scale's start: yellow at the band's foot, orange, then red to
-// nothing further in, brightest at the needle and easing off to about half behind it, with the fine rays lit in it; it stays under the numbers and marks (u_mask, R8, this layer's box), whitens the numbers it reaches, and stays out of the box
+// nothing further in, a sliver at the foot and wider the higher the revs, brightest at the needle and easing off to about half behind it, with the fine rays lit in it; it stays under the numbers and marks (u_mask, R8, this layer's box), whitens the numbers it reaches, and stays out of the box
 // at the ring's foot. The whole band flashes red at the shift point. Lengths below are the mockup's px (u_c.z of ours each).
 precision highp float;
 varying vec2 v_uv;
@@ -5892,24 +5892,29 @@ void main() {
         float d = u_rev.w - ph;
         if (d > -1.0) {
             float on = smoothstep(u_c.w - 6.0, u_c.w + 6.0, ph);          // none before its start
-            float t = clamp((r - 142.0) / 74.0, 0.0, 1.0);
+            // how far in it reaches: a sliver at the scale's foot, wider all the way up to the red end; "ri" is this
+            // point's radius with that stretched to the full depth
+            float deep = mix(7.5, 181.0, pow(clamp((ph + 165.0) / 255.0, 0.0, 1.0), 0.9));
+            float ri = 267.0 - (267.0 - r) * 125.0 / deep;
+            float t = clamp((ri - 142.0) / 74.0, 0.0, 1.0);
             float fall = 0.68 + 0.32 * exp(-pow(max(d - 4.0, 0.0) / 30.0, 1.5));
             float ray = abs(ph - floor(ph / 3.75 + 0.5) * 3.75) * 0.01745 * r;
             float line = clamp(1.1 - ray, 0.0, 1.0);
             float foot = 1.0 - smoothstep(266.5, 268.5, r);
             float v = t * t * fall * on;
-            float hot = smoothstep(196.0, 262.0, r) * (fall - 0.5) * 2.0;
+            float hot = smoothstep(196.0, 262.0, ri) * (fall - 0.5) * 2.0;
             vec3 k = mix(vec3(1.0, 0.24, 0.0), vec3(1.0, 0.68, 0.02), hot);
             over(c, al, k, min(v * 1.12, 1.0) * foot * (1.0 - 0.94 * num));
-            float far = clamp((r - 128.0) / 90.0, 0.0, 1.0) * fall;
+            float far = clamp((ri - 128.0) / 90.0, 0.0, 1.0) * fall;
             over(c, al, vec3(1.0, 0.52, 0.12), line * far * 0.5 * on * foot * (1.0 - num));
             // the numbers stay readable over the light: a dark edge round them, and full white (red would sink in it)
             if (r < 258.0) {
+                float lit = clamp(v * 2.0, 0.0, 1.0);
                 vec2 e = 2.4 / u_size;
                 float halo = max(max(texture2D(u_mask, v_uv + e).r, texture2D(u_mask, v_uv - e).r),
                                  max(texture2D(u_mask, v_uv + vec2(e.x, -e.y)).r, texture2D(u_mask, v_uv - vec2(e.x, -e.y)).r));
-                over(c, al, vec3(0.10, 0.02, 0.0), halo * (1.0 - num) * 0.62 * on);
-                over(c, al, vec3(1.0), num * on * 0.9);
+                over(c, al, vec3(0.10, 0.02, 0.0), halo * (1.0 - num) * 0.62 * lit);
+                over(c, al, vec3(1.0), num * lit * 0.9);
             }
             // the dim band lit up over it
             float dim = smoothstep(266.0, 268.0, r) * (1.0 - smoothstep(284.0, 290.0, r));

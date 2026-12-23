@@ -19,6 +19,12 @@ window.UPDATES = [
     text: "Aero's tach and left gauges now fill with Fiamma's glowing orange, gold in the band with light spilling under it that gets wider as the reading climbs.",
   },
   {
+    date: '2026-12-23', app: 'pro', version: '1.32.4', kind: 'look',
+    themes: ['Fiamma'],
+    title: 'Fiamma: the sweep widens with the revs',
+    text: 'The orange light in Fiamma\'s tach starts as a thin line at 0 and gets wider as the revs climb, widest at redline.',
+  },
+  {
     date: '2026-12-22', app: 'pro', version: '1.32.2', kind: 'feature',
     themes: ['Angolo'],
     title: 'Angolo: water temperature',
