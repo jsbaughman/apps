@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-23', app: 'pro', version: '1.32.7', kind: 'feature',
+    themes: ['Cromo Holiday'], image: 'cluster-cromo-holiday-camera.png',
+    title: 'Cromo Holiday makes room for the driver camera',
+    text: 'If your car has the driver camera at the top of the cluster, turn on "Leave room for the driver camera" in Settings. The tach gets smaller and sits below it, and the side dials move in. It is off by default.',
+  },
+  {
     date: '2026-12-23', app: 'pro', version: '1.32.6', kind: 'look',
     themes: ['Veloce'],
     title: 'Veloce: yellow into red at the redline',
