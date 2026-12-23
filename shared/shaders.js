@@ -5882,7 +5882,7 @@ void main() {
             float on = smoothstep(u_c.w - 6.0, u_c.w + 6.0, ph);          // none before its start
             // how far in it reaches: a sliver at the scale's foot, wider all the way up to the red end; "ri" is this
             // point's radius with that stretched to the full depth
-            float deep = mix(6.0, 145.0, pow(clamp((ph + 165.0) / 255.0, 0.0, 1.0), 0.9));
+            float deep = mix(7.5, 181.0, pow(clamp((ph + 165.0) / 255.0, 0.0, 1.0), 0.9));
             float ri = 267.0 - (267.0 - r) * 125.0 / deep;
             float t = clamp((ri - 142.0) / 74.0, 0.0, 1.0);
             float fall = 0.68 + 0.32 * exp(-pow(max(d - 4.0, 0.0) / 30.0, 1.5));
