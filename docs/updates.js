@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-23', app: 'pro', version: '1.32.8', kind: 'feature',
+    themes: ['Aero'], image: 'aero-backgrounds.png',
+    title: 'Aero: brushed gunmetal and perforated leather',
+    text: 'Two new choices under "Background (Aero)" in the settings: Brushed gunmetal and Perforated leather. Both run the full height of the cluster, bottom row included.',
+  },
+  {
     date: '2026-12-23', app: 'pro', version: '1.32.7', kind: 'feature',
     themes: ['Cromo Holiday'], image: 'cluster-cromo-holiday-camera.png',
     title: 'Cromo Holiday makes room for the driver camera',

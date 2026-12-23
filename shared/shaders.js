@@ -2496,6 +2496,40 @@ void main() {
 }
 `;
 
+// Aero's two backdrops after the owner's pictures (Dec 23 2026), at panel px p: 3 brushed gunmetal, 4 perforated leather.
+// Drawn here, not stored as pictures (disk room); shared by the whole theme's layer and its bottom row (AESTRIP), so they meet
+// without a seam. The light's falloff is fitted to the pictures.
+const AEROBG = `float bgHash(vec2 v) { return fract(sin(dot(v, vec2(12.9898, 78.233))) * 43758.55); }
+float bgNoise(vec2 v) {
+    vec2 i = floor(v), f = fract(v);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(bgHash(i), bgHash(i + vec2(1.0, 0.0)), f.x), mix(bgHash(i + vec2(0.0, 1.0)), bgHash(i + vec2(1.0, 1.0)), f.x), f.y) - 0.5;
+}
+float bgBump(float v, float c, float w) { v = (v - c) / w; return exp(-v * v); }
+vec3 aeroBg(vec2 p, float style) {
+    vec2 X = p / vec2(1920.0, 720.0);
+    if (style < 3.5) {
+        // long fine scratches: streaks a pixel or two high, broken up along their length
+        float v = 14.4 + 34.2 * bgBump(X.x, 0.495, 0.36) + 28.6 * bgBump(X.x, 0.554, 0.083) * bgBump(X.y, 0.344, 0.319)
+            + 15.6 * bgBump(X.x, 0.66, 0.135) * bgBump(X.y, 0.056, 0.13);
+        v *= 1.0 - 0.477 * exp(-X.y / 0.033) - 0.554 * exp((X.y - 1.0) / 0.138);
+        float g = 0.20 * bgNoise(vec2(p.x / 90.0, p.y / 1.7)) + 0.16 * bgNoise(vec2(p.x / 34.0 + 7.0, p.y / 3.1)) + 0.09 * bgNoise(vec2(p.x / 9.0, p.y));
+        return max(v * (1.0 + g), 0.0) / 255.0 * vec3(0.98, 1.0, 1.06);
+    }
+    // rows of small holes, every second row half a step along, each lit on its lower right edge; a soft leather grain
+    float v = -1.84 + 36.8 * bgBump(X.x, 0.496, 0.543) + 8.7 * bgBump(X.x, 0.487, 0.172) * bgBump(X.y, 0.42, 0.186);
+    v *= 1.0 - 0.5 * exp(-X.y / 0.153) - 0.67 * exp((X.y - 1.0) / 0.354);
+    vec2 q = p / vec2(11.6, 5.42);
+    float row = floor(q.y);
+    vec2 h = (vec2(fract(q.x + 0.5 * mod(row, 2.0)), q.y - row) - 0.5) * vec2(11.6, 5.42);
+    float hole = 1.0 - smoothstep(0.6, 2.0, length(h * vec2(0.9, 1.2)));
+    vec2 e = h - vec2(1.2, 1.7);
+    float g = 0.16 * bgNoise(p / 2.6) + 0.12 * bgNoise(p / 19.0);
+    v *= (1.05 + g + 0.34 * exp(-dot(e, e) / 1.8)) * (1.0 - 0.7 * hole);
+    return max(v, 0.0) / 255.0 * vec3(0.97, 1.0, 1.06);
+}
+`;
+
 const ADASH = `// The Aero theme in one cluster-render "effect" layer (GLSL ES 1.00), layout made by tools/gen_aero.py: a deep navy
 // backdrop; a full-width rev rail across the top (a silver top line over a four-band track, light to dark, lit
 // in Fiamma's oranges up to the needle, its light spilling under it wider the higher the revs, outlined tabs at each thousand, a flat blade needle with a soft grey and a
@@ -2521,9 +2555,11 @@ uniform vec4 u_fuel;       // the fuel column: bottom x, bottom y, top y, level 
 uniform float u_plain;     // 1: no backdrop (the "Backgrounds" setting off)
 uniform vec4 u_hole;       // the Waze map window x, y, w, h (w 0 = none): see-through, its edge feathered over u_holeF px
 uniform float u_holeF;
-uniform float u_bgStyle;   // the backdrop (setting "aeroBackdrop"): 0 deep navy, 1 carbon, 2 brushed anthracite
+uniform float u_bgStyle;   // the backdrop (setting "aeroBackdrop"): 0 deep navy, 1 carbon, 2 brushed anthracite,
+                           // 3 brushed gunmetal, 4 perforated leather (aeroBg)
 uniform vec2 u_peakA;      // the peak boost (setting "vetroPeak"): its rail (0 / 1), its place 0..1 (< 0: none)
 
+${AEROBG}
 float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
 vec3 put(vec3 c, vec3 col, float a) { return mix(c, col, clamp(a, 0.0, 1.0)); }
 float segd(vec2 p, vec2 a, vec2 b) {
@@ -2581,7 +2617,8 @@ void main() {
     vec2 X = vec2(p.x / 1920.0, p.y / 720.0);
     float gl = exp(-(pow((X.x - 0.5) / 0.42, 2.0) + pow((X.y - 0.42) / 0.55, 2.0)));
     vec3 c;
-    if (u_bgStyle > 1.5) {
+    if (u_bgStyle > 2.5) c = aeroBg(p, u_bgStyle);
+    else if (u_bgStyle > 1.5) {
         // brushed anthracite: a fine horizontal grain (a hash per row, a little per 8 px along it), lit from the top middle
         float row = fract(sin(floor(p.y) * 12.9898) * 43758.55) - 0.5;
         float seg = fract(sin(floor(p.y) * 7.13 + floor(p.x / 8.0) * 3.71) * 24634.63) - 0.5;
@@ -2751,6 +2788,25 @@ void main() {
         c = mix(c, vec3(0.0), inside);
     }
     gl_FragColor = vec4(c, alpha);
+}
+`;
+
+const AESTRIP = `// Aero's bottom row beside BMW's gear box (GLSL ES 1.00), tools/gen_aero.py: black, or the theme's backdrop carried on
+// down when that is brushed gunmetal or perforated leather.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec2 u_org;        // the layer's top left on the panel
+uniform float u_bgStyle;   // as adash
+uniform float u_plain;     // 1: no backdrop
+${AEROBG}
+void main() {
+    vec3 c = u_bgStyle > 2.5 ? aeroBg(v_uv * u_size + u_org, u_bgStyle) * (1.0 - u_plain) : vec3(0.0);
+    gl_FragColor = vec4(c, 1.0);
 }
 `;
 
@@ -6032,4 +6088,4 @@ void main() {
 }
 `;
 
-module.exports = { fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
+module.exports = { fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };

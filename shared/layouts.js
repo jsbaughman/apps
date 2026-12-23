@@ -77,6 +77,7 @@ const TYPES = {
     noneedle: ['tach'],
     nobars: ['fuel', 'bars', 'div'],
     nomark: ['curve', 'pod'],
+    aestrip: [],
     adash: ['rail', 'scale', 'car', 'fuel'],
     mtach: ['side', 'y0', 'y8', 'ym', 'xm', 'kTop', 'kBot', 'wBot', 'wTop'],
     icon: ['icon'],
