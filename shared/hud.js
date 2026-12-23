@@ -4452,8 +4452,9 @@ class HudApp {
                 if (w.coldWhen && sp[w.coldWhen]) role = VERDICT.COLD;
                 if (w.hotWhen && sp[w.hotWhen]) role = 'hot';
             }
-            // "litBand" [from, to] rpm: the colour "litColor" while the revs are in that band (Aero's scale numbers)
-            if (w.litBand) { const r = isNum(this.rpmF) ? this.rpmF : this._raw('rpm'); if (isNum(r) && r >= w.litBand[0] && r < w.litBand[1]) role = w.litColor || 'fg'; }
+            // "litBand" [from, to] rpm: the colour "litColor" while the revs are in that band (Aero's scale numbers); with
+            // "litSignal" it is that reading's band instead (the red numbers on Aero's left rails)
+            if (w.litBand) { const r = w.litSignal ? this._raw(w.litSignal) : isNum(this.rpmF) ? this.rpmF : this._raw('rpm'); if (isNum(r) && r >= w.litBand[0] && r < w.litBand[1]) role = w.litColor || 'fg'; }
             role = smartTemps.role(this, w, role);       // temperature bands (cold, warming, hot), outside ice
             role = this._belowRole(w) || role;           // "below": a colour under a level (Corsa's range: amber, then red)
             // over its warning limit: the value flashes in the shift red

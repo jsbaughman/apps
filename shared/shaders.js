@@ -2484,8 +2484,8 @@ void main() {
 `;
 
 const ADASH = `// The Aero theme in one cluster-render "effect" layer (GLSL ES 1.00), layout made by tools/gen_aero.py: a deep navy
-// backdrop; a full-width rev rail across the top (a silver top line over a four-band track, light to dark, a white line
-// to the needle with an orange glow under it, outlined tabs at each thousand, a flat blade needle with a soft grey and a
+// backdrop; a full-width rev rail across the top (a silver top line over a four-band track, light to dark, lit
+// in Fiamma's oranges up to the needle, its light spilling under it wider the higher the revs, outlined tabs at each thousand, a flat blade needle with a soft grey and a
 // drop shadow, a red zone, fading at both sides); two small straight rails on the left (picked readings); four curved
 // frame lines with a gradient and a drop shadow; the tyres round the car on the right; a slim curved fuel column.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -2523,22 +2523,32 @@ float rboxd(vec2 p, vec2 c, vec2 h, float r) { vec2 q = abs(p - c) - h + r; retu
 float bands(float q, float w) {
     return 0.34 - 0.12 * smoothstep(0.25 - w, 0.25 + w, q) - 0.08 * smoothstep(0.5 - w, 0.5 + w, q) - 0.06 * smoothstep(0.75 - w, 0.75 + w, q);
 }
-// a track: s px under its top line, T deep, lit to (behind, lead), red from (red 0/1); returns the colour over c
+// a track: s px under its top line, T deep; behind 1 where it is lit, back px behind the value; the light under it reaches
+// deep px, with a fine ray ray px away; red from (red 0/1); returns the colour over c. The lit colours are Fiamma's: a gold
+// band over a dark red-orange ledge, and under it light from orange through red to nothing, brightest at the value
 // mid: how near the middle of the screen (1 at it): the bar is lit from the middle, its top most, darkening outward
-vec3 track(vec3 c, float s, float T, float behind, float lead, float red, float fade, float mid) {
+vec3 track(vec3 c, float s, float T, float behind, float back, float deep, float ray, float red, float fade, float mid) {
     float q = clamp(s / T, 0.0, 1.0), w = 0.11;   // wide soft steps: the four bands blend into each other (looked rigid on the car)
     float inT = smoothstep(-1.0, 0.6, s) * smoothstep(T + 1.0, T - 0.6, s);
-    float bv = bands(q, w) * (0.62 + 0.5 * mid) + 0.13 * mid * pow(1.0 - q, 2.0) + behind * (0.04 + 0.09 * lead) * (1.0 - 0.7 * q);
+    float bv = bands(q, w) * (0.62 + 0.5 * mid) + 0.13 * mid * pow(1.0 - q, 2.0);
     vec3 tc = vec3(bv * 0.95, bv * 0.98, bv * 1.06);
     tc = mix(tc, tc * vec3(1.0, 0.4, 0.4) + vec3(0.32, 0.0, 0.0) * exp(-pow((q - 0.4) / 0.35, 2.0)), red);
     c = mix(c, tc, inT * fade);
-    // the white line to the value, brightest at it; a faint halo
-    float wl = clamp((0.13 * T - abs(s - 0.4 * T)) / 1.2, 0.0, 1.0) * behind * (0.1 + 0.9 * pow(lead, 0.9));
-    c = mix(c, vec3(0.97, 0.98, 1.0), wl * fade);
-    c += vec3(0.14) * exp(-pow((s - 0.4 * T) / (0.2 * T), 2.0)) * behind * lead * fade;
-    // the orange glow under it
-    float g = smoothstep(T, T + 2.0, s) * exp(-max(s - T, 0.0) / (T * 1.05)) * smoothstep(T * 2.9, T * 2.4, s);
-    c += vec3(0.62, 0.2, 0.08) * g * behind * (0.25 + 0.75 * lead) * fade;
+    float fall = 0.68 + 0.32 * exp(-pow(max(back, 0.0) / (T * 5.0), 1.5));
+    // the lit band: gold, orange at its edges, then the ledge
+    vec3 gold = mix(vec3(0.94, 0.36, 0.02), vec3(1.0, 0.8, 0.0), smoothstep(0.02, 0.22, q) * smoothstep(0.62, 0.4, q));
+    vec3 ledge = mix(vec3(0.74, 0.2, 0.0), vec3(0.42, 0.12, 0.0), clamp((q - 0.6) / 0.4, 0.0, 1.0));
+    vec3 lc = mix(gold, ledge, smoothstep(0.57, 0.63, q));
+    lc = mix(lc, vec3(0.95, 0.06, 0.03) * (q < 0.6 ? 1.0 : 0.5), red * 0.85) * (0.8 + 0.2 * fall);
+    lc = mix(vec3(0.95, 0.3, 0.0), lc, fade);          // no gold where it fades out: over the navy that looks green
+    c = mix(c, lc, inT * behind * fade);
+    // the light under it, the rays lit in it
+    float u = clamp((s - T) / deep, 0.0, 1.0);
+    float under = smoothstep(T - 0.5, T + 1.0, s) * behind * fade;
+    float t = clamp((1.0 - u) * 1.45, 0.0, 1.0);
+    vec3 k = mix(vec3(1.0, 0.24, 0.0), vec3(1.0, 0.62, 0.02), smoothstep(0.65, 0.05, u) * (fall - 0.5) * 2.0);
+    c = mix(c, k, min(t * t * fall * 1.05, 1.0) * under);
+    c = mix(c, vec3(1.0, 0.52, 0.12), clamp(1.1 - ray, 0.0, 1.0) * (1.0 - u) * fall * 0.4 * under);
     // the silver top line, the dark lower edge
     c = mix(c, vec3(0.74, 0.76, 0.8) * (0.7 + 0.4 * mid), exp(-pow((s + 0.5) / 1.4, 2.0)) * fade);
     c *= 1.0 - 0.5 * exp(-pow((s - T) / 1.2, 2.0)) * fade;
@@ -2590,12 +2600,13 @@ void main() {
     float s = (p.y - yr) * cs;
     float f = (p.x - u_scale.x) / (u_scale.y - u_scale.x);
     float span = u_scale.y - u_scale.x;
-    if (s > -30.0 && s < T + 150.0) {
+    if (s > -30.0 && s < T + 160.0) {
         float fade = pow(clamp(min(p.x, u_size.x - p.x) / 220.0, 0.0, 1.0), 1.5);
         float behind = step(f, u_scale.w);
-        float lead = pow(clamp(1.0 - (u_scale.w - f) * span / 700.0, 0.0, 1.0), 1.2);
+        float deep = mix(8.0, 128.0, pow(clamp(f, 0.0, 1.0), 0.9));          // a sliver at 0, wider all the way up
+        float rs = span / (u_scale.z * 8.0), ray = abs(p.x - u_scale.x - floor((p.x - u_scale.x) / rs + 0.5) * rs);
         float red = smoothstep(u_zone.x, u_zone.x + 60.0 / span, f);
-        c = track(c, s, T, behind, lead, red, fade, exp(-pow((p.x - u_size.x * 0.5) / 560.0, 2.0)));
+        c = track(c, s, T, behind, (u_scale.w - f) * span, deep, ray, red, fade, exp(-pow((p.x - u_size.x * 0.5) / 560.0, 2.0)));
         // the shift light: the track glows red over the count-in, bright red while it flashes
         float inT = step(0.0, s) * step(s, T) * fade;
         c = mix(c, vec3(0.95, 0.1, 0.08), inT * (0.35 * u_shift.x * (1.0 - u_shift.y) + 0.8 * u_shift.y));
@@ -2637,8 +2648,9 @@ void main() {
         float bf = bx / B.z;
         float fade = clamp(min(bx + 30.0, B.z + 30.0 - bx) / 30.0, 0.0, 1.0);
         float behind = step(0.0, bf) * step(bf, val);
-        float lead = clamp(1.0 - (val - bf) * B.z / 260.0, 0.0, 1.0);
-        c = track(c, bs, B.w, behind, lead, step(rz, bf) * step(bf, 1.03) * step(rz, 0.999), fade, 0.6 + 0.3 * exp(-pow((bf - 0.5) / 0.45, 2.0)));
+        float deep = mix(5.0, 56.0, pow(clamp(bf, 0.0, 1.0), 0.9));
+        float rs = B.z / 24.0, ray = abs(bx - floor(bx / rs + 0.5) * rs);
+        c = track(c, bs, B.w, behind, (val - bf) * B.z, deep, ray, step(rz, bf) * step(bf, 1.03) * step(rz, 0.999), fade, 0.6 + 0.3 * exp(-pow((bf - 0.5) / 0.45, 2.0)));
         float kk = clamp(floor(bf * 4.0 + 0.5), 0.0, 4.0);
         c = tab(c, bx - B.z * kk / 4.0, bs, -4.0, B.w + 7.0, 4.0, 2.2, kk / 4.0 >= rz - 0.001 && rz < 0.999 ? vec3(0.8, 0.12, 0.12) : vec3(0.78, 0.8, 0.83));
         // the pointer: a small flat blade at the value, its shadow

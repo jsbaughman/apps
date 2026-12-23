@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-23', app: 'pro', version: '1.32.5', kind: 'look',
+    themes: ['Aero'],
+    title: 'Aero glows orange',
+    text: "Aero's tach and left gauges now fill with Fiamma's glowing orange, gold in the band with light spilling under it that gets wider as the reading climbs.",
+  },
+  {
     date: '2026-12-22', app: 'pro', version: '1.32.2', kind: 'feature',
     themes: ['Angolo'],
     title: 'Angolo: water temperature',
