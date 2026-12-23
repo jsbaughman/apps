@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-23', app: 'pro', version: '1.32.6', kind: 'look',
+    themes: ['Veloce'],
+    title: 'Veloce: yellow into red at the redline',
+    text: 'The last tiles of Veloce\'s rev arc now sweep from yellow through orange into red at the redline, and brighten as the revs reach them. The border around the map is darker.',
+  },
+  {
     date: '2026-12-23', app: 'pro', version: '1.32.5', kind: 'look',
     themes: ['Aero'],
     title: 'Aero glows orange',
