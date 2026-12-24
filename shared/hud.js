@@ -2103,6 +2103,19 @@ class HudApp {
         return [at ? 1 : Math.round(Math.max(0, Math.min(1, (rpm - sp + 1500) / 1500)) * 20) / 20, at && Math.floor(now / 100) % 2 === 0 ? 1 : 0];
     }
 
+    /**
+     * "flashAt": "redline" (Corsa's tach): u_shift [1 at the redline, the 5 Hz flash 0 / 1] from the Redline setting itself,
+     * not the shift point before it nor the count-in; held until the revs are 75 under, so the limiter doesn't break it up.
+     * The shift light test ends under the redline: it flashes from the shift point then.
+     */
+    _redlineNow(x, now) {
+        if (this.setting('shiftLight') === false) return [0, 0];
+        const test = this._testRpm(now), rpm = isNum(this.rpmF) ? this.rpmF : this.car.data().rpm;
+        const at = isNum(test) ? this._shiftPointRaw() : this.setting('redline');
+        x.redOn = isNum(rpm) && isNum(at) && rpm >= at - (x.redOn ? 75 : 0);
+        return [x.redOn ? 1 : 0, x.redOn && Math.floor(now / 100) % 2 === 0 ? 1 : 0];
+    }
+
     /** The shift lights count in (setting "shiftCue" on "countin", the default), else the fixed rpm band. */
     _countIn() { return !this.ctx.settings.item('shiftCue') || this.setting('shiftCue') !== 'rpm'; }
 
@@ -4170,8 +4183,8 @@ class HudApp {
             // the shift light (the tach flashing red) of the dashes that have one (Giallo's backdrop too: its hood)
             if (SHIFT_DASH[x.w.type]) {
                 sh = sh || this._shiftNow(now);
-                const sk = sh.join(',');
-                if (sk !== x.lastShift) { x.lastShift = sk; x.c.uniform(x.ref, 'u_shift', sh); }
+                const sv = x.w.flashAt === 'redline' ? this._redlineNow(x, now) : sh, sk = sv.join(',');
+                if (sk !== x.lastShift) { x.lastShift = sk; x.c.uniform(x.ref, 'u_shift', sv); }
             }
             if (x.w.type === 'coflame') { this._flameTick(x, now); return; }
             // Gemelli's rev arc: lit to the revs (thousands along its knots), the needle there, hot from "red" up

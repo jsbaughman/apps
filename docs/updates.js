@@ -14,9 +14,9 @@
 window.UPDATES = [
   {
     date: '2026-12-23', app: 'pro', version: '1.33.2', kind: 'look',
-    themes: ['Corsa'],
-    title: 'Corsa: a deeper blue sweep',
-    text: 'The blue in Corsa\'s tach is darker and the neon outline is gone. The sweep is now brightest right behind the marker and fades to deep blue, with the carbon fibre showing through.',
+    themes: ['Corsa'], image: 'update-corsa-colours.png',
+    title: 'Corsa: the tach changes colour as you rev',
+    text: 'Corsa\'s sweep is now a darker blue without the neon outline, turns green at 4000 rpm, orange at 5500 and red at 6500, and flashes red at your redline.',
   },
   {
     date: '2026-12-23', app: 'pro', version: '1.33.1', kind: 'look',

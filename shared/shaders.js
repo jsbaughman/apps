@@ -4930,9 +4930,10 @@ void main() {
 `;
 
 const COTACH = `// The Corsa theme's live rev band (GLSL ES 1.00), layout made by tools/gen_corsa.py over the plate pictures (the
-// owner's tach mockup, tools/gen_corsa_pics.py, which draws the band unlit): lit from 0 to the revs in a deep blue that
-// brightens over the last 2000 rpm up to the marker (his second mockup, Dec 23 2026: no neon), on through the mockup's
-// amber into its red (all red at the shift flash), the carbon weave, the ticks and the silver outline showing; a white
+// owner's tach mockup, tools/gen_corsa_pics.py, which draws the band unlit): lit from 0 to the revs in one colour
+// that the revs pick (his ask, Dec 23 2026): blue, green from 4000, orange from 5500, red from 6500, flashing between
+// bright and dark red at the redline (hud.js _redlineNow). It is brightest at the marker and deepens over 2000 rpm behind it (his second
+// mockup: no neon); the carbon weave, the ticks and the silver outline show through. A white
 // marker with a red glow at the revs. The revs' lines are the mockup's ticks K0 .. K8, and
 // between two of them the revs go by the distances to them. u_mask is the band's outline (R8, this layer at half size:
 // 0.5 on the silver line, 64 px for 0 .. 1, inside over 0.5), u_weave its weave (0.35: none) and ticks (over 0.75).
@@ -4998,24 +4999,25 @@ void main() {
     float w = texture2D(u_weave, v_uv).r;
     float weave = clamp((w - 0.35) / 0.55, -0.6, 0.6);
     float tick = smoothstep(0.60, 0.80, w);
-    bool flash = u_shift.y > 0.5;
-    float hot = flash ? 1.0 : smoothstep(5.1, 5.75, r);
-    vec3 heat = mix(vec3(1.0, 0.58, 0.0), vec3(1.0, 0.28, 0.0), smoothstep(6.1, 6.7, r));
-    heat = mix(heat, vec3(1.0, 0.06, 0.09), flash ? 1.0 : smoothstep(6.55, 7.1, r));
-    // the body: bright at the marker, deep blue from 2000 rpm behind it, darker still at 0; shaded under the rim
+    // the light's colour, bright and deep: by the revs, a 100 rpm blend at each step
+    float gr = smoothstep(3.95, 4.05, rev), og = smoothstep(5.45, 5.55, rev), rd = smoothstep(6.45, 6.55, rev);
+    vec3 hue = mix(mix(mix(vec3(0.004, 0.44, 0.91), vec3(0.02, 0.76, 0.24), gr), vec3(1.0, 0.47, 0.0), og), vec3(0.98, 0.05, 0.08), rd);
+    vec3 low = mix(mix(mix(vec3(0.004, 0.20, 0.41), vec3(0.004, 0.33, 0.11), gr), vec3(0.52, 0.22, 0.0), og), vec3(0.50, 0.015, 0.035), rd);
+    // the redline: all bright red, then dark red
+    if (u_shift.y > 0.5) { hue = low = vec3(1.0, 0.06, 0.09); }
+    else if (u_shift.x > 0.5) { hue = low = vec3(0.24, 0.008, 0.016); }
+    // the body: bright at the marker, deep from 2000 rpm behind it, darker still at 0; shaded under the rim
     float far = smoothstep(-0.2, 2.3, rev - r), left = 1.0 - smoothstep(0.4, 1.6, r);
     float shade = mix(0.12 + 0.88 * (1.0 - exp(-max(deep - 3.0, 0.0) / 8.0)), 1.0, left);
-    vec3 blue = mix(vec3(0.004, 0.44, 0.91), vec3(0.004, 0.20, 0.41), far) * mix(0.30, 1.0, smoothstep(-0.2, 0.9, r));
-    blue *= 1.0 + weave * mix(vec3(0.0, 0.50, 0.40), vec3(0.0, 0.66, 0.60), far);
-    vec3 body = mix(blue, heat * 0.84 * (1.0 + 0.50 * weave), hot) * shade;
-    // the outline: silver, a light blue edge to it along the foot and by 0
-    float foot = smoothstep(8.0, 14.0, deep), tint = max(foot, 1.0 - smoothstep(1.6, 3.2, r)) * (1.0 - hot);
-    vec3 rim = mix(vec3(0.94, 0.96, 0.97), mix(vec3(0.60, 0.79, 0.93), vec3(0.94, 0.98, 1.0), smoothstep(0.2, 1.6, r + 1.2 * (1.0 - foot))), tint);
+    vec3 body = mix(hue, low, far) * mix(0.30, 1.0, smoothstep(-0.2, 0.9, r)) * (1.0 + weave * mix(0.45, 0.62, far)) * shade;
+    // the outline: silver, an edge of the light's colour along the foot and by 0
+    float foot = smoothstep(8.0, 14.0, deep), tint = max(foot, 1.0 - smoothstep(1.6, 3.2, r));
+    vec3 rim = mix(vec3(0.94, 0.96, 0.97), mix(mix(vec3(0.88, 0.92, 0.95), hue, 0.32), vec3(0.94, 0.98, 1.0), smoothstep(0.2, 1.6, r + 1.2 * (1.0 - foot))), tint);
     vec3 c = vec3(0.0);
     float a = 0.0;
-    over(c, a, vec3(0.02, 0.36, 0.66), 0.78 * left * (1.0 - hot) * mix(1.0, 0.25, foot) * exp(min(sd + 2.5, 0.0) / 3.6) * lit);
+    over(c, a, hue * 0.75, 0.78 * left * mix(1.0, 0.25, foot) * exp(min(sd + 2.5, 0.0) / 3.6) * lit);
     over(c, a, body, clamp(sd + 0.5, 0.0, 1.0) * lit * (1.0 - 0.88 * tick));      // the plate's ticks show through
-    over(c, a, vec3(0.10, 0.40, 0.66), 0.75 * tint * clamp(3.6 - abs(sd), 0.0, 1.0) * lit);
+    over(c, a, hue * 0.75, 0.75 * tint * clamp(3.6 - abs(sd), 0.0, 1.0) * lit);
     over(c, a, rim, clamp(1.9 - 0.75 * abs(sd), 0.0, 1.0) * lit);
     // the marker: white, its red edges, its red glow either side; from just under the rim to the foot
     float m = abs(tip), on = clamp(sd + 1.5, 0.0, 1.0) * clamp(deep - 2.5, 0.0, 1.0);
