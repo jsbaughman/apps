@@ -4733,7 +4733,7 @@ uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
 uniform vec4 u_b0;       // bar: x0, x1, y0 (panel px), the reading 0..1 (below 0: unknown)
 uniform vec4 u_b1;
 uniform vec4 u_cfg;      // height, slant px, segments, gap px
-uniform vec4 u_warn;     // the two warning levels 0..1 (over 1: none), 0, 0
+uniform vec4 u_warn;     // the two warning levels 0..1 (over 1: none), 1: cyan ("tint"), 0
 
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
 
@@ -4751,14 +4751,16 @@ void bar(vec2 px, vec4 b, float warn, inout vec3 c, inout float al) {
     float inside = clamp(e + 0.5, 0.0, 1.0) * step(0.0, k) * step(k, n - 1.0);
     if (inside <= 0.0) return;
     float mid = (k + 0.5) / n;
-    bool lit = b.w >= 0.0 && mid <= b.w + 0.5 / n;
+    bool cy = u_warn.z > 0.5;                               // flat cyan, slate rims, none lit at 0 (ArcoX6M's boost gauge)
+    bool lit = b.w >= 0.0 && mid <= b.w + (cy ? 0.0 : 0.5 / n);
     vec3 fill = vec3(0.02, 0.07, 0.13);
     if (lit) {
         fill = mid >= warn ? mix(vec3(1.0, 0.55, 0.5), vec3(0.95, 0.1, 0.1), smoothstep(0.0, 0.5, v))
                            : mix(vec3(0.6, 0.88, 1.0), mix(vec3(0.04, 0.6, 0.98), vec3(0.0, 0.25, 0.85), v), smoothstep(0.0, 0.25, v));
+        if (cy && mid < warn) fill = mix(vec3(0.02, 0.81, 1.0), vec3(0.12, 0.92, 1.0), smoothstep(0.25, 0.5, abs(v - 0.5)));
     }
     if (lit) over(c, al, fill, inside);                      // an unlit segment is its rim alone, over the card
-    over(c, al, lit ? vec3(0.85, 0.96, 1.0) : vec3(0.45, 0.78, 0.96), inside * clamp(1.6 - e, 0.0, 1.0) * (lit ? 0.7 : 0.9));   // the rim
+    over(c, al, lit ? vec3(0.85, 0.96, 1.0) : cy ? vec3(0.36, 0.43, 0.50) : vec3(0.45, 0.78, 0.96), inside * clamp(1.6 - e, 0.0, 1.0) * (lit ? (cy ? 0.15 : 0.7) : 0.9));   // the rim
 }
 
 void main() {

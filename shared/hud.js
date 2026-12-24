@@ -3401,7 +3401,8 @@ class HudApp {
             c.uniform(ref, 'u_low', [0, 0, 0, 0]);
         } else if (w.type === 'cobars' || w.type === 'gabar' || w.type === 'twbar') {
             // Corsa's BC view gauges: "bars" (2: { x0, x1, y, signal, min, max, warn }) on the panel, "cfg" [height, slant,
-            // segments, gap]; "showWhen" ("bcAlt"): hidden, the bars moved off the layer
+            // segments, gap]; "showWhen" ("bcAlt"): hidden, the bars moved off the layer; cobars' "tint" 'cyan': flat cyan
+            // segments with slate rims (ArcoX6M's boost gauge)
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
             c.uniform(ref, 'u_cfg', w.cfg);
@@ -4804,7 +4805,7 @@ class HudApp {
             x.last = key;
             if (w.type === 'twbar' && w.cfg2) x.c.uniform(x.ref, 'u_cfg', alt2 ? w.cfg2 : w.cfg);
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0, b.x1, on ? b.y : -1000, bv[i]]));
-            x.c.uniform(x.ref, 'u_warn', w.type === 'swbar' ? [wv[0], low, 0, 0] : [wv[0], B.length > 1 ? wv[1] : 2, 0, 0]);   // one bar (a progress bar, Cinque's fuel): no second level
+            x.c.uniform(x.ref, 'u_warn', w.type === 'swbar' ? [wv[0], low, 0, 0] : [wv[0], B.length > 1 ? wv[1] : 2, w.tint === 'cyan' ? 1 : 0, 0]);   // one bar (a progress bar, Cinque's fuel): no second level
         } else if (w.type === 'fibars') {
             // Fiamma: boost, coolant, oil, fuel along their scales (boost's by the pressure unit), red over the warning
             // settings' levels (the fuel under "low")
