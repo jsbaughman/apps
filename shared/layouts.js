@@ -49,7 +49,7 @@ const TYPES = {
     pibars: ['bars'],
     pityre: ['car'],
     potach: ['ticks'],
-    cotach: ['mask'],
+    cotach: ['mask', 'weave'],
     cobars: ['bars'],
     gabar: ['bars', 'cfg'],
     twbar: ['bars', 'cfg'],

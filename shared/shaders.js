@@ -4929,11 +4929,13 @@ void main() {
 }
 `;
 
-const COTACH = `// The Corsa theme's live rev band (GLSL ES 1.00), layout made by tools/gen_corsa.py over the owner's artwork (the
-// plate pictures, tools/gen_corsa_pics.py, which draws the band unlit with the same segments): the segments lit in blue
-// from 0 to the revs (red at the shift flash), a red marker at the revs, the red zone (6400 up) brighter where the revs
-// reach it. The band is an ellipse's ring: a pixel's phi (degrees, 0 at the top) and s (1 on the rim) place it; its
-// outline (the plates' notches) is the R8 asset u_mask, this layer at half size. Panel px through u_org.
+const COTACH = `// The Corsa theme's live rev band (GLSL ES 1.00), layout made by tools/gen_corsa.py over the plate pictures (the
+// owner's tach mockup, tools/gen_corsa_pics.py, which draws the band unlit): lit from 0 to the revs in blue with a cyan
+// glowing outline, on through the mockup's amber into its red (all red at the shift flash), the carbon weave and the ticks
+// showing through; a white marker with a red glow at the revs. The revs' lines are the mockup's ticks K0 .. K8, and
+// between two of them the revs go by the distances to them. u_mask is the band's outline (R8, this layer at half size:
+// 0.5 on the silver line, 64 px for 0 .. 1, inside over 0.5), u_weave its weave (0.35: none) and ticks (over 0.75).
+// Panel px through u_org.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -4945,56 +4947,75 @@ uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
 uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
 uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
 uniform sampler2D u_mask;
+uniform sampler2D u_weave;
 
-const vec2 C = vec2(948.13, 622.34);       // the rim's ellipse: centre, half axes (gen_corsa_pics.py's, shrunk by its FIT 0.97
-const vec2 A = vec2(916.19, 621.26);       // toward x 960, y 720)
-const float PHI0 = -70.9, K = 17.9375;     // 0 rpm (degrees), degrees per 1000 rpm
-const float RED = 6.4, SEG = 0.2;          // the red zone (thousands), a segment
+// the revs' lines, 0 .. 8 thousand: dot(K, (x, y, 1)) is the panel px past it (gen_corsa_pics.py knot_line)
+const vec3 K0 = vec3(0.35492, -0.93490, 350.14);
+const vec3 K1 = vec3(0.82245, -0.56884, -64.85);
+const vec3 K2 = vec3(0.89265, -0.45075, -368.16);
+const vec3 K3 = vec3(0.97040, -0.24148, -687.49);
+const vec3 K4 = vec3(0.99991, 0.01364, -967.59);
+const vec3 K5 = vec3(0.96065, 0.27778, -1187.66);
+const vec3 K6 = vec3(0.89723, 0.44157, -1350.99);
+const vec3 K7 = vec3(0.77023, 0.63777, -1427.65);
+const vec3 K8 = vec3(0.38462, 0.92308, -1076.90);
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
-vec3 blue(float u) {                       // the lit segment's colour, from its top (u 0) down
-    vec3 k = mix(vec3(0.60, 0.88, 1.0), vec3(0.04, 0.71, 0.97), smoothstep(0.05, 0.09, u));
-    k = mix(k, vec3(0.0, 0.59, 0.99), smoothstep(0.09, 0.35, u));
-    k = mix(k, vec3(0.0, 0.39, 0.98), smoothstep(0.35, 0.55, u));
-    k = mix(k, vec3(0.0, 0.22, 0.86), smoothstep(0.55, 0.8, u));
-    return mix(k, vec3(0.0, 0.13, 0.63), smoothstep(0.8, 1.0, u));
-}
-vec3 red(float u) {
-    vec3 k = mix(vec3(1.0, 0.62, 0.56), vec3(1.0, 0.25, 0.20), smoothstep(0.05, 0.09, u));
-    k = mix(k, vec3(1.0, 0.13, 0.12), smoothstep(0.09, 0.45, u));
-    return mix(k, vec3(0.55, 0.03, 0.06), smoothstep(0.6, 1.0, u));
-}
+void seg(inout float r, float k, float d0, float d1) { if (d0 >= 0.0) r = k + clamp(d0 / max(d0 - d1, 0.001), 0.0, 1.0); }
 
 void main() {
-    float cov = texture2D(u_mask, v_uv).r;
-    if (cov < 0.004) { gl_FragColor = vec4(0.0); return; }
-    vec2 px = v_uv * u_size + u_org.xy;
-    vec2 n = (px - C) / A;
-    float s = length(n);
-    float phi = degrees(atan(n.x, -n.y));
-    float r = (phi - PHI0) / K;                                // thousands of rpm along the band
     float rev = clamp(u_rev.w, 0.0, 1.0) * 8.0;
-    float st = 1.56833e-06 * phi * phi - 2.2784e-05 * phi + 0.975288;
-    float u = clamp((st - s) / 0.135, 0.0, 1.0);
-    float rad = radians(phi);
-    float lp = s * length(vec2(A.x * cos(rad), A.y * sin(rad)));   // px per radian along the band
-    float tip = radians((rev - r) * K) * lp;                  // px from here to the revs (> 0: lit)
+    float sd = (texture2D(u_mask, v_uv).r - 0.5) * 64.0;       // px inside the outline
+    if (rev <= 0.02 || sd < -26.0) { gl_FragColor = vec4(0.0); return; }
+    vec3 px = vec3(v_uv * u_size + u_org.xy, 1.0);
+    // the marker's line, and the px past it
+    vec3 A = K0, B = K1;
+    if (rev >= 1.0) { A = K1; B = K2; }
+    if (rev >= 2.0) { A = K2; B = K3; }
+    if (rev >= 3.0) { A = K3; B = K4; }
+    if (rev >= 4.0) { A = K4; B = K5; }
+    if (rev >= 5.0) { A = K5; B = K6; }
+    if (rev >= 6.0) { A = K6; B = K7; }
+    if (rev >= 7.0) { A = K7; B = K8; }
+    vec3 L = mix(A, B, rev >= 8.0 ? 1.0 : fract(rev));
+    float tip = dot(L, px) / length(L.xy);
+    if (tip > 40.0) { gl_FragColor = vec4(0.0); return; }
+    float lit = clamp(0.5 - tip, 0.0, 1.0);
+    // the revs here, for the amber and the red
+    float d4 = dot(K4, px), d5 = dot(K5, px), d6 = dot(K6, px), d7 = dot(K7, px), r = 0.0;
+    seg(r, 4.0, d4, d5);
+    seg(r, 5.0, d5, d6);
+    seg(r, 6.0, d6, d7);
+    seg(r, 7.0, d7, dot(K8, px));
+    float w = texture2D(u_weave, v_uv).r;
+    float weave = clamp((w - 0.35) / 0.55, -0.6, 0.6);
+    float tick = smoothstep(0.72, 0.80, w);
     bool flash = u_shift.y > 0.5;
+    float hot = flash ? 1.0 : smoothstep(5.1, 5.75, r);
+    vec3 heat = mix(vec3(1.0, 0.58, 0.0), vec3(1.0, 0.28, 0.0), smoothstep(6.1, 6.7, r));
+    heat = mix(heat, vec3(1.0, 0.06, 0.09), flash ? 1.0 : smoothstep(6.55, 7.1, r));
+    // the body: deeper just behind the marker, brighter toward its outline
+    float in0 = max(sd - 1.5, 0.0), wide = exp(-in0 / 16.0), tight = exp(-in0 / 5.0);
+    float back = smoothstep(10.0, 190.0, -tip);
+    vec3 blue = mix(vec3(0.004, 0.085, 0.68), vec3(0.004, 0.16, 0.93), back) * (1.0 + weave * vec3(0.0, 0.50, 0.14));
+    blue += vec3(0.0, 0.24, 0.10) * wide + vec3(0.02, 0.62, 0.20) * tight;
+    vec3 warm = heat * mix(0.80, 0.96, back) * (1.0 + 0.32 * weave);
+    warm += heat * 0.12 * wide + vec3(0.30, 0.26, 0.16) * tight;
+    vec3 body = mix(blue, warm, hot);
+    vec3 rim = mix(vec3(0.84, 0.97, 1.0), mix(vec3(1.0), heat, 0.18), hot);
+    vec3 halo = mix(vec3(0.0, 0.36, 0.95), heat, hot);
     vec3 c = vec3(0.0);
-    float al = 0.0;
-    if (rev > 0.02) {
-        float lit = clamp(tip + 0.5, 0.0, 1.0);
-        if (r < RED) over(c, al, flash ? red(u) : blue(u), lit);
-        else over(c, al, mix(red(u), vec3(1.0, 0.78, 0.70), 0.32 * (1.0 - u)), lit);   // the red zone lit: hotter, paler on top
-        // the dividers over the lit part
-        float dd = radians((r / SEG - floor(r / SEG + 0.5)) * SEG * K) * lp;
-        over(c, al, vec3(0.012, 0.03, 0.055), lit * clamp(2.1 - abs(dd), 0.0, 1.0));
-        // the marker: a bright line just past the revs, red (white in the red zone)
-        vec3 mk = r < RED ? vec3(1.0, 0.16, 0.14) : vec3(1.0, 0.94, 0.90);
-        float m = clamp(tip + 4.5, 0.0, 1.0) * clamp(0.5 - tip, 0.0, 1.0);
-        over(c, al, mk, m);
-        over(c, al, mk, 0.35 * exp(-(tip + 2.0) * (tip + 2.0) / 18.0));
-    }
-    gl_FragColor = vec4(c, al * cov);
+    float a = 0.0;
+    over(c, a, halo, 0.85 * exp(min(sd + 1.5, 0.0) / 4.6) * smoothstep(-24.0, -14.0, sd) * lit);
+    over(c, a, body, clamp(sd + 0.5, 0.0, 1.0) * lit);
+    over(c, a, vec3(0.86, 0.90, 0.95) * (0.55 + 0.45 * smoothstep(0.80, 1.0, w)), tick * lit);
+    over(c, a, rim, clamp(2.3 - abs(sd), 0.0, 1.0) * lit);
+    // the marker: white, its red edges, its red glow either side
+    float m = abs(tip), on = clamp(sd + 2.6, 0.0, 1.0);
+    vec3 red = vec3(1.0, 0.05, 0.09);
+    over(c, a, red, 0.72 * exp(-max(m - 4.2, 0.0) / 6.0) * smoothstep(40.0, 26.0, m) * exp(min(sd, 0.0) / 4.0));
+    over(c, a, red, clamp(5.1 - m, 0.0, 1.0) * on);
+    over(c, a, vec3(1.0, 0.97, 0.96), clamp(3.5 - m, 0.0, 1.0) * clamp(sd + 2.0, 0.0, 1.0));
+    gl_FragColor = vec4(c, a);
 }
 `;
 

@@ -3245,13 +3245,14 @@ class HudApp {
             c.uniform(ref, 'u_spd', [-1, 0, 0, 0]);
         } else if (w.type === 'cotach') {
             // Corsa's rev band over the artwork (tools/gen_corsa.py): the geometry is the shader's own, in panel px; "mask":
-            // the band's outline, an R8 picture (hud/pics) at half this layer's size, bound to u_mask
+            // the band's outline (px from it), "weave": its carbon weave and ticks, R8 pictures (hud/pics) at half this layer's size
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
             c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
             c.uniform(ref, 'u_shift', [0, 0]);
-            const m = this._maskAsset(w.mask, x.ci);
+            const m = this._maskAsset(w.mask, x.ci), wv = this._maskAsset(w.weave, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
+            if (wv) c.bind(ref, 'u_weave', wv.ref);
         } else if (w.type === 'sptach') {
             // Sportivo's rev band over the mockup (tools/gen_sportivo.py): "knots" phi (degrees, 0 straight up) at 0 .. 8
             // thousand round "centre" [x, y] (panel px), "red" the red zone (thousands); "mask" the band's outline and
