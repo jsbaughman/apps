@@ -16,7 +16,7 @@ window.UPDATES = [
     date: '2026-12-24', app: 'pro', version: '1.33.4', kind: 'look',
     themes: ['ArcoX6M'], image: 'update-arcox6m-boost.jpg',
     title: 'ArcoX6M: a boost gauge along the bottom',
-    text: 'The odometer in the bottom row is now a live boost gauge: a bar of cyan segments with the reading in psi or bar beside it. Boost stays in view while the info panel shows the map, and it turns red past your boost warning.',
+    text: 'The odometer in the bottom row is now a live boost gauge: a bar of cyan segments up to 30 psi with the reading in psi or bar beside it. Boost stays in view while the info panel shows the map, and it turns red past your boost warning.',
   },
   {
     date: '2026-12-23', app: 'pro', version: '1.33.2', kind: 'look',
