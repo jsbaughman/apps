@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-25', app: 'pro', version: '1.33.8', kind: 'fix',
+    themes: ['Corsa', 'Arco', 'ArcoM3', 'Cinque', 'Rettilineo', 'Rotondo', 'Sportivo', 'Polare', 'Cromo', 'Pista'],
+    title: 'The tach no longer swings past your shift point',
+    text: 'On a hard pull the needle could run a few hundred rpm past where you shifted before dropping to the next gear. It now stays much closer to the engine\'s real revs at the shift, and climbs just as smoothly.',
+  },
+  {
     date: '2026-12-25', app: 'pro', version: '1.33.7', kind: 'feature',
     themes: ['Corsa', 'Arco', 'ArcoM3', 'Cinque', 'Rettilineo', 'Rotondo', 'Sportivo', 'Polare', 'Cromo', 'Pista'],
     title: 'The tach remembers your gear ratios',

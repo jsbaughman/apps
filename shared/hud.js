@@ -451,7 +451,8 @@ const PIXEL_BYTES = 16 * 1024 * 1024;   // cluster-render's pixel memory for eve
 const SHEET_AREA_FRAC = 4;       // the first sheet size limit: 1/4 of the target area (see the header)
 const TICK_MS = 50;              // 20 Hz: shift bar and gauges
 const PRED_LEAD = 1.6;           // "Predictive" tach: it runs on at most this many usual reading gaps past the last reading (the car sends ~10 a second)
-const PRED_AHEAD = 500;          // rpm at most it runs ahead of the last reading (so a sudden turn overshoots little)
+const PRED_AHEAD = 300;          // rpm at most it runs ahead of the last reading (so a sudden turn overshoots little)
+const PRED_LAG = 45;             // ms of its pace it stays behind the readings while climbing: half a gap, so at an upshift it is about at the peak, not past it
 const PRED_FLOOR = 800;          // never below this (or the reading, if lower); falling revs are not run ahead (0.30.2)
 const PRED_SLOPE = 30;           // rpm per ms it runs on at most (an M4 free-revving is ~15)
 const PRED_POS = 0.6, PRED_PACE = 0.25;   // how much of a reading's miss goes into the needle's position / its pace
@@ -4390,6 +4391,8 @@ class HudApp {
         // the needle toward it over PRED_EASE ms, so an early or late reading bends the climb instead of stepping it.
         // (0.37.6 / Pro 1.10.1: before, the pace came from the last two readings alone and the needle snapped to each one: a steady
         // climb ran, paused and hopped about 10 times a second.) Falling revs, a big turn or a long gap: straight to the reading
+        // (Pro 1.33.8: it aims PRED_LAG behind the readings. Aimed at them, it ran on up to a whole gap after the revs had
+        // peaked: a hard pull went about 270 rpm past the shift, up to 450, before the next reading brought it down)
         const mode = this.setting('tachResponse');
         if ((mode === 'predict' || mode === 'shift') && !isNum(test)) {
             const d = this.car.data();
@@ -4397,7 +4400,7 @@ class HudApp {
             let P = this.pred;
             if (!P) P = this.pred = { mark, raw, t: now, x: raw, v: 0, pend: 0, iv: 100, quick: false };
             else if (mark !== P.mark) {
-                const gap = now - P.t, step = raw - P.raw, miss = raw - (P.x + P.pend);
+                const gap = now - P.t, step = raw - P.raw, miss = raw - PRED_LAG * P.v - (P.x + P.pend);
                 if (gap > 0 && gap < 400) P.iv += (Math.max(40, Math.min(200, gap)) - P.iv) * 0.25;
                 if (!(gap > 0 && gap < 400) || step <= -30 || miss < -PRED_TURN || miss > 2 * PRED_TURN) {
                     // falling, a big turn or after a long gap: no run-ahead, the needle goes to the reading quickly
