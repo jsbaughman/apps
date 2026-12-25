@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-25', app: 'pro', version: '1.33.9', kind: 'feature',
+    themes: [],
+    title: 'Picks up where you left off',
+    text: 'If your theme changes with the drive mode, the cluster now opens with the right one instead of showing another theme until the car reports its mode. Themes with BC button views open in the view you left them in. Your settings are saved more safely, with a backup copy, and the fuel gauge gets the car\'s own reading sooner after a start.',
+  },
+  {
     date: '2026-12-25', app: 'pro', version: '1.33.8', kind: 'fix', image: false,
     themes: ['Corsa', 'Arco', 'ArcoM3', 'Cinque', 'Rettilineo', 'Rotondo', 'Sportivo', 'Polare', 'Cromo', 'Pista'],
     title: 'The tach no longer swings past your shift point',

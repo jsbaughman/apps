@@ -425,6 +425,8 @@ const smartTemps = require('./smart_temps');        // "showWhen": "abnormal", t
 const hudHoliday = require('./hud_holiday');
 const DemoShow = require('./demo_script');
 const Garland = require('./garland');               // the holiday light string (widget type "garland")
+const StartMode = require('./start_mode');
+const { saveJson } = require('./kit/save');
 const { BcButton, LIGHT_IF: BC_IF } = require('./bc_button');   // the BC button on the left stalk ("bcAlt")
 // the speed limit sign (Speed Limit Info), "limitsign" widgets; only in an app that lists limit_sign.js in its shared files
 let limitSign = null;
@@ -601,6 +603,9 @@ const HV_SOC = { ecu: 0x07, did: 'DDBC', bytes: 2, at: 0, factor: 0.1, offset: 0
 const FUEL_OBD = { obd: '2F', bytes: 1, at: 0, factor: 100 / 255, offset: 0, min: 0, max: 100, timeoutMs: 1000 };
 const R8_ALIGN = 4;   // an R8 asset's width must be a multiple of this: the car reads each row from a 4 byte boundary, so any other width comes out sheared (Angled's rev band, Dec 21 2026)
 const VIN_FIRST_MS = 1000, VIN_RETRY_MS = [3000, 5000, 10000, 30000];   // a licensed app's VIN read (_vinProbe): first ask, then the waits after a miss
+// the units may still be asleep at power-up and before the engine runs: for this long after the app's start and after each
+// engine start, a unit that misses is asked again at its quick pace (or every WAKE_EVERY_MS), not at its slow retry
+const WAKE_MS = 180000, WAKE_EVERY_MS = 10000;
 const FUEL_EVERY_MS = 10000, FUEL_RETRY_MS = 300000, FUEL_STALE_MS = 60000;
 const HV_EVERY_MS = 5000, HV_RETRY_MS = 60000, HV_STALE_MS = 20000;
 // The electric range ("evRange"): the charge times km per % of it, learned from this car's electric driving (engine off,
@@ -800,6 +805,7 @@ class HudApp {
         this.driveMode = null;           // 'comfort' | 'sport' | 'eco', once the car has said
         this.driveRaw = null;            // a drive mode value the car sent that we don't know (shown in the status)
         this.driveVariant = null;        // 'plus' (Sport+ / Comfort+ / Eco Pro+), 'individual', or null
+        this.startMode = new StartMode(ctx.dataDir, this.log);   // the mode to go by until the car has said (start_mode.js)
         this.carUnits = { press: null, temp: null, psiSeen: false };   // the car's display units, for the TPMS values
         this.program = null;             // 'S' / 'M' from the MDrive gearbox display, else null (D)
         this.gradeMode = null;           // the same display for the shift grades: D / S / M, null while unknown
@@ -819,7 +825,7 @@ class HudApp {
         this.modeDiagLogged = {};        // how many distinct values of each went to the log (20 at most)
         this.lastDiag = '';
         this.diagTimer = null;
-        this.mDrive = false;             // issue #8: the drive mode comes from M Drive (an M car)
+        this.mDrive = this.startMode.mDrive;   // issue #8: the drive mode comes from M Drive (an M car); kept from the last drive
         this.fesWorks = false;           // FES has shown a mode other than Comfort: its mode is right on this car
         this.diagAt = {};                // when each busy candidate (Engine, Sport2: boost rides on it) was last looked at
 
@@ -834,14 +840,17 @@ class HudApp {
             if (this.mapLayout && this.setting('mapUp') !== this.mapShown) { if (this.mapLive) this._mapLive(); else this._rebuild(); } else this._status();
         })) : null;
         this.mapShown = false;           // "mapUp" when the layout was built (or last opened / closed, mapLive)
-        // "bcAlt" (not saved): each BC press on the left stalk flips it, in a layout that uses it (Pista's left panel:
-        // the readings or now playing); back off when another layout is built. bc_button.js
+        // "bcAlt" (each theme's view is kept, bcKept): each BC press on the left stalk flips it, in a layout that uses it (Pista's left panel:
+        // the readings or now playing). bc_button.js
         // A layout that also uses "bc2" has three views the presses cycle through: usual, "bcAlt", "bc2" (Corsa's G-meter,
         // boost + oil temp, coolant + oil pressure), and "bc3" a fourth while its "bc3If" setting is on (Corsa: HV charge and
         // electric range, "vetroHv"), "bc4" a fifth likewise with "bc4If"; "bcAlt" is on in the second view only
         this.bcAlt = false;
         this.bcView = 0;                 // 0 the usual view, 1 "bcAlt", 2 "bc2"
         this.bcViews = 2;
+        this.bcFile = path.join(ctx.dataDir || '.', 'bc_views.json');
+        this.bcKept = {};                // { layout: view }: where each theme was left, over a theme change and a switch-off
+        try { const o = JSON.parse(fs.readFileSync(this.bcFile, 'utf8')); if (o && typeof o === 'object') this.bcKept = o; } catch (e) { /* none yet */ }
         this.bcLayout = false;           // the active layout has a widget shown or hidden by "bcAlt"
         this.bc = new BcButton(() => this._guard('bc', () => this._bcPress()));
         this.limit = limitSign ? new limitSign.LimitSign(this.log) : null;   // the car's speed limit sign (limit_sign.js)
@@ -916,7 +925,7 @@ class HudApp {
         const m = this.slotPicks[layout] || (this.slotPicks[layout] = {});
         if (sensorId) m[id] = sensorId; else delete m[id];
         if (!Object.keys(m).length) delete this.slotPicks[layout];
-        try { fs.writeFileSync(this.slotsFile, JSON.stringify(this.slotPicks, null, 1)); } catch (e) { this.log.warn('slots: cannot save ' + this.slotsFile + ' (' + e.message + ')'); }
+        try { saveJson(this.slotsFile, this.slotPicks); } catch (e) { this.log.warn('slots: cannot save ' + this.slotsFile + ' (' + e.message + ')'); }
         this.widgets.forEach((x) => { x.last = null; });       // the slot texts paint again on the next tick
         if (layout === this.activeName && this.shownW) this._setNeeds(this.shownW);
     }
@@ -1018,10 +1027,10 @@ class HudApp {
         // "mapUp": not saved, the Waze map is showing inside the theme now (the setting on, waze.js says so)
         // a layout's "mapNotIn": the drive modes it keeps the map down in (Pista: its tyres in Sport and Sport+, the map in Comfort)
         if (key === 'mapUp') return !!(this.waze && this.waze.up && this.ctx.settings.get('mapInTheme') === true)
-            && !(this.mapNotIn && this.driveMode && this.mapNotIn.indexOf(this.driveMode) >= 0);
+            && !(this.mapNotIn && this._modeNow() && this.mapNotIn.indexOf(this._modeNow().mode) >= 0);
         // "mapHere": not saved, the map is up and this layout has a window for it now (a window with "holeIf" may be off)
         if (key === 'mapHere') return !!this.mapLayout && this.setting('mapUp');
-        // "bcAlt": not saved, flipped by the BC button on the left stalk (the layout's other view, Pista's now playing)
+        // "bcAlt": not a setting, flipped by the BC button on the left stalk (the layout's other view, Pista's now playing)
         if (key === 'bcAlt') return this.bcAlt === true;
         if (key === 'bc2') return this.bcView === 2;
         if (key === 'bc3') return this.bcView === 3;
@@ -1451,7 +1460,7 @@ class HudApp {
         const hasIntake = !!(dme && Array.isArray(dme.intake) && dme.intake.length);
         const hasOilP = !!(dme && Array.isArray(dme.oilP) && dme.oilP.length);
         let rd = null, busy = false, baro = 101.3, baroAt = 0, intakeAsk = 0, oilAsk = 0, oilMiss = 0, hvAsk = 0, hvMiss = 0, fuelAsk = 0, fuelMiss = 0;
-        let tuneAsk = 0, tuneLink = null;
+        let tuneAsk = 0, tuneLink = null, wakeAt = Date.now(), ran = false;
         const tunePick = {}, tuneTry = {};      // per Tuning value: the candidate that answers; when the next one was tried
         try {
             // the kit's read-only link: anything but a read (22 / OBD 01) is refused before it leaves the head unit.
@@ -1465,13 +1474,16 @@ class HudApp {
             if (this.config.license) this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, (dme && dme.ecu) || 18)), VIN_FIRST_MS);
         } catch (e) { this.log.info('engine unit boost off: ' + (e && e.message || e)); return; }
         this.dmeTimer = setInterval(() => this._guard('engine unit boost', () => {
-            const now = Date.now();
+            const now = Date.now(), runs = !this.car.data().demo && this.car.data().rpm > 300;
+            if (runs && !ran) wakeAt = now;      // the engine has started
+            ran = runs;
+            const pace = (miss, every, retry) => (miss < 3 ? every : now - wakeAt < WAKE_MS ? Math.max(every, WAKE_EVERY_MS) : retry);
             const wantBoost = hasBoost && this.needsBoost && now - this.boostFesAt >= FRESH_MS;
             const wantIntake = hasIntake && this.needsIntake && now - intakeAsk >= 2000;   // a temperature: every 2 s is plenty
-            // oil pressure: twice a second; after 3 misses (an engine unit without these identifiers) once every 30 s
-            const wantOilP = hasOilP && this.needsOilP && now - oilAsk >= (oilMiss >= 3 ? 30000 : 500);
-            const wantHv = this.needsHv && now - hvAsk >= (hvMiss >= 3 ? HV_RETRY_MS : HV_EVERY_MS);
-            const wantFuel = this.needsFuel && now - fuelAsk >= (fuelMiss >= 3 ? FUEL_RETRY_MS : FUEL_EVERY_MS);
+            // oil pressure: twice a second; after 3 misses (an engine unit without these identifiers) once every 30 s (every 10 s while it may still be waking, pace)
+            const wantOilP = hasOilP && this.needsOilP && now - oilAsk >= pace(oilMiss, 500, 30000);
+            const wantHv = this.needsHv && now - hvAsk >= pace(hvMiss, HV_EVERY_MS, HV_RETRY_MS);
+            const wantFuel = this.needsFuel && now - fuelAsk >= pace(fuelMiss, FUEL_EVERY_MS, FUEL_RETRY_MS);
             // Vetro's Tuning tiles: lambda, its target, the rail pressure, timing and knock retard, about 3 times a second
             const wantTune = !!(dme && dme.tune) && this.needsTune && now - tuneAsk >= 250;
             if (busy || this.car.data().demo || (!wantBoost && !wantIntake && !wantOilP && !wantHv && !wantFuel && !wantTune)) return;
@@ -1484,7 +1496,7 @@ class HudApp {
                         if (fuelMiss >= 3 || !isNum(this.fuelObd)) this.log.info('fuel level: ' + v.toFixed(0) + ' % from the engine unit (OBD 2F)');
                         this.fuelObd = v; this.fuelObdAt = Date.now(); fuelMiss = 0;
                     } else if (++fuelMiss === 3) {
-                        this.log.info('fuel level: the engine unit gives no OBD 2F (' + ((rd.raws[rd.key(FUEL_OBD)] || {}).why || '?') + '); litres / tank size, asked again every 5 min');
+                        this.log.info('fuel level: the engine unit gives no OBD 2F (' + ((rd.raws[rd.key(FUEL_OBD)] || {}).why || '?') + '); litres / tank size, asked again every 10 s for the first minutes, then every 5 min');
                     }
                 }
                 if (wantHv) {
@@ -1711,10 +1723,14 @@ class HudApp {
         const v = key && this.modeLayout(key);
         return v || this.setting('hudLayout');
     }
-    /** The setting that holds the layout for the drive mode the car is in, null before the car has said. */
+    /** The drive mode the car is in; before it has said, the one it most likely came up in (start_mode.js), else null. */
+    _modeNow() { return this.driveMode ? { mode: this.driveMode, variant: this.driveVariant } : this.startMode.guess(); }
+    /** The setting that holds the layout for that drive mode, null before this car has ever said one. */
     modeKey() {
-        if (this.driveMode === 'sport' && this.driveVariant === 'plus' && this.ctx.settings.item('inSportPlus')) return 'inSportPlus';
-        return MODE_KEY[this.driveMode] || null;
+        const m = this._modeNow();
+        if (!m) return null;
+        if (m.mode === 'sport' && m.variant === 'plus' && this.ctx.settings.item('inSportPlus')) return 'inSportPlus';
+        return MODE_KEY[m.mode] || null;
     }
     /** A drive mode setting's layout, with Sport Plus's "same" (Same as Sport) followed to Sport's. */
     modeLayout(key) {
@@ -1884,6 +1900,7 @@ class HudApp {
 
     /** A drive mode from the car (FES, or M Drive on M cars): the layout for it, or the status line. */
     _driveMode(m, variant, raw) {
+        this.startMode.feed(m, variant, this.mDrive && !this.fesWorks, Date.now());
         if (this.demoKeep) { this.demoKeep.mode = m; this.demoKeep.variant = variant; return; }   // the demo show has the mode; kept for after
         if (m === this.driveMode && variant === this.driveVariant) return;
         this.log.info('drive mode ' + MODE_NAME[m] + (variant ? ' ' + variant : '') + ' (' + raw + ')');
@@ -2741,7 +2758,10 @@ class HudApp {
         if (views === 3 && bcUses('bc3') && (!layout.bc3If || this.setting(layout.bc3If) === true)) views = 4;
         // a fifth, "bc4", likewise with "bc4If" (ArcoX6M: the map, then four gauge views, HV charge and range last)
         if (views === 4 && bcUses('bc4') && (!layout.bc4If || this.setting(layout.bc4If) === true)) views = 5;
-        if (!this.bcLayout || views !== this.bcViews || this.bcView >= views) { this.bcAlt = false; this.bcView = 0; }   // a press in another theme doesn't carry over
+        // each theme opens in the view it was left in (bc_views.json); one it doesn't have now (HV gauges off): the usual
+        const kept = this.bcLayout ? this.bcKept[name] : 0;
+        this.bcView = isNum(kept) && kept > 0 && kept < views && kept % 1 === 0 ? kept : 0;
+        this.bcAlt = this.bcView === 1;
         this.bcViews = views;
         this.layoutSlots = layout.slots || [];
         this.layoutPicks = layout.picks || {};
@@ -4087,6 +4107,8 @@ class HudApp {
         if (!this.bcLayout) { this.log.info('BC pressed (this theme does nothing with it)'); return; }
         this.bcView = (this.bcView + 1) % this.bcViews;
         this.bcAlt = this.bcView === 1;
+        this.bcKept[this.activeName] = this.bcView;
+        try { saveJson(this.bcFile, this.bcKept); } catch (e) { this.log.warn('BC view: cannot save ' + this.bcFile + ' (' + e.message + ')'); }
         this.log.info('BC pressed: ' + (this.bcView ? 'view ' + (this.bcView + 1) + ' of ' + this.bcViews : 'back to the usual view'));
         if (!this.client.ready) return;
         const now = Date.now();
