@@ -5,15 +5,18 @@
 //   app:     'pro' (Cluster Themes Pro) or 'free' (Cluster Themes)
 //   version: the app's version, like '1.6.0'
 //   title:   one short line on what changed
-//   themes:  the themes it touches; the first one's picture (images/cluster-<name>.png) is shown
+//   themes:  the themes it touches; the first one's picture (images/cluster-<name>.png) is shown,
+//            except on a 'feature'; [] for a change to the whole app
 //   kind:    'new' (a new theme), 'feature', 'look' (a visual change), 'fix' or 'removed' (a theme taken out)
 //   text:    a sentence or two for drivers; HTML is allowed
 //   car:     optional, true once it has been seen working on a car
-//   image:   optional, a picture in images/ to show instead of the theme's (a close-up of what changed)
+//   image:   optional, a picture in images/ to show instead of the theme's (a close-up of what changed), or false for none.
+//            Jason, Dec 25 2026: a feature upgrade gets no theme picture. Set one on a 'feature' only when it changes how the
+//            theme itself looks (Aero's backgrounds)
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
-    date: '2026-12-25', app: 'pro', version: '1.33.8', kind: 'fix',
+    date: '2026-12-25', app: 'pro', version: '1.33.8', kind: 'fix', image: false,
     themes: ['Corsa', 'Arco', 'ArcoM3', 'Cinque', 'Rettilineo', 'Rotondo', 'Sportivo', 'Polare', 'Cromo', 'Pista'],
     title: 'The tach no longer swings past your shift point',
     text: 'On a hard pull the needle could run a few hundred rpm past where you shifted before dropping to the next gear. It now stays much closer to the engine\'s real revs at the shift, and climbs just as smoothly.',
@@ -122,7 +125,7 @@ window.UPDATES = [
   },
   {
     date: '2026-12-22', app: 'pro', version: '1.29.0', kind: 'feature',
-    themes: ['Veloce'],
+    themes: ['Veloce'], image: 'cluster-veloce.png',
     title: 'Veloce: a map view',
     text: 'Veloce now shows the Waze map in a window under its rev arc, with the speed in the window\'s corner (turn on "Show Waze map inside the theme"). The arc is wider, with a silver frame, and the four small gauges sit in the upper corners. With no map, the speed is big in the middle.',
   },
@@ -428,7 +431,7 @@ window.UPDATES = [
   },
   {
     date: '2026-12-12', app: 'pro', version: '1.8.0', kind: 'feature',
-    themes: ['Corsa'], image: 'update-corsa-speed-limit.png',
+    themes: ['Corsa'],
     title: 'Corsa shows the speed limit sign',
     text: 'The speed limit your car\'s own cluster shows (Speed Limit Info, when your car has it and it\'s on) now sits in Corsa\'s top left corner: a US SPEED LIMIT sign in mph, the round red-ringed one in km/h. It goes away when the car knows no limit.',
   },
