@@ -13,6 +13,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-24', app: 'pro', version: '1.33.5', kind: 'look',
+    themes: ['Rettilineo'],
+    title: 'Rettilineo: a taller tach and bigger gauges',
+    text: 'Rettilineo\'s rev bar is now twice as tall, and the two gauges beside the gear have taller bars and larger text. The oil pressure reading works again too, here and in Corsa, Rotondo, Cerchio and the Arco themes.',
+  },
+  {
     date: '2026-12-24', app: 'pro', version: '1.33.4', kind: 'look',
     themes: ['ArcoX6M'], image: 'update-arcox6m-boost.jpg',
     title: 'ArcoX6M: a boost gauge along the bottom',
