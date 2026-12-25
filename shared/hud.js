@@ -2494,7 +2494,7 @@ class HudApp {
                 const d = this.car.data();
                 if (d.stage === 'P' || d.stage === 'R' || d.stage === 'N') return d.stage;
                 // "gearSource" quick: in drive and moving, the gear worked out from the rpm / speed ratio (car.js GearGuess,
-                // learnt over the first minutes of driving) as soon as it knows one; the gearbox signal comes slower
+                // learnt while driving and kept) as soon as it knows one; the gearbox signal comes slower
                 if (this.setting('gearSource') === 'quick' && !d.demo && isNum(this.car.guessed) && isNum(d.speed) && d.speed > 8) return String(this.car.guessed);
                 return isNum(d.gear) && d.gear > 0 ? String(d.gear) : (d.gear === 0 ? 'N' : '-');
             }
@@ -4420,7 +4420,7 @@ class HudApp {
             P.x = Math.min(PRED_MAX, P.raw + PRED_AHEAD, P.x + take + run * dt);
             let target = Math.max(Math.min(P.raw, PRED_FLOOR), P.x);
             // "shift" (0.34.0): the gearbox names the new gear a moment before the revs move. From then the needle goes to
-            // the revs that gear gives at this speed (car.js gearRatio, learnt in the first minutes of a drive) over
+            // the revs that gear gives at this speed (car.js gearRatio, learnt while driving and kept) over
             // SHIFT_MS, never past the readings' own side of it, and follows the readings again once they get there
             if (mode === 'shift') target = this._shiftRpm(now, d, target);
             const kp = dt ? 1 - Math.exp(-dt / 20) : 1;

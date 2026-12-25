@@ -18,6 +18,8 @@
  * data().manual true while the gear comes from there (the gearbox itself sends none).
  * data().condition = BMW's vehicle state number ('condition' group; 10 = drive-ready), else undefined.
  */
+const fs = require('fs');
+const path = require('path');
 const Sim = require('./sim');
 
 const SCALE = {
@@ -163,7 +165,28 @@ class GearGuess {
         });
         return best ? best.k : null;
     }
+    /** { gear: rpm per km/h } of every gear the gearbox has named, for the next drive (a manual's stay unnamed: {}). */
+    ratios() {
+        const out = {};
+        for (let g = 1; g <= 10; g++) { const k = this.ratio(g); if (k !== null) out[g] = Math.round(k * 1000) / 1000; }
+        return out;
+    }
+    /**
+     * Start from an earlier drive's ratios(). They stand at once but weigh little (SAVED_N samples), so after new tyres
+     * or another final drive what this drive measures takes over within seconds. A set that can't be a gearbox (each
+     * gear must turn slower than the one below it) is left out whole. Returns how many gears it took.
+     */
+    load(ratios) {
+        const gears = Object.keys(ratios || {}).map(Number).sort((a, b) => a - b);
+        const good = gears.every((g, i) => g >= 1 && g <= 10 && g % 1 === 0 && typeof ratios[g] === 'number' && ratios[g] > 0 && ratios[g] < 1000
+            && (i === 0 || ratios[g] < ratios[gears[i - 1]]));
+        if (!good) return 0;
+        this.cl = gears.map((g) => ({ k: ratios[g], n: SAVED_N, votes: { [g]: SAVED_N } }));
+        return gears.length;
+    }
 }
+const SAVED_N = 60;
+const GEARS_CHECK_MS = 10000;   // how often a drive's ratios are compared with the saved ones
 
 class Car {
     constructor(ctx, groups, extra) {
@@ -173,7 +196,7 @@ class Car {
         this.live = {}; this.lastCar = 0; this.listeners = [];
         this.sim = new Sim(); this.simData = this.sim.sample();
         this.counts = {};
-        this.demoActive = false; this.guess = new GearGuess();
+        this.demoActive = false; this.guess = new GearGuess(); this._loadGears();
         const sc = (k, raw) => {
             const c = this.S[k];
             if (!c || raw === undefined || raw === null || raw === c.invalid || (c.invalidFrom !== undefined && raw >= c.invalidFrom)) return null;
@@ -187,7 +210,7 @@ class Car {
             this.counts[k] = (this.counts[k] || 0) + 1;      // readings per field, for an app's readings check
             // learned gear while driving; nothing at a standstill - the guess can't tell P, N or D
             // there, and "N" shown in park or in D was wrong
-            if (k === 'rpm' || k === 'speed') { const g = this.guess.feed(this.live.rpm, this.live.speed, this.live.gear); if (g !== null || this.live.speed < 3) this.guessed = this.live.speed < 3 ? undefined : g; }
+            if (k === 'rpm' || k === 'speed') { const g = this.guess.feed(this.live.rpm, this.live.speed, this.live.gear); if (g !== null || this.live.speed < 3) this.guessed = this.live.speed < 3 ? undefined : g; this._saveGears(); }
             if (tick && !this.demoActive) this._emit(this.live, this.lastCar);
         };
         const watches = {};
@@ -325,8 +348,33 @@ class Car {
         return d;
     }
 
-    /** rpm per km/h in a gear, learnt while driving (GearGuess.ratio), or null. */
+    /** rpm per km/h in a gear, learnt while driving or kept from earlier drives (GearGuess.ratio), or null. */
     gearRatio(gear) { return this.guess.ratio(gear); }
+
+    /** The gear ratios of earlier drives (<data>/gears.json), so they needn't be learnt again after each switch-off. */
+    _loadGears() {
+        this.gearsFile = this.ctx.dataDir ? path.join(this.ctx.dataDir, 'gears.json') : null;
+        this.gearsSaved = {}; this.gearsAt = Date.now();
+        if (!this.gearsFile) return;
+        try {
+            const r = JSON.parse(fs.readFileSync(this.gearsFile, 'utf8')).ratios, n = this.guess.load(r);
+            if (n) { this.gearsSaved = r; this.log.info('gear ratios: ' + n + ' gears kept from the last drive'); }
+        } catch (e) { /* none yet */ }
+    }
+
+    /** Saved while driving, not at the end: the unit's power may just go. Written only for a new gear or one over 1 % off. */
+    _saveGears() {
+        const now = Date.now();
+        if (!this.gearsFile || Math.abs(now - this.gearsAt) < GEARS_CHECK_MS) return;
+        this.gearsAt = now;
+        const was = this.gearsSaved, r = Object.assign({}, was, this.guess.ratios());
+        if (!Object.keys(r).some((g) => !was[g] || Math.abs(r[g] - was[g]) > was[g] * 0.01)) return;
+        this.gearsSaved = r;
+        try {
+            fs.writeFileSync(this.gearsFile + '.tmp', JSON.stringify({ ratios: r }));
+            fs.renameSync(this.gearsFile + '.tmp', this.gearsFile);      // whole or not at all
+        } catch (e) { this.log.warn('gear ratios: cannot save ' + this.gearsFile + ' (' + e.message + ')'); }
+    }
 
     /** fn(data, tMs) per sample; fn.reset() (optional) when the source switches live<->demo. */
     onSample(fn, reset) { this.listeners.push({ fn, reset }); }
