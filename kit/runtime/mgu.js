@@ -88,7 +88,7 @@ class Settings {
         this.values = {};
         this.listeners = [];
         for (const s of this.schema) this.values[s.key] = s.default;
-        try { Object.assign(this.values, JSON.parse(fs.readFileSync(this.file, 'utf8'))); } catch (e) {}
+        Object.assign(this.values, this._load());
         // one-time move of saved settings to the new default theme (M Tricolour); later choices are kept
         const th = this.item('theme');
         if (th && this.values._themeV !== 2) {
@@ -96,7 +96,7 @@ class Settings {
             this.values._themeV = 2;            // (a fresh install has the default: the mark is saved with its first setting)
             if (saved) {
                 this.values.theme = th.default;
-                try { fs.writeFileSync(this.file, JSON.stringify(this.values, null, 1)); } catch (e) { /* read-only */ }
+                try { this._save(); } catch (e) { /* read-only */ }
             }
         }
         // a setting with "reset": n in app.json goes back to its default once when n changes
@@ -106,12 +106,37 @@ class Settings {
             const mark = '_reset_' + it.key;
             if (it.reset && this.values[mark] !== it.reset) { this.values[it.key] = it.default; this.values[mark] = it.reset; changed = true; }
         }
-        if (changed && fs.existsSync(this.file)) try { fs.writeFileSync(this.file, JSON.stringify(this.values, null, 1)); } catch (e) { /* read-only */ }
+        if (changed && fs.existsSync(this.file)) try { this._save(); } catch (e) { /* read-only */ }
+    }
+    /** The saved settings, or the copy beside them (.bak) when the file is damaged or gone; {} when there is neither. */
+    _load() {
+        for (const f of [this.file, this.file + '.bak']) {
+            let text;
+            try { text = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
+            try {
+                const o = JSON.parse(text);
+                if (o && typeof o === 'object' && !Array.isArray(o)) {
+                    if (f !== this.file) log.warn('settings: settings.json was damaged or missing, back from its copy');
+                    return o;
+                }
+            } catch (e) { log.warn('settings: ' + path.basename(f) + ' is damaged (' + e.message + ')'); }
+        }
+        return {};
+    }
+    /** Both files, one after the other, each written beside itself, flushed and renamed: the unit's power going
+     *  mid-save always leaves a whole one. (Not save.js: tools/hu-stub.js runs this class on its own.) */
+    _save() {
+        const text = JSON.stringify(this.values, null, 1);
+        for (const f of [this.file, this.file + '.bak']) {
+            const fd = fs.openSync(f + '.tmp', 'w');
+            try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+            fs.renameSync(f + '.tmp', f);
+        }
     }
     get(key) { return this.values[key]; }
     set(key, value) {
         this.values[key] = value;
-        try { fs.writeFileSync(this.file, JSON.stringify(this.values, null, 1)); } catch (e) { log.warn('settings save: ' + e); }
+        try { this._save(); } catch (e) { log.warn('settings save: ' + e); }
         this.listeners.forEach((fn) => { try { fn(key, value); } catch (e) { log.error(e); } });
     }
     onChange(fn) { this.listeners.push(fn); }
