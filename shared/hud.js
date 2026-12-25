@@ -2395,7 +2395,7 @@ class HudApp {
             case 'boost': { const v = this._raw('boost'); return usP ? fix(isNum(v) ? v * 14.5038 : v, 1) : fix(v, 2); }
             case 'oilP': { const v = this._raw('oilP'); return usP ? fix(isNum(v) ? v * 14.5038 : v, 0) : fix(v, 1); }
             case 'oilPRun': {                   // Corsa: oil pressure with its unit, '' until the engine runs (over 500 rpm)
-                const r = d.rpm;
+                const r = this._raw('rpm');
                 if (!(isNum(r) && r > 500)) return '';
                 const v = this._raw('oilP');
                 return (usP ? fix(isNum(v) ? v * 14.5038 : v, 0) : fix(v, 1)) + ' ' + (usP ? 'psi' : 'bar');
