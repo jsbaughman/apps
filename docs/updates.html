@@ -68,6 +68,7 @@
   .day .date small { display: block; font: 500 14px/1.4 Barlow, sans-serif; color: var(--dim); }
   .entries { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
   .entry { display: grid; grid-template-columns: 300px 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .entry.plain { grid-template-columns: 1fr; }
   .entry img { width: 100%; height: 100%; aspect-ratio: 1920 / 720; object-fit: cover; display: block; border-right: 1px solid var(--line); cursor: zoom-in; }
   .entry .body { padding: 16px 22px 18px; min-width: 0; }
   .entry .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -134,7 +135,7 @@
 
 <div id="lb"><img alt=""></div>
 
-<script src="updates.js?v=2026-12-25b"></script>
+<script src="updates.js?v=2026-12-25c"></script>
 <script>
   const KIND = { new: 'New theme', feature: 'Feature', look: 'Look', fix: 'Fix', removed: 'Removed' };
   const slug = (name) => name.toLowerCase().replace(/ /g, '-');
@@ -160,16 +161,18 @@
       }
       const pro = u.app === 'pro';
       const el = document.createElement('article');
-      el.className = 'entry';
+      // a feature has no picture unless the entry names one; image: false is none on any kind
+      const pic = u.image || (u.image === false || u.kind === 'feature' || !u.themes.length ? null : 'cluster-' + slug(u.themes[0]) + '.png');
+      el.className = pic ? 'entry' : 'entry plain';
       el.innerHTML =
-        '<img loading="lazy" alt="' + u.themes[0] + ' theme" src="' + (u.image ? 'images/' + u.image : 'images/cluster-' + slug(u.themes[0]) + '.png') + '">' +
+        (pic ? '<img loading="lazy" alt="' + (u.themes[0] || 'Cluster') + ' theme" src="images/' + pic + '">' : '') +
         '<div class="body"><div class="meta">' +
           '<span class="tag ' + u.app + '">' + (pro ? 'Pro' : 'Free') + '</span>' +
           '<span class="tag k-' + u.kind + '">' + KIND[u.kind] + '</span>' +
           (u.car ? '<span class="tag car">Tested on a car</span>' : '') +
           '<span class="ver">' + (pro ? 'Cluster Themes Pro ' : 'Cluster Themes ') + u.version + '</span>' +
         '</div><h3>' + u.title + '</h3><p>' + u.text + '</p>' +
-        '<div class="themes">' + (u.themes.length > 1 ? 'Themes: ' : 'Theme: ') + u.themes.map((t) => '<b>' + t + '</b>').join(', ') + '</div></div>';
+        '<div class="themes">' + (u.themes.length > 1 ? 'Themes: ' : u.themes.length ? 'Theme: ' : '<b>All themes</b>') + u.themes.map((t) => '<b>' + t + '</b>').join(', ') + '</div></div>';
       list.appendChild(el);
     }
   }
