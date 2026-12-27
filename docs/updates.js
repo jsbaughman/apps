@@ -16,6 +16,13 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-27', app: 'pro', version: '1.33.15', kind: 'feature',
+    themes: [],
+    title: 'Auto Hold light in every theme but Corsa',
+    text: 'AUTO H, first added to Rettilineo, now shows in or near the bottom row of every theme except Corsa. It is white while Auto Hold is on, green while it is holding the car, and gone when Auto Hold is off. To make room, the speed limit sign in Arco Garage and Cerchio and M1 / M2 in ArcoX5M moved a little to the left.',
+    image: false,
+  },
+  {
     date: '2026-12-26', app: 'pro', version: '1.33.13', kind: 'feature',
     themes: ['Rettilineo'],
     title: 'Rettilineo: Auto Hold light',
