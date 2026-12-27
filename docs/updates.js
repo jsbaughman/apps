@@ -16,6 +16,13 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-26', app: 'pro', version: '1.33.12', kind: 'feature',
+    themes: [],
+    title: 'A smaller app, same pictures',
+    text: 'The app now takes about a fifth less space on the car. Every theme looks exactly the same, and its pictures take a little less work to load. The room is for new themes.',
+    image: false,
+  },
+  {
     date: '2026-12-26', app: 'pro', version: '1.33.11', kind: 'feature',
     themes: ['ArcoX5M'],
     title: 'ArcoX5M: heated wheel light and M1 / M2',
