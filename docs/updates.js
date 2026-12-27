@@ -18,8 +18,8 @@ window.UPDATES = [
   {
     date: '2026-12-26', app: 'pro', version: '1.33.11', kind: 'feature',
     themes: ['ArcoX6M'],
-    title: 'ArcoX6M: a heated steering wheel light',
-    text: 'An amber steering wheel now lights up at the left, above the start of the rev band, while your steering wheel heating is on. It goes away when the heating is off.',
+    title: 'ArcoX6M: heated wheel light and M1 / M2',
+    text: 'An amber steering wheel now lights up at the left, above the start of the rev band, while your steering wheel heating is on. It goes away when the heating is off. And while your M1 or M2 setup is active, M1 or M2 shows beside the outside temperature.',
   },
   {
     date: '2026-12-25', app: 'pro', version: '1.33.10', kind: 'look',
