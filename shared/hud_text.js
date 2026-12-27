@@ -3,7 +3,7 @@
  * Draws text into a widget's RGBA buffer from the pre-baked bitmap fonts in
  * hud/fonts/ (made on the Mac by tools/bake_fonts.py; the car does no font
  * rasterizing). Each font is JSON: glyph metrics plus the atlas as one alpha
- * byte per pixel (base64). We tint the coverage with the requested colour.
+ * byte per pixel (base64, deflated or not: hud_data.js alpha). We tint the coverage with the requested colour.
  *
  *   drawText(boxW, boxH, text, { font, color, align, spacing, glow }) -> RGBA Buffer (boxW*boxH*4)
  *
@@ -20,8 +20,8 @@ const warnedMissing = new Set();
 function loadFont(name) {
     if (loadedFonts.has(name)) return loadedFonts.get(name);
     const metrics = data.json('fonts/' + name + '.json');
-    if (!metrics || !metrics.glyphs || !metrics.alpha) throw new Error('font "' + name + '" is missing from hud/fonts');
-    const alpha = Buffer.from(metrics.alpha, 'base64');
+    if (!metrics || !metrics.glyphs || !(metrics.alpha || metrics.alphaZ)) throw new Error('font "' + name + '" is missing from hud/fonts');
+    const alpha = data.alpha(metrics);
     if (alpha.length !== metrics.width * metrics.height) throw new Error('font "' + name + '": atlas size does not match');
     const font = { width: metrics.width, alpha, metrics: { size: metrics.size, cellHeight: metrics.cellHeight, baseline: metrics.baseline, glyphs: metrics.glyphs } };
     loadedFonts.set(name, font);
