@@ -135,6 +135,10 @@ setInterval(() => {
     if (typeof manual.wheelHeat === 'boolean') {
         hu.feed('de.bmw.body.steeringwheelcomfort.SteeringWheelClimate', 'heatingState', { functionalityCoded: true, availability: true, heating: manual.wheelHeat });
     }
+    // Auto Hold (hud.js AUTOH_IF), only when the POST carries `autoH`: 0 off, 1 on, 2 holding the car, or the car's name for it
+    if (manual.autoH !== undefined && manual.autoH !== null) {
+        hu.feed('de.bmw.chassis.VehicleStabilizationManagement', 'StandStillFunction', { statusAutoH: manual.autoH });
+    }
     // the speed limit sign (de.bmw.dass.TrafficSignRecognition, shared/limit_sign.js), only when the POST carries `limit`:
     // the limit shown (45), sent as the car's class (limit / 5); `limitUnit` 'kmh' for the round sign (mph by default)
     if (typeof manual.limit === 'number') {

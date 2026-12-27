@@ -308,7 +308,8 @@
  *   normal and the setting "smartTemps" is on; temperature values take their band's colour, outside blue at 3 C and
  *   under (smart_temps.js).
  * Text "showWhen": "media" / "!media" (something with a title is playing, HmiMediaState, or not) and "mapUp" / "!mapUp"
- *   (the Waze map shows inside the theme), "wheelHeat" (the steering wheel heating is on): empty otherwise, without a rebuild. Text "ellipsis": true: a text wider than
+ *   (the Waze map shows inside the theme), "wheelHeat" (the steering wheel heating is on), "autoHold" (Auto Hold on, not
+ *   holding) and "autoHolding" (holding the car): empty otherwise, without a rebuild. Text "ellipsis": true: a text wider than
  *   the box is cut to fit, ending in "...".
  * Switch-off guard (vehicle_state.js): no new layer while BMW's vehicle state is off / switching on / off, the layers
  *   dropped at 12 or 5 and under, built again when the car is on.
@@ -441,6 +442,17 @@ function wheelHeatOf(v) {
     const s = v.heating !== undefined ? v : Object.keys(v).map((k) => v[k]).find((o) => o && typeof o === 'object' && o.heating !== undefined);
     if (!s) return null;
     return s.heating === true || s.heating === 1 ? true : s.heating === false || s.heating === 0 ? false : null;
+}
+// Auto Hold (de.bmw.chassis.VehicleStabilizationManagement, field StandStillFunction, member statusAutoH): on and holding
+// the car, on and not holding, else off. Read only (facts from cauliflowermossgrape/idrive7-apps' Redline HUD, which had
+// not seen it on a car yet). Shown by "showWhen": "autoHold" (on, not holding) and "autoHolding" (Rettilineo)
+const AUTOH_IF = 'de.bmw.chassis.VehicleStabilizationManagement';
+const AUTOH = { 1: 'on', AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG_NICHT: 'on', 2: 'holding', AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG: 'holding' };
+/** StandStillFunction -> 'holding', 'on' (switched on, not holding) or null (off, or no value in it). */
+function autoHoldOf(v) {
+    let x = v && typeof v === 'object' ? v.statusAutoH : v;
+    if (x && typeof x === 'object') x = x.name === undefined ? x.value : x.name;
+    return AUTOH[x] || null;
 }
 /**
  * The M setup that is on (the M1 / M2 buttons), { 1, 2 } or 0 for neither: three M Drive fields, by the car's software.
@@ -916,6 +928,8 @@ class HudApp {
         this.limit = limitSign ? new limitSign.LimitSign(this.log) : null;   // the car's speed limit sign (limit_sign.js)
         this.wheelHeat = null;           // the steering wheel heating: true on, false off, null not known (WHEEL_IF)
         this.wheelRaw = '';
+        this.autoHold = null;            // Auto Hold: 'holding', 'on' (not holding), null off or not known (AUTOH_IF)
+        this.autoHoldSeen = {};          // its raw values logged so far
         this.mSetup = new MSetup(this.log);   // the M1 / M2 buttons' setup that is on
         this.mapWin = null;              // the layout's widget with the map window
         this.mapHostKey = '';            // the host sent (connection and rect), '' for none
@@ -1231,6 +1245,8 @@ class HudApp {
         if (limitSign && this._declares(limitSign.IFACE)) extra[limitSign.IFACE] = { [limitSign.EVENT]: (v) => this.limit.feed(v) };
         // the steering wheel heating (WHEEL_IF): sent on a change, read again now and then. Optional (app.json), as the sign
         if (this._declares(WHEEL_IF)) extra[WHEEL_IF] = { $pollMs: 15000, heatingState: (v) => this._wheelFeed(v) };
+        // Auto Hold (AUTOH_IF): sent on a change. Optional (app.json), as the sign
+        if (this._declares(AUTOH_IF)) extra[AUTOH_IF] = { StandStillFunction: (v) => this._autoHoldFeed(v) };
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
@@ -4231,9 +4247,18 @@ class HudApp {
         this.log.info('steering wheel heating: ' + (this.wheelHeat === null ? 'unknown' : this.wheelHeat ? 'on' : 'off') + ' ' + raw);
     }
 
+    /** Auto Hold as the car sends it; each raw statusAutoH is logged once, with the whole field (the first car test checks it). */
+    _autoHoldFeed(v) {
+        this.autoHold = autoHoldOf(v);
+        const key = String(JSON.stringify(v && typeof v === 'object' ? v.statusAutoH : v));
+        if (this.autoHoldSeen[key] || Object.keys(this.autoHoldSeen).length >= 12) return;
+        this.autoHoldSeen[key] = true;
+        this.log.info('auto hold: ' + (this.autoHold || 'off') + ' ' + String(JSON.stringify(v)).slice(0, 300));
+    }
+
     /**
      * "showWhen": "media" / "!media" (the music panel or what shows instead), "mapUp" / "!mapUp", "bcAlt" / "!bcAlt" (the BC
-     * button's other view), "nav" / "!nav" (the nav widget shows a turn), "wheelHeat" (the wheel's heating is on), "a&b" both, "a|b" either ("&" binds first): empty
+     * button's other view), "nav" / "!nav" (the nav widget shows a turn), "wheelHeat" (the wheel's heating is on), "autoHold" / "autoHolding" (Auto Hold on / holding the car), "a&b" both, "a|b" either ("&" binds first): empty
      * otherwise.
      */
     _shownNow(w) {
@@ -4255,6 +4280,8 @@ class HudApp {
         if (sw === 'nav') return this.navShown === true;      // the nav widget shows a turn now (Angled's turn card)
         if (sw === '!nav') return this.navShown !== true;
         if (sw === 'wheelHeat') return this.wheelHeat === true;   // the steering wheel heating is on (ArcoX5M's icon)
+        if (sw === 'autoHold') return this.autoHold === 'on';     // Auto Hold is on, not holding the car (Rettilineo)
+        if (sw === 'autoHolding') return this.autoHold === 'holding';   // ... and holds it
         return true;
     }
 
