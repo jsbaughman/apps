@@ -282,7 +282,7 @@ const THEMES = {
         bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [120, 190, 240, 255], head: [246, 248, 252, 255],
         ink: [3, 5, 9, 255], soft: [200, 225, 250, 255], label: [246, 248, 252, 255], muted: [110, 195, 255, 255],
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
-        icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
+        icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 110, 255],
     },
     // Fiamma (Cluster Themes Pro, layout fiamma.json, tools/gen_fiamma.py): the owner's glowing orange tach mockup, white
     // text, orange small letters.
