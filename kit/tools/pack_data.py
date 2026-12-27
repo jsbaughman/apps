@@ -8,7 +8,8 @@ see the sizes.
 Each file is deflated on its own, so the app only inflates what it looks up. A JSON object file
 bigger than SPLIT bytes is stored in parts by the first two characters of its keys (upper case):
 a lookup then inflates a few KB instead of the whole table. Files listed in the folder's
-.packignore (one glob per line, '#' comments) are left out.
+.packignore (one glob per line, '#' comments) are left out. Files or parts with the same content are
+stored once.
 
 Format: b'MGUPACK1', u32 LE index length, the index (raw deflate of JSON
 {"files": {name: [offset, length]}, "split": {name: true}}; split parts are "name#XX"), then the
@@ -59,9 +60,13 @@ def pack(folder, out):
                 entries.append((rel, data))
     files, blob = {}, []
     off = 0
+    stored = {}                 # the same bytes under two names are kept once
     for name, data in entries:
         z = deflate(data)
-        files[name] = [off, len(z)]
+        if z in stored:
+            files[name] = stored[z]
+            continue
+        files[name] = stored[z] = [off, len(z)]
         blob.append(z)
         off += len(z)
     index = deflate(dump({'files': files, 'split': split}))

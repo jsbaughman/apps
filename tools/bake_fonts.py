@@ -6,7 +6,7 @@
 Runs on the Mac only (needs Pillow). The car never rasterizes fonts: it blits
 these pre-drawn glyphs (shared/hud_text.js). Each app has its own set (FONTS below); output per
 font, in apps/<app_id>/hud/fonts/<name>.json: the metrics plus the atlas as
-one alpha byte per pixel (coverage), base64 in "alpha". JSON because the kit's
+one alpha byte per pixel (coverage), base64 in "alpha" (Pro's tools/pic_filter.py deflates it to "alphaZ"). JSON because the kit's
 build packs the app's data folders into hud.pack, which holds JSON only, and
 because then the car needs no PNG decoder. Barlow is SIL OFL 1.1; the licence
 ships in each app's NOTICE.
