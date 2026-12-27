@@ -553,4 +553,7 @@ function color(theme, c) {
     return theme[c] || theme.fg;
 }
 
+// AUTO H while Auto Hold holds the car (tools/auto_hold.py): every theme has a green
+Object.keys(THEMES).forEach((k) => { if (!THEMES[k].green) THEMES[k].green = [70, 235, 110, 255]; });
+
 module.exports = { THEMES, M_STRIPE, LIGHTS, VERDICT, color };

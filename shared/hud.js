@@ -302,6 +302,7 @@
  *   over the last second before an early, latched 5 Hz flash instead, and "from" is not used (shift_cue.js);
  * "off" the alpha of an unlit light (0.14).
  * Text "dx": px the text moves inside its box (an italic right-aligned in a box wider than it, so the slanted ink isn't clipped).
+ * Text "holdColor": its colour while Auto Hold holds the car (AUTO H: "showWhen": "autoHold|autoHolding", white on, green holding).
  * Text "rate": ms between redraws (default TEXT_MS, 200; the Apex speed, gear and boost use 45: every tick).
  * Text "warnFlash": false: no flash over the warning limit (a tile that turns red itself).
  * Text "showWhen": "abnormal" (or "abnormal:oil" / "abnormal:coolant" on a plain label): empty while that temperature is
@@ -445,7 +446,8 @@ function wheelHeatOf(v) {
 }
 // Auto Hold (de.bmw.chassis.VehicleStabilizationManagement, field StandStillFunction, member statusAutoH): on and holding
 // the car, on and not holding, else off. Read only (facts from cauliflowermossgrape/idrive7-apps' Redline HUD, which had
-// not seen it on a car yet). Shown by "showWhen": "autoHold" (on, not holding) and "autoHolding" (Rettilineo)
+// not seen it on a car yet). Shown by "showWhen": "autoHold" (on, not holding) and "autoHolding" (every Pro theme but Corsa; seen
+// working on the owner's car, Rettilineo, Dec 27 2026)
 const AUTOH_IF = 'de.bmw.chassis.VehicleStabilizationManagement';
 const AUTOH = { 1: 'on', AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG_NICHT: 'on', 2: 'holding', AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG: 'holding' };
 /** StandStillFunction -> 'holding', 'on' (switched on, not holding) or null (off, or no value in it). */
@@ -2893,21 +2895,28 @@ class HudApp {
         const row = shown.filter((w) => w.stripRow);
         if (row.length) {
             let best = null;
-            for (let ci = 0; ci < MAX_CONN; ci++) {
-                row.forEach((w) => { w.conn = ci; });
-                const p = this._plan(shown, Math.floor(area / SHEET_AREA_FRAC), waste);
-                if (over(p)) continue;
+            const attempt = (ci, cr, lim, wst) => {
+                row.forEach((w) => { w.conn = w.stripRow === 'r' ? cr : ci; });
+                const p = this._plan(shown, lim, wst);
+                if (over(p)) return;
                 const px = p.reduce((a, e) => a + (e.kind === 'sheet' ? e.w * e.h : 0), 0), conns = this._connCounts(p).length;
-                if (!best || px < best.px || (px === best.px && conns < best.conns)) best = { ci, px, conns };
-            }
+                if (!best || px < best.px || (px === best.px && conns < best.conns)) best = { ci, cr, px, conns };
+            };
+            for (let ci = 0; ci < MAX_CONN; ci++) attempt(ci, ci, Math.floor(area / SHEET_AREA_FRAC), waste);
+            // no connection has room for the whole row (AUTO H made it a layer longer in Gara, Cerchio and ArcoX5M): its left and
+            // right side, which never share a sheet, on two; at the first size limit, then with the sheets as big as they may get
+            [[Math.floor(area / SHEET_AREA_FRAC), waste], [Infinity, Infinity]].forEach((l) => {
+                if (best) return;
+                for (let ci = 0; ci < MAX_CONN; ci++) for (let cr = 0; cr < MAX_CONN; cr++) attempt(ci, cr, l[0], l[1]);
+            });
             if (!best) {
                 // the layout alone is already over at the first size limit: the least used connection (a new one if one is left)
                 const base = this._connCounts(this._plan(shown.filter((w) => !w.stripRow), Math.floor(area / SHEET_AREA_FRAC), waste));
                 let ci = base.length < MAX_CONN ? base.length : 0;
                 base.forEach((k, i) => { if (k < (ci < base.length ? base[ci] : 0)) ci = i; });
-                best = { ci };
+                best = { ci, cr: ci };
             }
-            row.forEach((w) => { w.conn = best.ci; });
+            row.forEach((w) => { w.conn = w.stripRow === 'r' ? best.cr : best.ci; });
         }
         // the demo show's DEMO tag (demo_script.js), at a free spot that costs the fewest layers and pixels. It is in every
         // layout (drawn empty until the show plays), so pressing Play changes one small image and rebuilds nothing;
@@ -4636,6 +4645,7 @@ class HudApp {
             // "litSignal" it is that reading's band instead (the red numbers on Aero's left rails)
             if (w.litBand) { const r = w.litSignal ? this._raw(w.litSignal) : isNum(this.rpmF) ? this.rpmF : this._raw('rpm'); if (isNum(r) && r >= w.litBand[0] && r < w.litBand[1]) role = w.litColor || 'fg'; }
             role = smartTemps.role(this, w, role);       // temperature bands (cold, warming, hot), outside ice
+            if (w.holdColor && this.autoHold === 'holding') role = w.holdColor;   // AUTO H while Auto Hold holds the car
             role = this._belowRole(w) || role;           // "below": a colour under a level (Corsa's range: amber, then red)
             // over its warning limit: the value flashes in the shift red
             // ("warnFlash": false: not on a tile that turns red itself, the Dyno theme's)

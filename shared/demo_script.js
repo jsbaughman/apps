@@ -195,9 +195,10 @@ function tagWidget(target, shown, cost) {
     const spacing = 2, text = 'DEMO';
     const ch = textRaster.loadFont(font).metrics.cellHeight;
     const h = Math.round(ch + 8), w = Math.round(textRaster.measure(text, font, spacing) + 2 * h * 0.7);
-    // in the layout's biggest group of image widgets (class, z, connection), so it can share one of their sheets
+    // in the layout's biggest group of image widgets (class, z, connection), so it can share one of their sheets (never the strip row's:
+    // hud.js _plan keeps those to themselves)
     const groups = {};
-    (shown || []).forEach((x) => { if (IMAGE[x.type] && x.own !== true) { const k = [x.class || 'content', x.z || 0, x.conn || 0].join('|'); groups[k] = (groups[k] || 0) + 1; } });
+    (shown || []).forEach((x) => { if (IMAGE[x.type] && x.own !== true && !x.stripRow) { const k = [x.class || 'content', x.z || 0, x.conn || 0].join('|'); groups[k] = (groups[k] || 0) + 1; } });
     const g = (Object.keys(groups).sort((a, b) => groups[b] - groups[a] || Number(b.split('|')[1]) - Number(a.split('|')[1]))[0] || 'content|0|0').split('|');
     const tag = (x, y) => {
         const t = { id: 'demo_tag', type: 'badge', tone: 'demo', text, font, spacing, x, y, w, h };
