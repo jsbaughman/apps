@@ -308,7 +308,7 @@
  *   normal and the setting "smartTemps" is on; temperature values take their band's colour, outside blue at 3 C and
  *   under (smart_temps.js).
  * Text "showWhen": "media" / "!media" (something with a title is playing, HmiMediaState, or not) and "mapUp" / "!mapUp"
- *   (the Waze map shows inside the theme): empty otherwise, without a rebuild. Text "ellipsis": true: a text wider than
+ *   (the Waze map shows inside the theme), "wheelHeat" (the steering wheel heating is on): empty otherwise, without a rebuild. Text "ellipsis": true: a text wider than
  *   the box is cut to fit, ending in "...".
  * Switch-off guard (vehicle_state.js): no new layer while BMW's vehicle state is off / switching on / off, the layers
  *   dropped at 12 or 5 and under, built again when the car is on.
@@ -431,6 +431,17 @@ const { BcButton, LIGHT_IF: BC_IF } = require('./bc_button');   // the BC button
 // the speed limit sign (Speed Limit Info), "limitsign" widgets; only in an app that lists limit_sign.js in its shared files
 let limitSign = null;
 try { limitSign = require('./limit_sign'); } catch (e) { /* not packed: no sign */ }
+// the steering wheel heating (de.bmw.body.steeringwheelcomfort.SteeringWheelClimate, field heatingState): three booleans,
+// { functionalityCoded, availability, heating }; on or off only, no level. Read only (facts from IterioDev/car-apps, seen on
+// a G82, and cauliflowermossgrape/idrive7-apps' edrive). Shown by "showWhen": "wheelHeat" (ArcoX6M)
+const WHEEL_IF = 'de.bmw.body.steeringwheelcomfort.SteeringWheelClimate';
+/** heatingState -> true (heating), false (not), null (no value in it). The fields may sit one struct down. */
+function wheelHeatOf(v) {
+    if (!v || typeof v !== 'object') return null;
+    const s = v.heating !== undefined ? v : Object.keys(v).map((k) => v[k]).find((o) => o && typeof o === 'object' && o.heating !== undefined);
+    if (!s) return null;
+    return s.heating === true || s.heating === 1 ? true : s.heating === false || s.heating === 0 ? false : null;
+}
 const DEMO_AMBER = [255, 176, 40];      // the DEMO tag's colour
 const CAL_LAYOUTS = { grid: true, wincal: true, mapcal: true };
 // sharing the HUD with other kit apps (Redline, issue #4): kit/runtime/hud_claim.js, from cauliflowermossgrape's kit
@@ -854,6 +865,8 @@ class HudApp {
         this.bcLayout = false;           // the active layout has a widget shown or hidden by "bcAlt"
         this.bc = new BcButton(() => this._guard('bc', () => this._bcPress()));
         this.limit = limitSign ? new limitSign.LimitSign(this.log) : null;   // the car's speed limit sign (limit_sign.js)
+        this.wheelHeat = null;           // the steering wheel heating: true on, false off, null not known (WHEEL_IF)
+        this.wheelRaw = '';
         this.mapWin = null;              // the layout's widget with the map window
         this.mapHostKey = '';            // the host sent (connection and rect), '' for none
         this.mapHostCi = -1;             // its connection
@@ -1161,6 +1174,8 @@ class HudApp {
         // the speed limit sign (limit_sign.js): an event the car sends about twice a second. Optional (app.json); only
         // asked for by an app that declares it (so an app that doesn't logs no missing interface)
         if (limitSign && this._declares(limitSign.IFACE)) extra[limitSign.IFACE] = { [limitSign.EVENT]: (v) => this.limit.feed(v) };
+        // the steering wheel heating (WHEEL_IF): sent on a change, read again now and then. Optional (app.json), as the sign
+        if (this._declares(WHEEL_IF)) extra[WHEEL_IF] = { $pollMs: 15000, heatingState: (v) => this._wheelFeed(v) };
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
@@ -4151,9 +4166,18 @@ class HudApp {
         this._blit(x, null, limitSign.paintSign(w.w, w.h, cur, { num: w.font, word: w.wordFont, round: w.roundFont, num3: w.round3Font }));
     }
 
+    /** The steering wheel heating as the car sends it; each new value is logged whole (the first car test checks it). */
+    _wheelFeed(v) {
+        const raw = String(JSON.stringify(v)).slice(0, 200);
+        this.wheelHeat = wheelHeatOf(v);
+        if (raw === this.wheelRaw) return;
+        this.wheelRaw = raw;
+        this.log.info('steering wheel heating: ' + (this.wheelHeat === null ? 'unknown' : this.wheelHeat ? 'on' : 'off') + ' ' + raw);
+    }
+
     /**
      * "showWhen": "media" / "!media" (the music panel or what shows instead), "mapUp" / "!mapUp", "bcAlt" / "!bcAlt" (the BC
-     * button's other view), "nav" / "!nav" (the nav widget shows a turn), "a&b" both, "a|b" either ("&" binds first): empty
+     * button's other view), "nav" / "!nav" (the nav widget shows a turn), "wheelHeat" (the wheel's heating is on), "a&b" both, "a|b" either ("&" binds first): empty
      * otherwise.
      */
     _shownNow(w) {
@@ -4174,6 +4198,7 @@ class HudApp {
         if (sw === '!mapUp') return this.setting('mapUp') !== true;
         if (sw === 'nav') return this.navShown === true;      // the nav widget shows a turn now (Angled's turn card)
         if (sw === '!nav') return this.navShown !== true;
+        if (sw === 'wheelHeat') return this.wheelHeat === true;   // the steering wheel heating is on (ArcoX6M's icon)
         return true;
     }
 

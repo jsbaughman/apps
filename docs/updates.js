@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-26', app: 'pro', version: '1.33.11', kind: 'feature',
+    themes: ['ArcoX6M'],
+    title: 'ArcoX6M: a heated steering wheel light',
+    text: 'An amber steering wheel now lights up at the left, above the start of the rev band, while your steering wheel heating is on. It goes away when the heating is off.',
+  },
+  {
     date: '2026-12-25', app: 'pro', version: '1.33.10', kind: 'look',
     themes: ['Veloce'],
     title: 'Veloce: orange into red from 6000 rpm',
