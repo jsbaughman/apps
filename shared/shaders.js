@@ -4743,7 +4743,7 @@ void bar(vec2 px, vec4 b, float warn, inout vec3 c, inout float al) {
     float inside = clamp(e + 0.5, 0.0, 1.0) * step(0.0, k) * step(k, n - 1.0);
     if (inside <= 0.0) return;
     float mid = (k + 0.5) / n;
-    bool cy = u_warn.z > 0.5;                               // flat cyan, slate rims, none lit at 0 (ArcoX6M's boost gauge)
+    bool cy = u_warn.z > 0.5;                               // flat cyan, slate rims, none lit at 0 (ArcoX5M's boost gauge)
     bool lit = b.w >= 0.0 && mid <= b.w + (cy ? 0.0 : 0.5 / n);
     vec3 fill = vec3(0.02, 0.07, 0.13);
     if (lit) {

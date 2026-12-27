@@ -433,7 +433,7 @@ let limitSign = null;
 try { limitSign = require('./limit_sign'); } catch (e) { /* not packed: no sign */ }
 // the steering wheel heating (de.bmw.body.steeringwheelcomfort.SteeringWheelClimate, field heatingState): three booleans,
 // { functionalityCoded, availability, heating }; on or off only, no level. Read only (facts from IterioDev/car-apps, seen on
-// a G82, and cauliflowermossgrape/idrive7-apps' edrive). Shown by "showWhen": "wheelHeat" (ArcoX6M)
+// a G82, and cauliflowermossgrape/idrive7-apps' edrive). Shown by "showWhen": "wheelHeat" (ArcoX5M)
 const WHEEL_IF = 'de.bmw.body.steeringwheelcomfort.SteeringWheelClimate';
 /** heatingState -> true (heating), false (not), null (no value in it). The fields may sit one struct down. */
 function wheelHeatOf(v) {
@@ -2827,7 +2827,7 @@ class HudApp {
         let views = this.bcLayout && bcUses('bc2') && (!layout.bc2If || this.setting(layout.bc2If) === true) ? 3 : 2;
         // a fourth view, "bc3", only while the layout's "bc3If" bool setting is on (Corsa: HV charge and range, "vetroHv")
         if (views === 3 && bcUses('bc3') && (!layout.bc3If || this.setting(layout.bc3If) === true)) views = 4;
-        // a fifth, "bc4", likewise with "bc4If" (ArcoX6M: the map, then four gauge views, HV charge and range last)
+        // a fifth, "bc4", likewise with "bc4If" (ArcoX5M: the map, then four gauge views, HV charge and range last)
         if (views === 4 && bcUses('bc4') && (!layout.bc4If || this.setting(layout.bc4If) === true)) views = 5;
         // each theme opens in the view it was left in (bc_views.json); one it doesn't have now (HV gauges off): the usual
         const kept = this.bcLayout ? this.bcKept[name] : 0;
@@ -3494,7 +3494,7 @@ class HudApp {
         } else if (w.type === 'cobars' || w.type === 'gabar' || w.type === 'twbar') {
             // Corsa's BC view gauges: "bars" (2: { x0, x1, y, signal, min, max, warn }) on the panel, "cfg" [height, slant,
             // segments, gap]; "showWhen" ("bcAlt"): hidden, the bars moved off the layer; cobars' "tint" 'cyan': flat cyan
-            // segments with slate rims (ArcoX6M's boost gauge)
+            // segments with slate rims (ArcoX5M's boost gauge)
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
             c.uniform(ref, 'u_cfg', w.cfg);
@@ -4254,7 +4254,7 @@ class HudApp {
         if (sw === '!mapUp') return this.setting('mapUp') !== true;
         if (sw === 'nav') return this.navShown === true;      // the nav widget shows a turn now (Angled's turn card)
         if (sw === '!nav') return this.navShown !== true;
-        if (sw === 'wheelHeat') return this.wheelHeat === true;   // the steering wheel heating is on (ArcoX6M's icon)
+        if (sw === 'wheelHeat') return this.wheelHeat === true;   // the steering wheel heating is on (ArcoX5M's icon)
         return true;
     }
 

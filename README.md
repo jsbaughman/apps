@@ -27,7 +27,7 @@
 
 ## Cluster Themes Pro (paid)
 
-Twenty-eight themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Fiamma, Gemelli, Angled, Angolo, Gara, Arco Garage, Cerchio, ArcoX6M, Arco Map, ArcoM3, Arco, Cinque, Rettilineo, Rotondo, Sportivo, Corsa, Polare, Cromo, Cromo Holiday, Pista, Aero, Vetro, Hexa, Giallo, Viaggio, Notte, Apex, Veloce and Circuit. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex, Veloce and Circuit were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
+Twenty-eight themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Fiamma, Gemelli, Angled, Angolo, Gara, Arco Garage, Cerchio, ArcoX5M, Arco Map, ArcoM3, Arco, Cinque, Rettilineo, Rotondo, Sportivo, Corsa, Polare, Cromo, Cromo Holiday, Pista, Aero, Vetro, Hexa, Giallo, Viaggio, Notte, Apex, Veloce and Circuit. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex, Veloce and Circuit were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
 
 ### Polare
 
