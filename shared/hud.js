@@ -308,7 +308,7 @@
  *   normal and the setting "smartTemps" is on; temperature values take their band's colour, outside blue at 3 C and
  *   under (smart_temps.js).
  * Text "showWhen": "media" / "!media" (something with a title is playing, HmiMediaState, or not) and "mapUp" / "!mapUp"
- *   (the Waze map shows inside the theme): empty otherwise, without a rebuild. Text "ellipsis": true: a text wider than
+ *   (the Waze map shows inside the theme), "wheelHeat" (the steering wheel heating is on): empty otherwise, without a rebuild. Text "ellipsis": true: a text wider than
  *   the box is cut to fit, ending in "...".
  * Switch-off guard (vehicle_state.js): no new layer while BMW's vehicle state is off / switching on / off, the layers
  *   dropped at 12 or 5 and under, built again when the car is on.
@@ -335,7 +335,7 @@
  * Text tokens: {{speed}} {{u:speed}} {{oil}} {{coolant}} {{boost}} {{u:boost}} {{rpm}}
  * {{gear}} (P / R / N, D3 / S3 / M3 by the shifter programme, or just 3 when the selector position is unknown), {{gearnum}} (3, or P / R / N)
  * {{progAM}} (A or M in drive, else nothing) {{spd:<i>}} (speed scale label i of SPEED_SCALE: 0..200 mph, 0..320 km/h) {{range}} {{u:distLc}} (mi, km) {{u:dist}} (MI, KM) {{ambient}} (outside, signed: +75) {{u:speedLc}} (mph, km/h) {{speed2}} {{u:speed2Lc}} {{u:speed2}} (the speed in the other unit) {{mediaTitle}} {{mediaArtist}} {{mediaElapsed}} {{mediaLeft}} (now playing, HmiMediaState; empty without) {{ampmLc}} (am, pm) {{torque}} {{u:torque}} (lb-ft, Nm) {{torquePct}} {{powerPct}} (% of config.engine's peak) {{boostHi}} {{boostMid}}
- * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...)
+ * (gauge labels for 1.4 / 0.7 bar in the display unit) {{stage}} (P R N, D / S / M by the shifter programme) {{gearInD}} (gear number while in D) {{mode}} (COMFORT, SPORT, SPORT PLUS, SPORT INDIVIDUAL, ECO PRO, ...) {{mSetup}} (M1 or M2 while that setup is on, else nothing)
  * {{temp:<deg C>}} (that temperature in the display unit, °F rounded to 10, for gauge labels) {{km:<km>}} (that distance in the display unit, miles rounded to 5) {{psi:<psi>}} (that pressure in the display unit, bar to 0.1) {{setup:engine|chassis|steering|gearbox}} (what that part is set to in the drive mode now)
  * {{time}} {{ampm}} {{u:temp}} (°F / °C) {{gLat}} {{gLong}} (g, 2 decimals) {{gSide}} ("0.42 L", "0.42 R")
  * {{gFwd}} ("0.31 ACC", "0.31 BRK") {{gNow}} (the g now, 1 decimal) {{stageP}} .. {{stageD}} (that letter while the selector is on it) {{gBest}} (the most g this drive) {{gMax}} (the G-meter's range, "1.2") {{signal:<car.data() key>}} (raw, 1 decimal).
@@ -431,6 +431,66 @@ const { BcButton, LIGHT_IF: BC_IF } = require('./bc_button');   // the BC button
 // the speed limit sign (Speed Limit Info), "limitsign" widgets; only in an app that lists limit_sign.js in its shared files
 let limitSign = null;
 try { limitSign = require('./limit_sign'); } catch (e) { /* not packed: no sign */ }
+// the steering wheel heating (de.bmw.body.steeringwheelcomfort.SteeringWheelClimate, field heatingState): three booleans,
+// { functionalityCoded, availability, heating }; on or off only, no level. Read only (facts from IterioDev/car-apps, seen on
+// a G82, and cauliflowermossgrape/idrive7-apps' edrive). Shown by "showWhen": "wheelHeat" (ArcoX5M)
+const WHEEL_IF = 'de.bmw.body.steeringwheelcomfort.SteeringWheelClimate';
+/** heatingState -> true (heating), false (not), null (no value in it). The fields may sit one struct down. */
+function wheelHeatOf(v) {
+    if (!v || typeof v !== 'object') return null;
+    const s = v.heating !== undefined ? v : Object.keys(v).map((k) => v[k]).find((o) => o && typeof o === 'object' && o.heating !== undefined);
+    if (!s) return null;
+    return s.heating === true || s.heating === 1 ? true : s.heating === false || s.heating === 0 ? false : null;
+}
+/**
+ * The M setup that is on (the M1 / M2 buttons), { 1, 2 } or 0 for neither: three M Drive fields, by the car's software.
+ * Read only; facts from cauliflowermossgrape/idrive7-apps' ambient_config (seen on an XM) and IterioDev/car-apps' overlays
+ * (seen on a G82 M4).
+ *   controlDisplayMSystemsMDrive   .controlDisplayMSystemsDisclaimerMDrive: 0 none, M1_AKTIV 1, M2_AKTIV 2: a state
+ *   statusMConfigurationMDrive     its first member: 0 none, 1 M1, 2 M2 (3 not filled in): a state
+ *   controlDisplayMSystems         .controlDisplayCID, the card the centre screen shows for a moment after a press: 5
+ *                                  M1_AKTIV, 6 M1_NICHT_AKTIV, 7 M2_AKTIV, 8 M2_NICHT_AKTIV, anything else says nothing: kept
+ * A state field counts once it has named a setup (one an older car answers with a standing 0 must not win over its card).
+ */
+class MSetup {
+    constructor(log) { this.log = log; this.disc = 0; this.conf = 0; this.card = 0; this.seen = {}; this.raw = {}; }
+
+    static _code(raw) {
+        let x = raw;
+        if (x && typeof x === 'object') x = x.name === undefined ? x.value : x.name;
+        return typeof x === 'string' ? (/^\d+$/.test(x.trim()) ? Number(x.trim()) : x.trim().toUpperCase()) : x;
+    }
+    /** A state field's value -> 0, 1, 2, or null for none. */
+    static _state(raw) {
+        const c = MSetup._code(raw);
+        if (c === 0 || c === 1 || c === 2) return c;
+        const m = typeof c === 'string' ? /^M([12])(_AKTIV)?$/.exec(c) : null;
+        return m ? Number(m[1]) : typeof c === 'string' && /^(KEINE?_|NONE)/.test(c) ? 0 : null;
+    }
+
+    feed(field, v) {
+        if (!v || typeof v !== 'object') return;
+        const was = this.now();
+        if (field === 'card') {
+            const c = MSetup._code(v.controlDisplayCID);
+            if (c === 5 || c === 'M1_AKTIV') this.card = 1;
+            else if (c === 7 || c === 'M2_AKTIV') this.card = 2;
+            else if ((c === 6 || c === 'M1_NICHT_AKTIV') && this.card === 1) this.card = 0;   // "M1 not active" ends M1 only
+            else if ((c === 8 || c === 'M2_NICHT_AKTIV') && this.card === 2) this.card = 0;
+        } else {
+            const raw = String(JSON.stringify(v)).slice(0, 300);
+            if (raw !== this.raw[field] && (this.raw[field + 'N'] = (this.raw[field + 'N'] || 0) + 1) <= 10) this.log.info('M setup, ' + field + ': ' + raw);
+            this.raw[field] = raw;
+            const s = MSetup._state(field === 'disc' ? v.controlDisplayMSystemsDisclaimerMDrive : v[Object.keys(v)[0]]);
+            if (s !== null) { this[field] = s; if (s) this.seen[field] = true; }
+        }
+        const n = this.now();
+        if (n !== was) this.log.info('M setup: ' + (n ? 'M' + n + ' on' : 'none') + ' (' + field + ')');
+    }
+    now() { return this.seen.disc ? this.disc : this.seen.conf ? this.conf : this.card; }
+    /** The car switched off: a card's M1 / M2 is over with it (the state fields say so themselves). */
+    off() { this.card = 0; }
+}
 const DEMO_AMBER = [255, 176, 40];      // the DEMO tag's colour
 const CAL_LAYOUTS = { grid: true, wincal: true, mapcal: true };
 // sharing the HUD with other kit apps (Redline, issue #4): kit/runtime/hud_claim.js, from cauliflowermossgrape's kit
@@ -854,6 +914,9 @@ class HudApp {
         this.bcLayout = false;           // the active layout has a widget shown or hidden by "bcAlt"
         this.bc = new BcButton(() => this._guard('bc', () => this._bcPress()));
         this.limit = limitSign ? new limitSign.LimitSign(this.log) : null;   // the car's speed limit sign (limit_sign.js)
+        this.wheelHeat = null;           // the steering wheel heating: true on, false off, null not known (WHEEL_IF)
+        this.wheelRaw = '';
+        this.mSetup = new MSetup(this.log);   // the M1 / M2 buttons' setup that is on
         this.mapWin = null;              // the layout's widget with the map window
         this.mapHostKey = '';            // the host sent (connection and rect), '' for none
         this.mapHostCi = -1;             // its connection
@@ -1092,6 +1155,7 @@ class HudApp {
                 // than Comfort (then this car's FES works and stays in charge)
                 controlDisplayMSystems: (v) => {
                     this._diag('MDrive', v);
+                    this.mSetup.feed('card', v);
                     const m = mEngineModeOf(v);
                     if (!m || this.fesWorks) return;
                     if (!this.mDrive) this.log.info('drive mode: from M Drive (M Setup\'s engine mode)');
@@ -1149,6 +1213,10 @@ class HudApp {
         };
         // the time the car's own cluster shows, for the clock's zone; only for an app that declares it
         if (this._declaresField(KOMBI_IF, 'statusShowTimeDate')) extra[KOMBI_IF].statusShowTimeDate = (v) => this._carTime(v);
+        // the M1 / M2 setup that is on (MSetup); only for an app that declares the fields
+        const MD = 'de.bmw.infotainment.misc.MDrive';
+        if (this._declaresField(MD, 'controlDisplayMSystemsMDrive')) extra[MD].controlDisplayMSystemsMDrive = (v) => this.mSetup.feed('disc', v);
+        if (this._declaresField(MD, 'statusMConfigurationMDrive')) extra[MD].statusMConfigurationMDrive = (v) => this.mSetup.feed('conf', v);
         // now playing (the Vector layouts' music panel): the head unit's own media state, front screen only. Optional
         // (app.json): not every unit may have it, and whether CarPlay fills it is not known yet. Added last, so the
         // one-at-a-time SOME/IP setup (signals.js) reaches every vehicle signal before it, whatever this one does
@@ -1161,6 +1229,8 @@ class HudApp {
         // the speed limit sign (limit_sign.js): an event the car sends about twice a second. Optional (app.json); only
         // asked for by an app that declares it (so an app that doesn't logs no missing interface)
         if (limitSign && this._declares(limitSign.IFACE)) extra[limitSign.IFACE] = { [limitSign.EVENT]: (v) => this.limit.feed(v) };
+        // the steering wheel heating (WHEEL_IF): sent on a change, read again now and then. Optional (app.json), as the sign
+        if (this._declares(WHEEL_IF)) extra[WHEEL_IF] = { $pollMs: 15000, heatingState: (v) => this._wheelFeed(v) };
         extra[MEDIA_IF] = {
             $instance: 'HMI_CID',        // the front screen (the unit names its instances; there is no "1")
             playerMetadata: (v) => this._mediaFeed('meta', v),
@@ -1773,7 +1843,7 @@ class HudApp {
     }
     /** The vehicle state changed: drop at switch-off, build again once it is back to normal. */
     _vehicleState() {
-        if (this.vstate.drop()) this._rebuild();
+        if (this.vstate.drop()) { this.mSetup.off(); this._rebuild(); }
         else if (!this.vstate.hold() && (this.vehHeld || this.vehPending)) this._rebuild();
         else this._status();
     }
@@ -2543,6 +2613,7 @@ class HudApp {
                 const d = this.car.data();
                 return (d.stage === 'D' || (!d.stage && isNum(d.gear))) && isNum(d.gear) && d.gear > 0 ? String(d.gear) : '';
             }
+            case 'mSetup': { const n = this.mSetup.now(); return n ? 'M' + n : ''; }
             case 'mode': {
                 if (!this.driveMode) return '';
                 const base = this.driveMode === 'sport' ? 'SPORT' : this.driveMode === 'eco' ? 'ECO PRO' : 'COMFORT';
@@ -2756,7 +2827,7 @@ class HudApp {
         let views = this.bcLayout && bcUses('bc2') && (!layout.bc2If || this.setting(layout.bc2If) === true) ? 3 : 2;
         // a fourth view, "bc3", only while the layout's "bc3If" bool setting is on (Corsa: HV charge and range, "vetroHv")
         if (views === 3 && bcUses('bc3') && (!layout.bc3If || this.setting(layout.bc3If) === true)) views = 4;
-        // a fifth, "bc4", likewise with "bc4If" (ArcoX6M: the map, then four gauge views, HV charge and range last)
+        // a fifth, "bc4", likewise with "bc4If" (ArcoX5M: the map, then four gauge views, HV charge and range last)
         if (views === 4 && bcUses('bc4') && (!layout.bc4If || this.setting(layout.bc4If) === true)) views = 5;
         // each theme opens in the view it was left in (bc_views.json); one it doesn't have now (HV gauges off): the usual
         const kept = this.bcLayout ? this.bcKept[name] : 0;
@@ -3423,7 +3494,7 @@ class HudApp {
         } else if (w.type === 'cobars' || w.type === 'gabar' || w.type === 'twbar') {
             // Corsa's BC view gauges: "bars" (2: { x0, x1, y, signal, min, max, warn }) on the panel, "cfg" [height, slant,
             // segments, gap]; "showWhen" ("bcAlt"): hidden, the bars moved off the layer; cobars' "tint" 'cyan': flat cyan
-            // segments with slate rims (ArcoX6M's boost gauge)
+            // segments with slate rims (ArcoX5M's boost gauge)
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
             c.uniform(ref, 'u_cfg', w.cfg);
@@ -4151,9 +4222,18 @@ class HudApp {
         this._blit(x, null, limitSign.paintSign(w.w, w.h, cur, { num: w.font, word: w.wordFont, round: w.roundFont, num3: w.round3Font }));
     }
 
+    /** The steering wheel heating as the car sends it; each new value is logged whole (the first car test checks it). */
+    _wheelFeed(v) {
+        const raw = String(JSON.stringify(v)).slice(0, 200);
+        this.wheelHeat = wheelHeatOf(v);
+        if (raw === this.wheelRaw) return;
+        this.wheelRaw = raw;
+        this.log.info('steering wheel heating: ' + (this.wheelHeat === null ? 'unknown' : this.wheelHeat ? 'on' : 'off') + ' ' + raw);
+    }
+
     /**
      * "showWhen": "media" / "!media" (the music panel or what shows instead), "mapUp" / "!mapUp", "bcAlt" / "!bcAlt" (the BC
-     * button's other view), "nav" / "!nav" (the nav widget shows a turn), "a&b" both, "a|b" either ("&" binds first): empty
+     * button's other view), "nav" / "!nav" (the nav widget shows a turn), "wheelHeat" (the wheel's heating is on), "a&b" both, "a|b" either ("&" binds first): empty
      * otherwise.
      */
     _shownNow(w) {
@@ -4174,6 +4254,7 @@ class HudApp {
         if (sw === '!mapUp') return this.setting('mapUp') !== true;
         if (sw === 'nav') return this.navShown === true;      // the nav widget shows a turn now (Angled's turn card)
         if (sw === '!nav') return this.navShown !== true;
+        if (sw === 'wheelHeat') return this.wheelHeat === true;   // the steering wheel heating is on (ArcoX5M's icon)
         return true;
     }
 

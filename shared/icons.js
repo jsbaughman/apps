@@ -4,7 +4,7 @@
  * Each icon is a distance function in a 0..1 box; coverage is anti-aliased over one pixel.
  *   gauge (engine), shock (chassis), wheel (steering), cog (gearbox), stack (the gear's shift program
  *   lines), therm (coolant), oilcan (oil), fuel (pump), tyre (a wheel seen from the side: ring, hub, tread notches),
- *   turbo, coolant and intake (Hexa's gauges).
+ *   turbo, coolant and intake (Hexa's gauges), wheelheat (the steering wheel heating: a wheel under three heat waves).
  */
 function seg(px, py, ax, ay, bx, by) {
     const pax = px - ax, pay = py - ay, bax = bx - ax, bay = by - ay;
@@ -27,6 +27,16 @@ const ICONS = {
     gauge: (x, y) => Math.min(arc(x, y, 0.5, 0.55, 0.36, -0.75 * Math.PI, 0.75 * Math.PI) - 0.045, seg(x, y, 0.5, 0.55, 0.7, 0.36) - 0.045, disc(x, y, 0.5, 0.55, 0.07)),
     shock: (x, y) => Math.min(seg(x, y, 0.24, 0.78, 0.5, 0.52) - 0.11, seg(x, y, 0.5, 0.52, 0.78, 0.24) - 0.035, seg(x, y, 0.14, 0.88, 0.2, 0.82) - 0.05, seg(x, y, 0.8, 0.22, 0.86, 0.16) - 0.05),
     wheel: (x, y) => Math.min(ring(x, y, 0.5, 0.5, 0.38) - 0.055, disc(x, y, 0.5, 0.55, 0.1), seg(x, y, 0.14, 0.5, 0.42, 0.55) - 0.05, seg(x, y, 0.58, 0.55, 0.86, 0.5) - 0.05, seg(x, y, 0.5, 0.62, 0.5, 0.86) - 0.05),
+    // the steering wheel heating: a three-spoke wheel with three waves of heat rising off it
+    wheelheat: (x, y) => {
+        let d = Math.min(ring(x, y, 0.5, 0.645, 0.285) - 0.035, disc(x, y, 0.5, 0.665, 0.085), seg(x, y, 0.23, 0.63, 0.44, 0.655) - 0.034,
+            seg(x, y, 0.56, 0.655, 0.77, 0.63) - 0.034, seg(x, y, 0.5, 0.7, 0.5, 0.92) - 0.034);
+        for (let i = -1; i <= 1; i++) {
+            const y0 = 0.035, y1 = i ? 0.31 : 0.265, yy = Math.max(y0, Math.min(y1, y));
+            d = Math.min(d, Math.hypot(x - (0.5 + i * 0.19 + 0.032 * Math.sin((yy - y0) * 27)), y - yy) * 0.85 - 0.026);
+        }
+        return d;
+    },
     cog: (x, y) => {
         let d = Math.min(ring(x, y, 0.5, 0.5, 0.27) - 0.06, ring(x, y, 0.5, 0.5, 0.1) - 0.04);
         for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; d = Math.min(d, seg(x, y, 0.5 + 0.3 * Math.sin(a), 0.5 - 0.3 * Math.cos(a), 0.5 + 0.42 * Math.sin(a), 0.5 - 0.42 * Math.cos(a)) - 0.06); }

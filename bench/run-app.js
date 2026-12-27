@@ -116,6 +116,12 @@ setInterval(() => {
     hu.feed('de.bmw.infotainment.vehicle.Vehicle', 'statusNewCurrentUnitsStatusExt', { unitOfMeasurementAirPressure: 1, unitOfMeasurementTemperature: 1 });
     // an M car's M Setup engine mode (issue #8), only when the POST carries `mEngine` (1 / 'KOMFORT', 2 / 'SPORT', 3 / 'SPORT_PLUS')
     if (manual.mEngine !== undefined && manual.mEngine !== null) hu.feed('de.bmw.infotainment.misc.MDrive', 'controlDisplayMSystems', { controlDisplayEngineMode: manual.mEngine });
+    // the M1 / M2 setup (hud.js MSetup), only when the POST carries one of: `mCard` (controlDisplayCID, 5..8 or a name), `mDisc`
+    // (the newer software's state, 0..2 or a name), `mConf` (statusMConfigurationMDrive's first member, 0..3)
+    const MD = 'de.bmw.infotainment.misc.MDrive';
+    if (manual.mCard !== undefined) hu.feed(MD, 'controlDisplayMSystems', { controlDisplayCID: manual.mCard });
+    if (manual.mDisc !== undefined) hu.feed(MD, 'controlDisplayMSystemsMDrive', { controlDisplayMSystemsDisclaimerMDrive: manual.mDisc });
+    if (manual.mConf !== undefined) hu.feed(MD, 'statusMConfigurationMDrive', { statusMConfiguration: manual.mConf });
     hu.feed('de.bmw.infotainment.misc.MDrive', 'dataDisplayGearbox', { displayProgramGearbox: manual.program === 'S' ? 'S_MINUS_PROGRAMM' : manual.program === 'M' ? 'M_MINUS_PROGRAMM' : 'D_PROGRAMM' });
     // now playing (HmiMediaState, as the head unit sends it), only when the POST carries `mediaTitle`;
     // mediaElapsed / mediaTotal in seconds, sent as ms
@@ -124,6 +130,10 @@ setInterval(() => {
     if (typeof manual.bc === 'number') {
         hu.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: manual.bc });
         hu.feed('de.bmw.body.Light', 'IndicatorSteeringColumnComplete', { operationColumnStalks: manual.bc });
+    }
+    // the steering wheel heating (hud.js WHEEL_IF), only when the POST carries `wheelHeat` (true / false)
+    if (typeof manual.wheelHeat === 'boolean') {
+        hu.feed('de.bmw.body.steeringwheelcomfort.SteeringWheelClimate', 'heatingState', { functionalityCoded: true, availability: true, heating: manual.wheelHeat });
     }
     // the speed limit sign (de.bmw.dass.TrafficSignRecognition, shared/limit_sign.js), only when the POST carries `limit`:
     // the limit shown (45), sent as the car's class (limit / 5); `limitUnit` 'kmh' for the round sign (mph by default)

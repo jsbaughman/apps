@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-26', app: 'pro', version: '1.33.11', kind: 'feature',
+    themes: ['ArcoX5M'],
+    title: 'ArcoX5M: heated wheel light and M1 / M2',
+    text: 'An amber steering wheel now lights up at the left, above the start of the rev band, while your steering wheel heating is on. It goes away when the heating is off. And while your M1 or M2 setup is active, M1 or M2 shows beside the outside temperature. The theme is also renamed from ArcoX6M to ArcoX5M, to match the car in it; if you use it, your pick stays.',
+  },
+  {
     date: '2026-12-25', app: 'pro', version: '1.33.10', kind: 'look',
     themes: ['Veloce'],
     title: 'Veloce: orange into red from 6000 rpm',
@@ -47,8 +53,8 @@ window.UPDATES = [
   },
   {
     date: '2026-12-24', app: 'pro', version: '1.33.4', kind: 'look',
-    themes: ['ArcoX6M'], image: 'update-arcox6m-boost.jpg',
-    title: 'ArcoX6M: a boost gauge along the bottom',
+    themes: ['ArcoX5M'], image: 'update-arcox6m-boost.jpg',
+    title: 'ArcoX5M: a boost gauge along the bottom',
     text: 'The odometer in the bottom row is now a live boost gauge: a bar of cyan segments up to 30 psi with the reading in psi or bar beside it. Boost stays in view while the info panel shows the map, and it turns red past your boost warning.',
   },
   {
@@ -251,9 +257,9 @@ window.UPDATES = [
   },
   {
     date: '2026-12-20', app: 'pro', version: '1.24.1', kind: 'look',
-    themes: ['Arco Garage', 'ArcoX6M', 'ArcoM3', 'Corsa'],
+    themes: ['Arco Garage', 'ArcoX5M', 'ArcoM3', 'Corsa'],
     title: 'Exhaust flames only above 2000 rpm',
-    text: 'The exhaust flames in Arco Garage, ArcoX6M, ArcoM3 and Corsa now fire only on gear changes with the revs at 2000 rpm or more, so gentle shifts around town stay clean.',
+    text: 'The exhaust flames in Arco Garage, ArcoX5M, ArcoM3 and Corsa now fire only on gear changes with the revs at 2000 rpm or more, so gentle shifts around town stay clean.',
   },
   {
     date: '2026-12-20', app: 'pro', version: '1.24.0', kind: 'feature',
@@ -263,15 +269,15 @@ window.UPDATES = [
   },
   {
     date: '2026-12-19', app: 'pro', version: '1.23.1', kind: 'fix',
-    themes: ['ArcoX6M', 'Arco', 'ArcoM3'],
+    themes: ['ArcoX5M', 'Arco', 'ArcoM3'],
     title: 'Arco themes: rev band reaches the rim',
-    text: 'In ArcoX6M, Arco and ArcoM3 the lit rev band now goes all the way up to its top rim; between 2 and 4.5 a dark strip used to show above it.',
+    text: 'In ArcoX5M, Arco and ArcoM3 the lit rev band now goes all the way up to its top rim; between 2 and 4.5 a dark strip used to show above it.',
   },
   {
     date: '2026-12-19', app: 'pro', version: '1.23.0', kind: 'new',
-    themes: ['ArcoX6M'],
-    title: 'New theme: ArcoX6M',
-    text: 'Arco\'s arched blue tach round a blue X6 M, with flames out of its four exhaust tips on gear changes. The info panel on the right now reaches down to the footer and shows the Waze map; the BC button turns it through boost and oil temp, water temp and oil pressure, now playing, and hybrid charge, then back to the map.',
+    themes: ['ArcoX5M'],
+    title: 'New theme: ArcoX5M',
+    text: 'Arco\'s arched blue tach round a blue X5 M, with flames out of its four exhaust tips on gear changes. The info panel on the right now reaches down to the footer and shows the Waze map; the BC button turns it through boost and oil temp, water temp and oil pressure, now playing, and hybrid charge, then back to the map.',
   },
   {
     date: '2026-12-18', app: 'pro', version: '1.22.2', kind: 'look',
