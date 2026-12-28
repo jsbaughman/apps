@@ -6,7 +6,7 @@
 
 ## Cluster Works: [cluster-works.com](https://cluster-works.com)
 
-**[cluster-works.com](https://cluster-works.com)** is the home of the cluster themes: every theme with its picture, videos filmed in the car, what's new in each update, and the place to buy Cluster Themes Pro ($50, licensed to your car). Thirty-one themes so far, all live with your real revs, speed, gear, temperatures, boost and tyre pressures. A few of them:
+**[cluster-works.com](https://cluster-works.com)** is the home of the cluster themes: every theme with its picture, videos filmed in the car, what's new in each update, and the place to buy Cluster Themes Pro ($50, licensed to your car). Twenty-eight themes so far, all live with your real revs, speed, gear, temperatures, boost and tyre pressures. A few of them:
 
 <table>
   <tr>
@@ -19,15 +19,15 @@
   </tr>
   <tr>
     <td align="center"><a href="https://cluster-works.com/#themes"><img src="docs/images/cluster-rotondo.png" width="420" alt="Rotondo"></a><br><b>Rotondo</b></td>
-    <td align="center"><a href="https://cluster-works.com/#themes"><img src="docs/images/cluster-sportivo.png" width="420" alt="Sportivo"></a><br><b>Sportivo</b></td>
+    <td align="center"><a href="https://cluster-works.com/#themes"><img src="docs/images/cluster-sakura.png" width="420" alt="Sakura"></a><br><b>Sakura</b></td>
   </tr>
 </table>
 
-<p align="center"><a href="https://cluster-works.com/#themes"><b>See all thirty-one themes at cluster-works.com</b></a> · <a href="https://cluster-works.com/updates.html">Theme updates</a> · <a href="https://cluster-works.com/#pro">Get Pro</a></p>
+<p align="center"><a href="https://cluster-works.com/#themes"><b>See all twenty-eight themes at cluster-works.com</b></a> · <a href="https://cluster-works.com/updates.html">Theme updates</a> · <a href="https://cluster-works.com/#pro">Get Pro</a></p>
 
 ## Cluster Themes Pro (paid)
 
-Thirty-one themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Sakura, Zaffiro, Fiamma, Gemelli, Angled, Angolo, Gara, Arco Garage, Cerchio, ArcoX5M, Arco Map, ArcoM3, Arco, Cinque, Rettilineo, Rotondo, Sportivo, Corsa, Polare, Cromo, Cromo Holiday, Pista, Aero, Vetro, Hexa, Giallo, Viaggio, Notte, Apex, Veloce and Circuit. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex, Veloce and Circuit were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
+Twenty-eight themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Sakura, Zaffiro, Fiamma, Gemelli, Angled, Angolo, Arco Garage, Cerchio, ArcoX5M, Arco Map, ArcoM3, Arco, Cinque, Rettilineo, Rotondo, Corsa, Polare, Cromo, Cromo Holiday, Pista, Aero, Vetro, Hexa, Giallo, Viaggio, Notte, Apex and Veloce. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex and Veloce were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
 
 ### Polare
 
@@ -100,12 +100,6 @@ A needle dash in a mid-engine supercar style: boost and oil temperature bars on 
 An Italian supercar style: a wide arc of lit rev tiles round a big red gear, with the Waze map in a window under it. With no map, the speed fills the middle.
 
 <p align="center"><img src="docs/images/cluster-veloce.png" width="900" alt="Veloce"></p>
-
-### Circuit
-
-A German track-car style: three round dials with red number bands on carbon, white type and blue tyre temperatures.
-
-<p align="center"><img src="docs/images/cluster-circuit.png" width="900" alt="Circuit"></p>
 
 ## HUD Widgets
 
