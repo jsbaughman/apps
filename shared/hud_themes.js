@@ -284,6 +284,20 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 110, 255],
     },
+    // Sakura (Cluster Themes Pro, layout sakura.json, tools/gen_sakura.py): the owner's neon teal and pink mockup, white
+    // numbers, lavender units.
+    sakura: {
+        name: 'Sakura',
+        fg: [248, 247, 252, 255], dim: [184, 170, 200, 255], track: [40, 34, 54, 255], arc: [0, 225, 215, 255],
+        glow: 0.6, stripe: false,
+        bar: { low: [0, 225, 215], mid: [255, 70, 158], high: [255, 26, 68], midAt: 'shift' },
+        rev: { from: [255, 26, 68], to: [255, 26, 68] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [255, 70, 158, 255], head: [248, 247, 252, 255],
+        ink: [5, 4, 12, 255], soft: [184, 170, 200, 255], label: [248, 247, 252, 255], muted: [184, 170, 200, 255],
+        times: [184, 170, 200, 255], hot: [255, 40, 76, 255], red8: [255, 26, 68, 255], cool: [200, 206, 218, 255],
+        icon: [248, 247, 252, 255], numWhite: [248, 247, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 150, 255],
+        accent: [0, 225, 215, 255],
+    },
     // Fiamma (Cluster Themes Pro, layout fiamma.json, tools/gen_fiamma.py): the owner's glowing orange tach mockup, white
     // text, orange small letters.
     fiamma: {

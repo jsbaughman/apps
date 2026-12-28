@@ -6113,4 +6113,176 @@ void main() {
 }
 `;
 
-module.exports = { fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
+const SKTACH = `// The Sakura theme's rev band (GLSL ES 1.00), tools/gen_sakura.py over the owner's neon mockup (the plate,
+// tools/gen_sakura_pics.py, draws the arched band unlit with its numbers and dividers): lit from the 0 to the revs, dark at
+// its top edge and glowing at its foot, teal, pink from the line u_pk and red from the line u_rd on; a white edge with a glow
+// at the reading, standing a little out of the band; all of it red while the shift light flashes. The reading is a line
+// across the band, u_line (its foot x, y, its top x, y, panel px; hud.js moves it along the layout's "knots"; x under 0:
+// none). u_depth (R8, half size): 0.25 at the band's top edge, 0.75 at its foot, on to 0 and 1 40 px outside it; u_mask (R8, half size):
+// 1 in the band, 0.5 outside it, 0 on the numbers and dividers. Panel px through u_org.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_line;
+uniform vec4 u_pk;
+uniform vec4 u_rd;
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform sampler2D u_mask;
+uniform sampler2D u_depth;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+// px on the 0's side of a line across the band
+float side(vec2 p, vec4 l) { vec2 d = l.zw - l.xy; return dot(p - l.xy, vec2(d.y, -d.x) / max(length(d), 1.0)); }
+vec3 ramp(float d, vec3 head, vec3 mid, vec3 foot, vec3 rim) {
+    vec3 k = mix(head, mid, smoothstep(0.15, 0.62, d));
+    k = mix(k, foot, smoothstep(0.55, 0.92, d));
+    return mix(k, rim, smoothstep(0.93, 0.97, d));
+}
+
+void main() {
+    float keep = texture2D(u_mask, v_uv).r, band = smoothstep(0.58, 0.92, keep);     // (sharp edges out of a half size mask)
+    keep = smoothstep(0.08, 0.42, keep);
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    if (u_line.x > 0.0 && keep > 0.004) {
+        vec2 p = v_uv * u_size + u_org.xy;
+        float v = texture2D(u_depth, v_uv).r, d = clamp((v - 0.25) * 2.0, 0.0, 1.0);
+        float up = (v - 0.25) * 160.0, dn = (0.75 - v) * 160.0;         // px inside the top edge, the foot
+        float s = side(p, u_line);                                     // px behind the reading
+        bool flash = u_shift.y > 0.5;
+        float pk = clamp(0.5 - side(p, u_pk), 0.0, 1.0), rd = clamp(0.5 - side(p, u_rd), 0.0, 1.0);
+        if (flash) rd = 1.0;
+        vec3 k = ramp(d, vec3(0.02, 0.17, 0.23), vec3(0.0, 0.40, 0.43), vec3(0.0, 0.90, 0.85), vec3(0.45, 1.0, 0.96));
+        k = mix(k, ramp(d, vec3(0.27, 0.04, 0.22), vec3(0.62, 0.08, 0.40), vec3(1.0, 0.27, 0.62), vec3(1.0, 0.66, 0.84)), pk);
+        k = mix(k, ramp(d, vec3(0.62, 0.02, 0.15), vec3(0.88, 0.04, 0.20), vec3(1.0, 0.20, 0.32), vec3(1.0, 0.62, 0.66)), rd);
+        vec3 glow = mix(mix(vec3(0.10, 0.95, 0.90), vec3(1.0, 0.35, 0.70), pk), vec3(1.0, 0.16, 0.30), rd);
+        float lit = clamp(s + 0.5, 0.0, 1.0);
+        over(c, a, k, lit * band);
+        // the top edge: in the band, but not 2.6 px up and out from here
+        float o = texture2D(u_mask, v_uv - vec2(1.3, 2.3) / u_size).r;
+        float edge = band * (1.0 - smoothstep(0.58, 0.92, o)) * smoothstep(0.2, 0.42, o) * clamp((9.0 - up) / 4.0, 0.0, 1.0);
+        over(c, a, mix(glow, vec3(1.0), 0.75 * exp(-max(s, 0.0) / 45.0)), lit * edge * 0.9);
+        // the reading's edge, out of the band by a few px, its glow fading further out
+        float reach = clamp(1.0 + up / 9.0, 0.0, 1.0) * clamp(1.0 + dn / 11.0, 0.0, 1.0);
+        float core = clamp(1.0 + up / 5.0, 0.0, 1.0) * clamp(1.0 + dn / 7.0, 0.0, 1.0);
+        over(c, a, glow, exp(-abs(s - 1.5) / (s > 0.0 ? 10.0 : 5.0)) * 0.65 * reach * reach);
+        over(c, a, vec3(0.96, 1.0, 1.0), clamp(2.3 - abs(s - 1.8), 0.0, 1.0) * core);
+        a *= keep;
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+const SKLIGHTS = `// The Sakura theme's shift lights (GLSL ES 1.00), tools/gen_sakura.py: the mockup's eight leaning pills, three teal,
+// two paling to white and pink, a pink and two red, unlit dim; they come on one by one from 3500 rpm to the shift point, and
+// there all eight flash red. Panel px through u_org. u_lt: the first light's middle x, y, the pitch, half width; u_lt2: half
+// height, x lean per px up, corner radius, 0.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_lt;
+uniform vec4 u_lt2;
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+vec3 lightC(float i) { return i < 2.5 ? vec3(0.06, 0.88, 0.85) : i < 3.5 ? vec3(0.68, 0.93, 0.93) : i < 4.5 ? vec3(1.0, 0.76, 0.89) : i < 5.5 ? vec3(1.0, 0.46, 0.74) : vec3(1.0, 0.10, 0.27); }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    float rpm = clamp(u_rev.w, 0.0, 1.0) * 8000.0, sp = max(u_rev.x * 8000.0, 5200.0);
+    bool flash = u_shift.y > 0.5;
+    float hw = u_lt.w, hh = u_lt2.x, lean = u_lt2.y, r = u_lt2.z;
+    float dy = p.y - u_lt.y;
+    float sx = p.x - u_lt.x + lean * dy;             // unleaned
+    float i = clamp(floor(sx / u_lt.z + 0.5), 0.0, 7.0);
+    vec2 q = abs(vec2((sx - i * u_lt.z) * 0.85, dy)) - vec2(hw * 0.85 - r, hh - r);
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+    if (d < 9.0) {
+        vec3 k = lightC(i);
+        bool lit = rpm > 40.0 && rpm >= 3500.0 + (sp - 3500.0) * i / 8.0;
+        if (flash || rpm >= sp) { k = vec3(1.0, 0.10, 0.27); lit = flash || rpm >= sp; }
+        vec3 kc = lit ? k : k * 0.13 + vec3(0.03, 0.02, 0.05);
+        if (lit) over(c, a, k, exp(-max(d, 0.0) / 3.0) * 0.4);
+        over(c, a, kc, cov(d));
+        if (lit) over(c, a, min(k + 0.22, vec3(1.0)), cov(d) * clamp(-dy / hh, 0.0, 1.0) * 0.5);
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+const SKBARS = `// The Sakura theme's gauges (GLSL ES 1.00), tools/gen_sakura.py: up to five over the plate's unlit ones. u_v: the
+// reading 0..1 (below 0: nothing), its colour (0 teal, 1 pink, 2 red), the kind; u_r by kind, panel px:
+// 0 an upright tube's light: x0, x1, y at 0, y at 1 (its foot 4 px lower), pale at its top;
+// 1 a wheel: x0, y0, x1, y1, lit whole;
+// 2 the fuel's five leaning pieces: the first's bottom left x, the pitch, y0, y1 (27 px wide, 0.64 px right per px up);
+// 3 a level bar (the song's progress): x0, x1, y0, y1.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_r[5];
+uniform vec4 u_v[5];
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+vec3 hue(float h, vec3 t, vec3 p, vec3 r) { return h < 0.5 ? t : h < 1.5 ? p : r; }
+float box(vec2 p, vec4 b) { vec2 q = max(b.xy - p, p - b.zw); return max(q.x, q.y); }   // px outside (below 0: inside)
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    for (int i = 0; i < 5; i++) {
+        vec4 r = u_r[i], v = u_v[i];
+        if (v.x < 0.0) continue;
+        vec3 mid = hue(v.y, vec3(0.0, 0.88, 0.84), vec3(1.0, 0.27, 0.62), vec3(1.0, 0.12, 0.20));
+        vec3 pale = hue(v.y, vec3(0.32, 0.98, 0.94), vec3(1.0, 0.60, 0.84), vec3(1.0, 0.55, 0.52));
+        vec3 deep = hue(v.y, vec3(0.0, 0.36, 0.40), vec3(0.42, 0.08, 0.29), vec3(0.42, 0.02, 0.08));
+        if (v.z < 0.5) {
+            float top = mix(r.z, r.w, v.x), foot = r.z + 3.7;
+            float d = box(p, vec4(r.x, top, r.y, foot));
+            if (d > 16.0 || v.x < 0.004) continue;
+            float s = clamp((p.y - top) / max(foot - top, 1.0), 0.0, 1.0);
+            vec3 k = mix(mix(pale, mid, smoothstep(0.05, 0.42, s)), deep, smoothstep(0.45, 0.95, s));
+            float e = min(p.x - r.x, r.y - p.x);
+            float cut = clamp(foot - p.y + e - 4.0 + 0.5, 0.0, 1.0);          // the foot's corners
+            over(c, a, k, exp(-max(d, 0.0) / 5.0) * 0.30 * step(0.0, d) * (1.0 - 0.6 * s));
+            over(c, a, k, cov(d) * cut);
+            over(c, a, min(pale + 0.25, vec3(1.0)), cov(d) * clamp(2.0 - (p.y - top), 0.0, 1.0) * 0.7);
+        } else if (v.z < 1.5) {
+            vec2 q = abs(p - (r.xy + r.zw) * 0.5) - (r.zw - r.xy) * 0.5 + 2.0;
+            float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 2.0;
+            if (d > 9.0) continue;
+            over(c, a, mid, exp(-max(d, 0.0) / 2.5) * 0.35);
+            over(c, a, mix(pale, mid, 0.55), cov(d));
+        } else if (v.z < 2.5) {
+            float x = p.x - r.x - 0.64 * (r.w - p.y), n = clamp(floor(x / r.y), 0.0, 4.0), u = x - n * r.y;
+            float d = max(max((-u), u - 27.0) * 0.84, max(r.z - p.y, p.y - r.w));
+            float lit = clamp((v.x * 5.0 - n) * 27.0 - u + 0.5, 0.0, 1.0);
+            if (d > 8.0) continue;
+            over(c, a, mid, exp(-max(d, 0.0) / 2.5) * 0.28 * lit * step(0.0, d));
+            over(c, a, mix(pale, mid, smoothstep(0.0, 0.6, (p.y - r.z) / (r.w - r.z))), cov(d) * lit);
+        } else {
+            float d = box(p, vec4(r.x, r.z, r.y, r.w));
+            if (d > 9.0) continue;
+            over(c, a, vec3(0.20, 0.15, 0.27), cov(d));
+            float x1 = mix(r.x, r.y, v.x), dl = box(p, vec4(r.x, r.z, x1, r.w));
+            over(c, a, mid, exp(-max(dl, 0.0) / 3.0) * 0.4);
+            over(c, a, mix(deep, pale, clamp((p.x - r.x) / max(x1 - r.x, 1.0), 0.0, 1.0)), cov(dl));
+        }
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+module.exports = { sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };

@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-27', app: 'pro', version: '1.35.0', kind: 'new',
+    themes: ['Sakura'],
+    title: 'New theme: Sakura',
+    text: 'Neon teal and pink, with an anime driver among cherry blossom under an arched rev band and eight shift lights. The Waze map, speed and tyre pressures are on the left. On the right are boost, oil temperature, water temperature and oil pressure; press BC to swap them for what is playing, and again to bring them back.',
+  },
+  {
     date: '2026-12-27', app: 'pro', version: '1.33.15', kind: 'feature',
     themes: [],
     title: 'Auto Hold light in every theme but Corsa',
