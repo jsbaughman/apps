@@ -1418,7 +1418,9 @@ class HudApp {
         const ci = w ? (w.conn || 0) : -1;
         let m = null;
         if (w) {
-            const h = w.hole, a = h[2] / h[3];
+            // "mapBox" [x, y, w, h]: the map drawn in a bigger box than the window, the rest of it under the backdrop
+            // (Sakura: a taller one, so the arrow, about 0.8 down any map, comes up in the window)
+            const h = w.mapBox || w.hole, a = h[2] / h[3];
             const MW = 1088, MH = 480;
             // "holeAim" [fx, fy]: where in the window the map's centre (the car's arrow) goes (0.5, 0.5: the middle); the
             // biggest part of the map of the window's shape with its centre there that stays inside the map
@@ -3544,8 +3546,7 @@ class HudApp {
             // Sakura's (and Pioggia's) gauges: filled by _update
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
-            c.uniform(ref, 'u_r', new Array(20).fill(0), { type: 'vec4' });
-            c.uniform(ref, 'u_v', new Array(20).fill(-1), { type: 'vec4' });
+            for (let i = 0; i < 5; i++) { c.uniform(ref, 'u_r' + i, [0, 0, 1, 1]); c.uniform(ref, 'u_v' + i, [-1, 0, 0, 0]); }
         } else if (w.type === 'cineedle' || w.type === 'citach') {
             // Cinque's needles (tools/gen_cinque.py): "needles" (up to 3: { c: [x, y] on the panel, r: [foot, tip] px round
             // it, w: the foot's width px, knots: [[reading, degrees], ...], signal, warn, run }); "citach" one, the revs in
@@ -5112,18 +5113,23 @@ class HudApp {
             const R = [], V = [];
             for (let i = 0; i < 5; i++) {
                 const b = B[i];
-                if (!b) { R.push(0, 0, 0, 0); V.push(-1, 0, 0, 0); continue; }
+                if (!b) { R.push([0, 0, 1, 1]); V.push([-1, 0, 0, 0]); continue; }
                 const tyre = b.signal.indexOf('tyre:') === 0, v = tyre ? this.tyres.p[b.signal.slice(5)] : this._raw(b.signal);
                 const known = on && isNum(v) && (!b.run || running), l = b.warn ? Number(this.setting(b.warn)) : 0;
                 const hot = known && ((l > 0 && v >= l) || (isNum(b.low) && v < b.low));
-                b.r.forEach((n) => R.push(n));
-                V.push(!known ? -1 : tyre ? 1 : q((v - b.min) / (b.max - b.min)), hot ? 2 : b.hue || 0, b.kind || 0, 0);
+                R.push(b.r);
+                V.push([!known ? -1 : tyre ? 1 : q((v - b.min) / (b.max - b.min)), hot ? 2 : b.hue || 0, b.kind || 0, 0]);
             }
             const key = R.concat(V).join('|');
             if (!force && key === x.last) return;
             x.last = key;
-            x.c.uniform(x.ref, 'u_r', R, { type: 'vec4' });
-            x.c.uniform(x.ref, 'u_v', V, { type: 'vec4' });
+            // (a uniform each, not arrays: the car drew nothing with those, see shaders.js)
+            const was = force ? null : x.sent;
+            x.sent = { R: R, V: V };
+            for (let i = 0; i < 5; i++) {
+                if (!was || was.R[i].join() !== R[i].join()) x.c.uniform(x.ref, 'u_r' + i, R[i]);
+                if (!was || was.V[i].join() !== V[i].join()) x.c.uniform(x.ref, 'u_v' + i, V[i]);
+            }
         } else if (w.type === 'cotyre') {
             // Corsa: each tyre at or over "low" bar (1), under it (0), no reading (-1)
             const lo = w.low || 2.07, s0 = TYRE_CORNERS.map((k) => { const p = this.tyres.p[k]; return isNum(p) ? (p >= lo ? 1 : 0) : -1; });

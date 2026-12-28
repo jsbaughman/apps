@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-28', app: 'pro', version: '1.38.1', kind: 'fix',
+    themes: ['Sakura', 'Pioggia'],
+    title: 'Sakura and Pioggia: gauge bars and map arrow',
+    text: 'On the car, the gauges in Sakura and Pioggia showed their numbers but not their colored bars, and the fuel bar and Sakura\'s wheels stayed dark. They are now drawn the way our other themes draw theirs. In Sakura, the Waze arrow also sits higher in the map window, clear of the bottom edge.',
+  },
+  {
     date: '2026-12-27', app: 'pro', version: '1.38.0', kind: 'new',
     themes: ['Pioggia'],
     title: 'New theme: Pioggia',
