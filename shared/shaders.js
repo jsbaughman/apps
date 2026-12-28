@@ -5939,4 +5939,194 @@ void main() {
 }
 `;
 
-module.exports = { zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
+const PGTACH = `// The Pioggia theme's rev band (GLSL ES 1.00), tools/gen_pioggia.py over the owner's rainy night mockup (the plate,
+// tools/gen_pioggia_pics.py, draws the band unlit, its amber and red end dim): glowing from its foot's bright line up to the
+// frame over it, lit from the tail left of 0 to the revs, teal, amber from the line u_am and red from u_rd on; a pale edge at the
+// revs; all of it red while the shift light flashes; the nine white ticks over it, always drawn, in their part's glow.
+// The foot's line and the frame's are curves: y at u = (x - u_org.w) / u_org.w is the sum of u_f[i] u^i, u_g[i] u^i. The reading is a
+// line across the band, u_line (its foot x, y, its top x, y, panel px; hud.js moves it along the ticks; x under 0: none).
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, the curves' middle x
+uniform vec4 u_line;
+uniform vec4 u_am;
+uniform vec4 u_rd;
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_f[2];
+uniform vec4 u_g[2];
+uniform vec4 u_tk[9];    // the ticks: foot x, y, top x, y
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+// px on the 0's side of a line across the band
+float side(vec2 p, vec4 l) { vec2 d = l.zw - l.xy; return dot(p - l.xy, vec2(d.y, -d.x) / max(length(d), 1.0)); }
+float curve(vec4 a, vec4 b, float u) {
+    float q = u * u;
+    return dot(a, vec4(1.0, u, q, q * u)) + q * q * dot(b, vec4(1.0, u, q, q * u));
+}
+vec3 zone(vec2 p) {      // the part's colour at p
+    vec3 k = mix(vec3(0.0, 0.97, 0.91), vec3(1.0, 0.58, 0.04), clamp(0.5 - side(p, u_am) / 50.0, 0.0, 1.0));
+    k = mix(k, vec3(1.0, 0.07, 0.19), clamp(0.5 - side(p, u_rd) / 14.0, 0.0, 1.0));
+    return u_shift.y > 0.5 ? vec3(1.0, 0.07, 0.19) : k;
+}
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    float u = (p.x - u_org.w) / u_org.w;
+    float foot = curve(u_f[0], u_f[1], u), up = foot - p.y;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    if (up > -32.0 && up < 46.0) {
+        float deep = max(foot - curve(u_g[0], u_g[1], u), 6.0);
+        float slope = (curve(u_f[0], u_f[1], u + 0.01) - foot) / (0.01 * u_org.w), n = inversesqrt(1.0 + slope * slope);
+        float h = up * n, top = (deep - 4.0) * n;                       // px square to the foot's line, its room under the frame
+        vec3 z = zone(p);
+        vec3 hot = mix(z, vec3(1.0), 0.62);
+        if (u_line.x > 0.0) {
+            float s = side(p, u_line);                                  // px behind the reading
+            float lit = clamp(s + 0.5, 0.0, 1.0) * smoothstep(14.0, 150.0, p.x) * (1.0 - smoothstep(1790.0, 1890.0, p.x));
+            float v = clamp(h / max(top, 1.0), 0.0, 1.0);
+            float in1 = clamp(h + 0.5, 0.0, 1.0) * clamp(top - h + 0.5, 0.0, 1.0);
+            over(c, a, z * mix(1.0, 0.45, smoothstep(0.1, 0.9, v)), lit * in1 * mix(1.0, 0.25, smoothstep(0.12, 0.95, v)));
+            if (h < 0.0) over(c, a, z, lit * 0.44 * exp(h / 7.5));
+            over(c, a, hot, lit * clamp(1.7 - abs(h), 0.0, 1.0));
+            // the reading's edge
+            float e = clamp(1.0 + h / 6.0, 0.0, 1.0) * clamp((top - h) / 3.0, 0.0, 1.0);
+            over(c, a, hot, exp(-abs(s) / (s > 0.0 ? 9.0 : 3.5)) * 0.6 * e);
+            over(c, a, vec3(0.95, 1.0, 1.0), clamp(1.8 - abs(s - 0.8), 0.0, 1.0) * e);
+        }
+        for (int i = 0; i < 9; i++) {
+            vec4 t = u_tk[i];
+            if (abs(p.x - (t.x + t.z) * 0.5) > 24.0) continue;
+            vec2 d = t.zw - t.xy;
+            float L = length(d), al = dot(p - t.xy, d) / L, ac = abs(side(p, t));
+            float o = max(ac - 2.6, max(-al, al - L));                  // px outside it
+            vec3 k = zone((t.xy + t.zw) * 0.5);
+            bool on = u_line.x > 0.0 && side((t.xy + t.zw) * 0.5, u_line) > -2.0;
+            over(c, a, k, exp(-max(o, 0.0) / 3.5) * (on ? 0.75 : 0.32));
+            over(c, a, on ? mix(k, vec3(1.0), 0.86) : mix(k, vec3(0.80, 0.86, 0.90), 0.8), clamp(0.5 - o, 0.0, 1.0));
+        }
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+const PGLIGHTS = `// The Pioggia theme's shift lights (GLSL ES 1.00), tools/gen_pioggia.py: the mockup's nine level pills, four teal, three
+// amber (the first a little green at its left end) and two red, unlit dim; they come on one by one from 3500 rpm to the
+// shift point, and there all nine flash red. Panel px through u_org. u_lt: the first light's middle x, y, the pitch, half
+// width; u_lt2: half height.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_lt;
+uniform vec4 u_lt2;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy - u_lt.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    float rpm = clamp(u_rev.w, 0.0, 1.0) * 8000.0, sp = max(u_rev.x * 8000.0, 5200.0), hw = u_lt.w, hh = u_lt2.x;
+    float i = clamp(floor(p.x / u_lt.z + 0.5), 0.0, 8.0), x = p.x - i * u_lt.z;
+    float d = length(vec2(max(abs(x) - (hw - hh), 0.0), p.y)) - hh;
+    if (d < 10.0) {
+        bool all9 = u_shift.y > 0.5 || rpm >= sp;
+        bool lit = all9 || (rpm > 40.0 && rpm >= 3500.0 + (sp - 3500.0) * i / 9.0);
+        vec3 k = i < 3.5 ? vec3(0.02, 0.92, 0.88) : i < 6.5 ? vec3(1.0, 0.79, 0.14) : i < 7.5 ? vec3(0.97, 0.30, 0.29) : vec3(0.98, 0.12, 0.20);
+        if (i > 3.5 && i < 4.5) k = mix(vec3(0.55, 0.92, 0.66), vec3(1.0, 0.85, 0.24), smoothstep(-hw, -0.2 * hw, x));
+        if (all9) k = vec3(1.0, 0.10, 0.20);
+        float in1 = clamp(0.5 - d, 0.0, 1.0);
+        if (lit) over(c, a, k, exp(-max(d, 0.0) / 3.2) * 0.4);
+        over(c, a, lit ? k : k * 0.13 + vec3(0.03, 0.04, 0.05), in1);
+        // its rim, brighter along the top and foot
+        over(c, a, lit ? mix(k, vec3(1.0), 0.42) : k * 0.26 + 0.05, clamp(1.3 - abs(d + 1.4), 0.0, 1.0) * (0.35 + 0.55 * abs(p.y) / hh));
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+const PGBARS = `// The Pioggia theme's gauges (GLSL ES 1.00), tools/gen_pioggia.py: up to five leaning level bars over the plate's unlit
+// ones. u_v: the reading 0..1 (below 0: nothing), its colour (0 teal, 2 red), the kind; u_r by kind, panel px:
+// 0 a bar: its foot's left x, right x, top y, bottom y (0.49 px right per px up);
+// 1 the fuel's six pieces: the first's bottom left x, the pitch, top y, bottom y (27.4 px wide, 0.55 px right per px up).
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_r[5];
+uniform vec4 u_v[5];
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    for (int i = 0; i < 5; i++) {
+        vec4 r = u_r[i], v = u_v[i];
+        if (v.x < 0.003 || p.y < r.z - 12.0 || p.y > r.w + 12.0) continue;
+        bool pieces = v.z > 0.5;
+        float lean = pieces ? 0.55 : 0.49, x = p.x - r.x - lean * (r.w - p.y), w = r.y - r.x, over1 = 1.0;
+        if (pieces) {
+            float n = clamp(floor((x + 2.0) / r.y), 0.0, 5.0), part = clamp(v.x * 6.0 - n, 0.0, 1.0);
+            x -= n * r.y;
+            w = 27.4 * part;
+            over1 = step(0.02, part);
+        } else w *= v.x;
+        float d = max(max(-x, x - w) * 0.89, max(r.z - p.y, p.y - r.w));
+        if (d > 11.0) continue;
+        vec3 k = v.y > 1.5 ? vec3(1.0, 0.13, 0.20) : vec3(0.0, 0.93, 0.88);
+        float far = pieces ? 1.0 : clamp(x / max(w, 1.0), 0.0, 1.0);    // a bar brightens to its end
+        over(c, a, k, over1 * exp(-max(d, 0.0) / 4.0) * 0.26 * step(0.0, d));
+        over(c, a, min(k * (0.80 + 0.20 * far) + 0.10 * (1.0 - abs(p.y - (r.z + r.w) * 0.5) / (r.w - r.z) * 2.0), vec3(1.0)), over1 * clamp(0.5 - d, 0.0, 1.0));
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+const PGFACE = `// The Pioggia theme's driver (GLSL ES 1.00), tools/gen_pioggia.py: his closed eyes over the plate's open ones while he
+// blinks, and a passing light drifting over his face, both as the owner's animation times them (hud.js _faceTick). Only this
+// layer changes for either. u_eyes (R8): the closed eyes' red, green, blue and coverage, one above the other, over the box
+// u_box (x, y, w, h, panel px); u_face (R8): where the light falls. u_do: how shut the eyes are 0 .. 1, the light's middle x,
+// its strength; u_lamp: its middle y, radii.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, 0, 0
+uniform vec4 u_box;
+uniform vec4 u_do;
+uniform vec4 u_lamp;
+uniform sampler2D u_eyes;
+uniform sampler2D u_face;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    vec2 q = (p - u_box.xy) / u_box.zw;
+    if (u_do.x > 0.004 && q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) {
+        q.y = clamp(q.y, 0.5 / u_box.w, 1.0 - 0.5 / u_box.w) * 0.25;
+        vec3 k = vec3(texture2D(u_eyes, q).r, texture2D(u_eyes, q + vec2(0.0, 0.25)).r, texture2D(u_eyes, q + vec2(0.0, 0.5)).r);
+        over(c, a, k, texture2D(u_eyes, q + vec2(0.0, 0.75)).r * u_do.x);
+    }
+    float l = 1.0 - length((p - vec2(u_do.y, u_lamp.x)) / u_lamp.yz);
+    if (l > 0.0) over(c, a, vec3(0.66, 0.98, 1.0), 0.6 * l * u_do.z * texture2D(u_face, v_uv).r);
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
