@@ -119,18 +119,6 @@ const THEMES = {
         hot: [235, 42, 40, 255], cool: [70, 150, 255, 255], num: [214, 218, 226, 255], numRed: [235, 52, 48, 255],
         sub: [240, 241, 244, 255], shade: [0, 0, 0, 200],
     },
-    // Circuit (layout circuit.json, tools/gen_circuit.py): a German track-car style, round dials with red number bands
-    // on carbon, white type, blue tyre temperatures.
-    circuit: {
-        name: 'Circuit',
-        fg: [242, 243, 246, 255], dim: [170, 172, 180, 255], track: [44, 44, 50, 255], arc: [242, 243, 246, 255],
-        glow: 0, stripe: false,
-        bar: { low: [242, 243, 246], mid: [242, 243, 246], high: [238, 24, 26], midAt: 'shift' },
-        rev: { from: [238, 24, 26], to: [238, 24, 26] },
-        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [128, 130, 138, 255], head: [226, 228, 232, 255],
-        ink: [12, 12, 14, 255], accent: [255, 92, 58, 255], well: [0, 0, 0, 255], faint: [96, 100, 110, 255],
-        hot: [235, 40, 45, 255], cool: [70, 170, 245, 255],
-    },
     // Vetro (layout vetro.json, tools/gen_vetro.py): an Italian GT style, a round dial under glass on a perforated floor,
     // blue glass panels round it; off-white type (no pure white), silver numbers, amber fuel and drive mode.
     vetro: {
@@ -215,19 +203,6 @@ const THEMES = {
         times: [246, 248, 252, 255], hot: [255, 38, 36, 255], red8: [255, 38, 36, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255],
         amber: [255, 170, 30, 255], odoDim: [70, 98, 130, 255],   // low fuel; the odometer's leading zeros
-    },
-    // Sportivo (Cluster Themes Pro, layout sportivo.json, tools/gen_sportivo.py): the owner's mockup as the plate, an arched
-    // blue rev band with a red zone, the Sport displays' torque and power, white type with ice-blue units, the drive mode in red.
-    sportivo: {
-        name: 'Sportivo',
-        fg: [246, 248, 252, 255], dim: [150, 200, 255, 255], track: [20, 40, 60, 255], arc: [10, 180, 248, 255],
-        glow: 0.9, stripe: false,
-        bar: { low: [10, 180, 248], mid: [10, 180, 248], high: [253, 34, 40], midAt: 'shift' },
-        rev: { from: [253, 34, 40], to: [253, 34, 40] },
-        bg: [0, 0, 0, 255], panel: [3, 8, 16, 255], line: [120, 190, 240, 255], head: [246, 248, 252, 255],
-        ink: [3, 5, 9, 255], soft: [246, 248, 252, 255], label: [246, 248, 252, 255], muted: [150, 200, 255, 255],
-        times: [246, 248, 252, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
-        icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255],
     },
     // Rotondo (Cluster Themes Pro, layout rotondo.json, tools/gen_rotondo.py): the owner's mockup as the plate, a round blue
     // tach with a red zone, the Waze map (or now playing) left, the car with its gauges right; white type, the drive mode red.
@@ -350,19 +325,6 @@ const THEMES = {
         ink: [3, 5, 9, 255], soft: [205, 225, 250, 255], label: [246, 249, 255, 255], muted: [110, 180, 250, 255],
         times: [170, 210, 245, 255], hot: [245, 35, 50, 255], red8: [245, 35, 50, 255], cool: [200, 206, 218, 255],
         icon: [246, 249, 255, 255], numWhite: [246, 249, 255, 255], amber: [255, 170, 30, 255],
-    },
-    // Gara (Cluster Themes Pro, layout gara.json, tools/gen_gara.py): the owner's neon race mockup as the plate, white
-    // italic numbers, pale blue units and tyre temperatures.
-    gara: {
-        name: 'Gara',
-        fg: [248, 250, 255, 255], dim: [150, 200, 255, 255], track: [20, 40, 60, 255], arc: [30, 150, 255, 255],
-        glow: 0.9, stripe: false,
-        bar: { low: [30, 150, 255], mid: [30, 150, 255], high: [255, 26, 60], midAt: 'shift' },
-        rev: { from: [255, 26, 60], to: [255, 26, 60] },
-        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [80, 180, 255, 255], head: [248, 250, 255, 255],
-        ink: [3, 5, 9, 255], soft: [140, 210, 255, 255], label: [248, 250, 255, 255], muted: [110, 195, 255, 255],
-        times: [170, 210, 245, 255], hot: [255, 30, 50, 255], red8: [255, 30, 50, 255], cool: [200, 206, 218, 255],
-        icon: [248, 250, 255, 255], numWhite: [248, 250, 255, 255], amber: [255, 170, 30, 255],
     },
     // Cromo (Cluster Themes Pro, layout cromo.json, tools/gen_cromo.py): five dials in polished dark chrome, a yellow needle,
     // yellow accents, white type.

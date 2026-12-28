@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-27', app: 'pro', version: '1.36.0', kind: 'removed',
+    themes: ['Gara', 'Sportivo', 'Circuit'],
+    title: 'Gara, Sportivo and Circuit are no longer in Pro',
+    text: 'All three have been taken out of the Themes list. If one was your theme, or a drive mode\'s, the cluster shows Pista after the update: pick another in the Themes tab.',
+  },
+  {
     date: '2026-12-27', app: 'pro', version: '1.35.1', kind: 'fix',
     themes: ['Zaffiro', 'Sakura', 'Arco', 'ArcoM3', 'Arco Map', 'Arco Garage', 'Cerchio', 'ArcoX5M', 'Corsa', 'Gemelli', 'Angolo'],
     title: 'BC button: no more overlapping text',

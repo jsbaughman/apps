@@ -126,8 +126,6 @@
  *   hdash     effect layer; Hexa's rev arc (shaders.js hdash): "arc" [centre x, y, outer radius, band width], "ang" [the 0 end's
  *             angle, the end's angle (deg, counter-clockwise from 3 o'clock), thousands over it, thousands drawn]: 23 blocks
  *             lit to the revs, the needle, the last pull's peak (HEXA_PEAK_HOLD), the shift light
- *   gdash     effect layer; the whole Circuit theme (shaders.js gdash, layout made by tools/gen_circuit.py): three round dials
- *             ("tach", "left", "right"), the left one's two scales ("arcs", picked like Apex's left gauges), the tyres ("car")
  *   ldash     effect layer; the whole Veloce theme (shaders.js ldash, layout made by tools/gen_veloce.py): "arc" [cx, cy, rx,
  *             ry, start deg, sweep deg, blocks, thousands, band fraction] (a wide elliptical rev arc of bevelled blocks, lit to
  *             the revs), "red" rpm (red from), "band" [x, y, w, h] (a grey strip across the middle), "minis" (at most 4 small
@@ -142,7 +140,7 @@
  *             "ticks" [speed, rpm], "rpmMax" (speed follows SPEED_SCALE), "fuelSeg" / "oilSeg" [fullX, fullY,
  *             emptyX, emptyY], "strip" [left end x, y, h, slant], "topEnd" x; the middle is black, and the map
  *             window is cut see-through while "holeWhen" is on ("hole", "holeInset", "holeRadius" as fill)
- *   sptach    effect layer; Sportivo's rev band over the owner's mockup (shaders.js sptach, tools/gen_sportivo.py): "knots" phi
+ *   sptach    effect layer; an arched or round rev band over a mockup, Arco's and Rotondo's (shaders.js sptach): "knots" phi
  *             (degrees, 0 straight up) at 0 .. 8 thousand round "centre" [x, y] (panel px; the revs are piecewise linear in
  *             phi between them), "red" (thousands), "mask" the band's outline and "depth" its colour ramp (R8 pictures, half size)
  *             "seg" a segment in thousands (0.25; Rotondo's round tach 0.125)
@@ -153,8 +151,6 @@
  *   swbar     effect layer; a fuel bar (Arco's bottom left, shaders.js swbar): one bar as cobars ("bars" [{ x0, x1, y,
  *             signal, min, max, warn }], "cfg" [height, the quarters' gap px]): white in four pieces, a red marker;
  *             "below" as a text's (amber / red under its levels: low fuel)
- *   gabar     effect layer; Gara's gauge bars (shaders.js gabar, tools/gen_gara.py): as cobars ("bars", up to 2), each one smooth
- *             blue bar with a white mark at the reading on a dark track; "cfg" [height, slant px, the track's red zone from 0..1, 0]
  *   anband    effect layer; Angolo's speed or rev band (shaders.js anband, tools/gen_angolo.py): "mask" the band's outline (R8,
  *             this layer's size), "lvl" [the 0 mark's y, the top mark's y] (panel px), "signal" 'rpm' (0 .. 8000, every frame)
  *             or 'speed' ("max" [mph, km/h]: the top mark by the units), "red" from 0..1 (over 1 none), "lit" (Angled) the
@@ -193,10 +189,6 @@
  *   skbars    effect layer; Sakura's gauges (shaders.js skbars): "bars" (up to 5: { r (the shader's u_r), kind, signal | 'tyre:FL'
  *             .., min, max, hue 0 teal | 1 pink, warn (a setting: red at or over it), low (red under it), run (empty until the
  *             engine runs) }), "showWhen"; "alt" swaps "bars" for the BC view, as a text's
- *   gatach    effect layer; Gara's straight rev bar and nine hexagonal shift lights over the owner's mockup (shaders.js gatach,
- *             tools/gen_gara.py): "bar" [x at 0 rpm, px per thousand, top y, bottom y], "end" [left x, right x], "notch" [top y,
- *             flat half width, slant run] (the bottom edge notched up over each thousand), "red" (thousands), "inset" px,
- *             "lights" [first centre x, y, pitch, half width, half height, point run] (panel px)
  *   rttach    effect layer; Rettilineo's straight rev bar over the owner's mockup (shaders.js rttach, tools/gen_rettilineo.py):
  *             "bar" [x at 0, x at 8 along its bottom line, y top, y bottom] (panel px), "slant" x per px up, "red"
  *             (thousands), "over" how far it runs past 0 and 8 (thousands)
@@ -206,9 +198,6 @@
  *             'temp' | 'pressure' with knotsM: the metric scale's knots }), "showWhen"
  *   citach    effect layer; Cinque's tach needle (shaders.js cineedle): "needles" one, its knots in thousands; moved every
  *             frame (_tachUniform), red from "red" (thousands)
- *   spbars    effect layer; Sportivo's bars (shaders.js spbars): "bars" (up to 2: { y0, y1, xl, xr (along the bottom), slant,
- *             style 0 red over silver from the left | 1 ice blue from the bottom with quarter marks, signal, min, max, red,
- *             low }), each drawn whole over the mockup's frame; "alt" swaps "bars" for the BC view, as a text's
  *   segbar    effect layer; "max" segments, the first round(signal) lit (e.g. "setupLevel:engine"), "slant" px
  *   icon      image layer; a line icon from icons.js ("icon": gauge, shock, wheel, cog, stack, therm, oilcan, fuel)
  *   arc also takes "start" and "sweep" in degrees (clockwise from 12 o'clock; negative = anticlockwise)
@@ -553,7 +542,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, gatach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -607,16 +596,10 @@ function cachedText(w, h, s, o) {
 }
 // settings that always rebuild (they pick another layout, change the theme's colours or what is placed where); every
 // other setting first tries _softSwitch, which swaps text in the layers already on the cluster
-const HARD_KEYS = ['hudLayout', 'byMode', 'inComfort', 'inSport', 'inSportPlus', 'inEco', 'keepStrip', 'holiday', 'nightDim', 'redline', 'demo', 'mapInTheme', 'circuitMap', 'vetroRev', 'vetroBright', 'vetroRight', 'vetroCamTach', 'showBoost', 'vetroHv', 'gialloRight', 'gialloFace', 'gialloLeft', 'viaggioFace'];
+const HARD_KEYS = ['hudLayout', 'byMode', 'inComfort', 'inSport', 'inSportPlus', 'inEco', 'keepStrip', 'holiday', 'nightDim', 'redline', 'demo', 'mapInTheme', 'vetroRev', 'vetroBright', 'vetroRight', 'vetroCamTach', 'showBoost', 'vetroHv', 'gialloRight', 'gialloFace', 'gialloLeft', 'viaggioFace'];
 // (0.17.4: "Leave BMW's bottom strip clear" is gone. Since 0.17.0 every cluster theme ends above BMW's strip anyway;
 // its squeeze to 662 / 720 only lifted the theme off the bottoms of BMW's own gauges, car photo Nov 14 2026.)
 // settings that only change what a text shows (the next tick paints it), no rebuild
-// Circuit's number band colours (setting "circuitColor"): the band (shader, linear 0..1) and the numbers on it (RGBA)
-const CIRCUIT_COLORS = {
-    red: { band: [0.80, 0.07, 0.09], ink: [255, 255, 255, 255] },
-    yellow: { band: [0.95, 0.74, 0.04], ink: [255, 255, 255, 255] },
-    blue: { band: [0.05, 0.33, 0.78], ink: [255, 255, 255, 255] },
-};
 const LOOK_KEYS = ['backdrops', 'apexBackdrop', 'aeroBackdrop', 'gialloBg'];   // only a dash's uniforms change (_dashLook): no rebuild
 const LIVE_KEYS = ['tachResponse', 'warnOil', 'warnCoolant', 'warnBoost', 'warnIntake', 'warnOilP', 'badge', 'badgeBMW', 'gFlipLat', 'gFlipLong', 'gRange', 'gTrail'];
 // g (after cauliflowermossgrape's G-Force, MIT, idea only): a sample over G_BAD is a bad reading, not a corner;
@@ -662,7 +645,7 @@ function mediaText(v) {
 /** Seconds as m:ss. */
 function clockOf(sec) { const t = Math.max(0, Math.floor(sec)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }   // its speed scale: 0..200 mph by 20, 0..330 km/h by 30 (linear)
 const ROAD_DASH_M = 12;            // the Sport road: metres per dash and gap (shaders.js sdash u_road)
-const CUE_TYPES = { lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true, cdash: true, ldash: true, gdash: true, adash: true, rdash: true, hdash: true, gibase: true, giface: true, notach: true };
+const CUE_TYPES = { lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true, cdash: true, ldash: true, adash: true, rdash: true, hdash: true, gibase: true, giface: true, notach: true };
 // the shift-light test (page.js Alerts): rpm climbs from TEST_FROM to just past the shift point, then holds
 const TEST_FROM = 1500, TEST_CLIMB_MS = 2500, TEST_HOLD_MS = 1200;
 // night colours (Cluster Themes "nightDim"): after sunset the theme's whites and greys go to this brightness
@@ -1033,9 +1016,9 @@ class HudApp {
             if (sn) ids.push(sn.id);
         }));
         shown.forEach((w) => { if (w.type === 'cdash') this._barsOf(w).forEach((b) => { if (b && b.pick && (!b.toggle || this._toggleOn(b.toggle))) ids.push(b.signal); }); });
-        shown.forEach((w) => { if (w.type === 'gdash' || w.type === 'adash') (w.arcs || []).forEach((b) => { const r = this._pickOf(b); if (r && r.signal) ids.push(r.signal); }); });
+        shown.forEach((w) => { if (w.type === 'adash') (w.arcs || []).forEach((b) => { const r = this._pickOf(b); if (r && r.signal) ids.push(r.signal); }); });
         const j = JSON.stringify(shown.map((w) => (w.type === 'cdash' ? Object.assign({}, w, { bars: (w.bars || []).filter((b) => b && !b.pick) })
-            : w.type === 'gdash' || w.type === 'adash' ? Object.assign({}, w, { arcs: [] }) : w))) + ' ' + ids.join(' ');
+            : w.type === 'adash' ? Object.assign({}, w, { arcs: [] }) : w))) + ' ' + ids.join(' ');
         this.needsBoost = /boost/.test(j);
         this.needsIntake = /intake/.test(j);
         this.needsOilP = /oilP/.test(j);
@@ -1122,7 +1105,7 @@ class HudApp {
         // a layout's "mapNotIn": the drive modes it keeps the map down in (Pista: its tyres in Sport and Sport+, the map in Comfort)
         if (key === 'mapUp') return !!(this.waze && this.waze.up && this.ctx.settings.get('mapInTheme') === true)
             && !(this.mapNotIn && this._modeNow() && this.mapNotIn.indexOf(this._modeNow().mode) >= 0);
-        // "mapHere": not saved, the map is up and this layout has a window for it now (a window with "holeIf" may be off)
+        // "mapHere": not saved, the map is up and this layout has a window for it now
         if (key === 'mapHere') return !!this.mapLayout && this.setting('mapUp');
         // "bcAlt": not a setting, flipped by the BC button on the left stalk (the layout's other view, Pista's now playing)
         if (key === 'bcAlt') return this.bcAlt === true;
@@ -2208,7 +2191,7 @@ class HudApp {
     }
 
     /**
-     * The whole-theme dashes' shift light (Apex, Veloce, Circuit; setting "shiftLight"): [count 0..1, flash 0 / 1]. The
+     * The whole-theme dashes' shift light (Apex, Veloce; setting "shiftLight"): [count 0..1, flash 0 / 1]. The
      * count-in (shift_cue.js) fills over the last second and its latched flash blinks at 5 Hz; the fixed band fills over
      * the 1500 rpm under the shift point and flashes from it. Off: [0, 0].
      */
@@ -2849,7 +2832,7 @@ class HudApp {
         this.mapNotIn = Array.isArray(layout.mapNotIn) ? layout.mapNotIn : null;
         this.mapShown = this.setting('mapUp');
         this.mapWin = layout.widgets.find((w) => w.holeWhen === 'mapUp' && Array.isArray(w.hole) && w.hole[2] >= 64 && w.hole[3] >= 32
-            && !(w.toggle && !this._toggleOn(w.toggle)) && !(w.holeIf && !this._toggleOn(w.holeIf))) || null;   // the one shown (Apex has a second dash for camera cars)
+            && !(w.toggle && !this._toggleOn(w.toggle))) || null;   // the one shown (Apex has a second dash for camera cars)
         this.mapLayout = !!this.mapWin;
         // "mapLive" holds only while nothing else changes with the map (a widget toggled on mapUp needs the rebuild)
         this.mapLive = layout.mapLive === true && !layout.widgets.some((w) => typeof w.toggle === 'string' && w.toggle.indexOf('mapUp') >= 0);
@@ -2873,13 +2856,11 @@ class HudApp {
         this.layoutTheme = layout.theme && THEMES[layout.theme] ? layout.theme : null;
         this.themeName = this._themeName();
         this.theme = THEMES[this.themeName] || THEMES.classic;
-        // Circuit's band colour (setting "circuitColor"): the numbers on the bands ("bandInk")
         // Vetro's brighter look ("vetroBright"): the type full white, the silver numbers brighter
         if (this.themeName === 'vetro' && this.setting('vetroBright') === true) {
             this.theme = Object.assign({}, this.theme, { fg: [255, 255, 255, 255], dim: [222, 228, 236, 255], num: [255, 255, 255, 255],
                 numLow: [184, 188, 198, 255], head: [245, 248, 252, 255] });
         }
-        if (this.themeName === 'circuit') this.theme = Object.assign({}, this.theme, { bandInk: (CIRCUIT_COLORS[this.setting('circuitColor')] || CIRCUIT_COLORS.red).ink });
         this.hudHoliday = this._hudHoliday();      // the HUD's holiday colours (hud_holiday.js), null for none
         if (this.hudHoliday) this.theme = hudHoliday.theme(this.theme, this.hudHoliday);
         this.nightOn = this._nightDim();
@@ -2919,7 +2900,7 @@ class HudApp {
                 if (!best || px < best.px || (px === best.px && conns < best.conns)) best = { ci, cr, px, conns };
             };
             for (let ci = 0; ci < MAX_CONN; ci++) attempt(ci, ci, Math.floor(area / SHEET_AREA_FRAC), waste);
-            // no connection has room for the whole row (AUTO H made it a layer longer in Gara, Cerchio and ArcoX5M): its left and
+            // no connection has room for the whole row (AUTO H made it a layer longer in Cerchio and ArcoX5M): its left and
             // right side, which never share a sheet, on two; at the first size limit, then with the sheets as big as they may get
             [[Math.floor(area / SHEET_AREA_FRAC), waste], [Infinity, Infinity]].forEach((l) => {
                 if (best) return;
@@ -3144,7 +3125,7 @@ class HudApp {
             this._blit(x, null, x.px);
         }
         else if (w.type === 'icon') this._blit(x, null, paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')));
-        if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'gdash' || w.type === 'adash' || w.type === 'aestrip' || w.type === 'rdash' || w.type === 'gibase') this._dashLook(x);
+        if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'adash' || w.type === 'aestrip' || w.type === 'rdash' || w.type === 'gibase') this._dashLook(x);
         if (w.type === 'sdash') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_geo', w.geo);
@@ -3401,7 +3382,7 @@ class HudApp {
             if (m) c.bind(ref, 'u_mask', m.ref);
             if (wv) c.bind(ref, 'u_weave', wv.ref);
         } else if (w.type === 'sptach') {
-            // Sportivo's rev band over the mockup (tools/gen_sportivo.py): "knots" phi (degrees, 0 straight up) at 0 .. 8
+            // a rev band over the mockup (Arco, Rotondo and theirs): "knots" phi (degrees, 0 straight up) at 0 .. 8
             // thousand round "centre" [x, y] (panel px), "red" the red zone (thousands); "mask" the band's outline and
             // "depth" how deep a pixel sits in its segment, R8 pictures at half this layer's size
             const K = w.knots;
@@ -3446,18 +3427,6 @@ class HudApp {
             c.uniform(ref, 'u_shift', [0, 0]);
             c.uniform(ref, 'u_bar', w.bar);
             c.uniform(ref, 'u_cfg', [w.slant || 0, w.red || 7, w.over || 0, 0]);
-        } else if (w.type === 'gatach') {
-            // Gara's rev bar and shift lights (tools/gen_gara.py): "bar", "end", "notch", "red", "inset", "lights" (panel px)
-            const L = w.lights;
-            c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
-            c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
-            c.uniform(ref, 'u_shift', [0, 0]);
-            c.uniform(ref, 'u_bar', w.bar);
-            c.uniform(ref, 'u_end', [w.end[0], w.end[1], w.notch[0], w.notch[1]]);
-            c.uniform(ref, 'u_cfg', [w.notch[2], w.red || 6.8, isNum(w.inset) ? w.inset : 4, 0]);
-            c.uniform(ref, 'u_lt', L.slice(0, 4));
-            c.uniform(ref, 'u_lt2', [L[4], L[5], 0, 0]);
         } else if (w.type === 'anband') {
             // Angolo's speed / rev band (tools/gen_angolo.py): "mask" its outline, "lvl" the 0 and top marks' y, "red"
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3554,17 +3523,7 @@ class HudApp {
                 c.uniform(ref, 'u_n' + i, n ? [n.c[0], n.c[1], n.r[0], n.r[1]] : [0, 0, 0, 0]);
                 c.uniform(ref, 'u_p' + i, [0, 0, 0, 0]);
             });
-        } else if (w.type === 'spbars') {
-            // Sportivo's bars: "bars" (up to 2: { y0, y1, xl, xr, slant, style, signal, min, max, red, low }), drawn whole
-            c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
-            [0, 1].forEach((i) => {
-                const b = w.bars[i];
-                c.uniform(ref, 'u_g' + i, b ? [b.y0, b.y1, b.xl, b.xr] : [0, 0, 0, 0]);
-                c.uniform(ref, 'u_c' + i, b ? [b.slant || 0, -1, b.style || 0, isNum(b.red) ? b.red : 2] : [0, -1, 0, 2]);
-            });
-            c.uniform(ref, 'u_low', [0, 0, 0, 0]);
-        } else if (w.type === 'cobars' || w.type === 'gabar' || w.type === 'twbar') {
+        } else if (w.type === 'cobars' || w.type === 'twbar') {
             // Corsa's BC view gauges: "bars" (2: { x0, x1, y, signal, min, max, warn }) on the panel, "cfg" [height, slant,
             // segments, gap]; "showWhen" ("bcAlt"): hidden, the bars moved off the layer; cobars' "tint" 'cyan': flat cyan
             // segments with slate rims (ArcoX5M's boost gauge)
@@ -3691,21 +3650,6 @@ class HudApp {
             c.uniform(ref, 'u_fuel', [F[0] - w.x, F[1] - w.y, F[2], 0]);
             c.uniform(ref, 'u_hv', this._hvAt(w) ? this._hvAt(w).concat([0]) : [-1, 0, 1, 0]);
             c.uniform(ref, 'u_hvLie', [w.mapHv && this.setting('mapHere') ? 1 : 0]);
-        } else if (w.type === 'gdash') {
-            // Circuit (tools/gen_circuit.py): "tach" [cx, cy, r, start deg, sweep deg, thousands], "zones" [amber, red] rpm,
-            // "left" / "right" [cx, cy, r] (the side dials), "gbox" [cx, cy, half w, half h] (the gear's box), "car"
-            // [cx, cy, half w, half l] (the right dial's car, its tyres drawn here); "arcs" the left dial's two scales
-            // ({ pick, signal, min, max, red }: per frame); target px
-            const T = w.tach, Z = w.zones || [6500, 7000], L = w.left, Rd = w.right, G = w.gbox, C = w.car;
-            c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_tachA', [T[3], T[4], T[5], Z[1] / (T[5] * 1000)]);
-            c.uniform(ref, 'u_amber', [Z[0] / (T[5] * 1000)]);
-            c.uniform(ref, 'u_left', [L[0] - w.x, L[1] - w.y, L[2], 0]);
-            c.uniform(ref, 'u_right', [Rd[0] - w.x, Rd[1] - w.y, Rd[2], 0]);
-            c.uniform(ref, 'u_gbox', [G[0] - w.x, G[1] - w.y, G[2], G[3]]);
-            c.uniform(ref, 'u_car', [C[0] - w.x, C[1] - w.y, C[2], C[3]]);
-            c.uniform(ref, 'u_bandCol', (CIRCUIT_COLORS[this.setting('circuitColor')] || CIRCUIT_COLORS.red).band);
-            c.uniform(ref, 'u_hole', this._hole(w));
         } else if (w.type === 'cdash') {
             // Apex (tools/gen_apex.py): "tach" [cx, cy, outer r, band, start deg, sweep deg, thousands], "zones" [amber, red] rpm,
             // "panels" [left inner x, right inner x, glow top y, bottom y], "bars" (up to 4: {x, y, w, signal, min, max, red}),
@@ -3998,7 +3942,7 @@ class HudApp {
 
     /** A widget's map hole in layer px, inset by "holeInset" (6) a side, while "holeWhen" is on; else no hole. */
     _hole(w) {
-        const on = (w.holeWhen === true || (w.holeWhen && this.setting(w.holeWhen) === true)) && !(w.holeIf && !this._toggleOn(w.holeIf))   // true: always cut; "holeIf": only while that setting allows
+        const on = (w.holeWhen === true || (w.holeWhen && this.setting(w.holeWhen) === true))   // true: always cut
             && !(w.holeBc === 'alt' ? this.bcView !== 1 : w.holeBc && this.bcView);      // "holeBc": closed in the BC button's other views (Cinque's map: HV charge, now playing); 'alt': open only in the second ("bcAlt", Angolo's map in place of the car)
         const h = w.hole && on ? w.hole : null;
         if (!h) return [0, 0, 0, 0];
@@ -4011,7 +3955,7 @@ class HudApp {
      * the layout's "picks" table for what that (virtual) setting says now (Apex's left gauges: boost, oil, intake, oilP).
      */
     /**
-     * The backdrop uniforms of a whole-theme dash (Apex cdash, Veloce ldash, Circuit gdash): "Backgrounds" off draws
+     * The backdrop uniforms of a whole-theme dash (Apex cdash, Veloce ldash): "Backgrounds" off draws
      * black; Apex's "apexBackdrop" picks carbon or the red glow. Sent at creation and again when those settings change
      * (LOOK_KEYS): no rebuild for them (a rebuild re-sends every layer, seconds on the car).
      */
@@ -4525,13 +4469,13 @@ class HudApp {
         if (w.type === 'cdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(T[6] * 1000)]]; }
         if (w.type === 'ldash') { const A = w.arc; return ['u_arcA', [A[4], A[5], A[6], f(A[7] * 1000)]]; }
         if (w.type === 'adash') { const Sc = w.scale; return ['u_scale', [Sc[0] - w.x, Sc[1] - w.x, Sc[2], f(Sc[2] * 1000)]]; }
-        if (w.type === 'gdash' || w.type === 'rdash' || w.type === 'rneedle' || w.type === 'giface' || w.type === 'gineedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(T[5] * 1000)]]; }
+        if (w.type === 'rdash' || w.type === 'rneedle' || w.type === 'giface' || w.type === 'gineedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(T[5] * 1000)]]; }
         if (w.type === 'vdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(VDASH_RPM)]]; }
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Angolo's rev band: lit to the revs (a speed band moves on _update)
         if (w.type === 'anband' && w.signal === 'rpm') return ['u_lvl', [w.lvl[0], w.lvl[1], isNum(w.red) ? w.red : 2, isNum(rpm) ? f(8000) : -1]];
-        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'gatach' || w.type === 'anlights' || w.type === 'sklights' || w.type === 'zatach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'anlights' || w.type === 'sklights' || w.type === 'zatach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         // Cinque's tach needle: its direction along the knots (thousands), red from "red" up
         if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
         // Fiamma's needle: its direction along the knots (thousands)
@@ -5029,16 +4973,6 @@ class HudApp {
             x.last = key;
             B.forEach((b, i) => x.c.uniform(x.ref, 'u_b' + i, [b.x0 - w.x, b.x1 - w.x, on ? b.y - w.y : -1000, bv[i]]));
             x.c.uniform(x.ref, 'u_warn', [wv[0], wv[1], wv[2], pv]);
-        } else if (w.type === 'spbars') {
-            // Sportivo: each bar's reading 0..1 (-1 unknown); a "low" mark (the fuel) in the same scale
-            // "alt" (the BC view): other bars in the same boxes, as a text's
-            const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, B = (w.alt ? this._alt(w) : w).bars;
-            const bv = B.map((b) => { const v = b.signal === 'evRange' ? this._evRangeKm() : this._raw(b.signal); return isNum(v) ? q((v - b.min) / (b.max - b.min)) : -1; });
-            const key = bv.join('|') + '|' + B.map((b) => b.signal).join('|');
-            if (!force && key === x.last) return;
-            x.last = key;
-            B.forEach((b, i) => x.c.uniform(x.ref, 'u_c' + i, [b.slant || 0, bv[i], b.style || 0, isNum(b.red) ? b.red : 2]));
-            x.c.uniform(x.ref, 'u_low', [0, 1].map((i) => (B[i] && isNum(B[i].low) ? (B[i].low - B[i].min) / (B[i].max - B[i].min) : 0)).concat([0, 0]));
         } else if (w.type === 'cineedle') {
             // Cinque: each needle's direction along its knots (no reading: at the scale's start), red past its warning level;
             // "run" (oil pressure): at the start until the engine runs; "showWhen": hidden
@@ -5057,7 +4991,7 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             P.forEach((p, i) => x.c.uniform(x.ref, 'u_p' + i, p));
-        } else if (w.type === 'cobars' || w.type === 'swbar' || w.type === 'gabar' || w.type === 'twbar') {
+        } else if (w.type === 'cobars' || w.type === 'swbar' || w.type === 'twbar') {
             // Corsa: the BC view's two readings and their warning levels, or hidden (Arco's swbar: one bar, the same)
             // (twbar's "bars2" / "cfg2": its bars in the third BC view, Gemelli's HV gauges: one layer for both views)
             const alt2 = w.type === 'twbar' && w.bars2 && this.bcView === 2;
@@ -5279,23 +5213,6 @@ class HudApp {
             x.c.uniform(x.ref, 'u_peak', [pkF]);
             if (this._tuneOn(w)) x.c.uniform(x.ref, 'u_tuneV', this._tuneVals());
             if (this._hvAt(w)) x.c.uniform(x.ref, 'u_hv', this._hvAt(w).concat([hvF]));
-        } else if (w.type === 'gdash') {
-            const T = w.tach, q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
-            const rpm = this._raw('rpm');
-            const rv = isNum(rpm) ? q(rpm / (T[5] * 1000)) : 0;
-            const arcs = [0, 1].map((i) => this._pickOf((w.arcs || [])[i]));
-            const av = arcs.map((b) => { const v = b && b.signal ? this._raw(b.signal) : null; return isNum(v) ? q((v - b.min) / (b.max - b.min)) : 0; });
-            const low = isNum(w.tyreLow) ? w.tyreLow : 33;
-            const ts = ['FL', 'FR', 'RL', 'RR'].map((k) => { const v = this._tyre('p', k); return isNum(v) ? (Math.round(v * 14.5038) < low ? 2 : 1) : 0; });
-            const sh = this._shiftNow(now);
-            const key = [].concat(av, ts, arcs.map((b) => (b ? b.red : 1))).join('|');
-            if (!force && key === x.last) return;
-            x.last = key;
-            x.lastShift = sh.join(','); x.c.uniform(x.ref, 'u_shift', sh);
-            { const tu = this._tachUniform(x); x.lastTach = tu[1][3]; x.c.uniform(x.ref, tu[0], tu[1]); }
-            x.c.uniform(x.ref, 'u_arc0', [av[0], arcs[0] && isNum(arcs[0].red) ? arcs[0].red : 1, 0, 0]);
-            x.c.uniform(x.ref, 'u_arc1', [av[1], arcs[1] && isNum(arcs[1].red) ? arcs[1].red : 1, 0, 0]);
-            x.c.uniform(x.ref, 'u_tyre', ts);
         } else if (w.type === 'cdash') {
             const T = w.tach, q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
             const rpm = this._raw('rpm');

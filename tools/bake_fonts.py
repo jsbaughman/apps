@@ -87,29 +87,6 @@ CLUSTER_FONTS = [
     ('ae_pct', 'Saira-SemiBold.woff', 40, DIGITS + '-', 0, None, None, '', 0.22),
     ('ae_pctu', 'Saira-Regular.woff', 22, '%', 0, None, None, '', 0.22),
     ('ae_strip', 'Saira-SemiBold.woff', 30, DIGITS + ':-° FCampm'),
-    # Circuit (tools/gen_circuit.py): Barlow, upright
-    ('ci_num', 'BarlowCondensed-Bold.ttf', 59, DIGITS),
-    ('ci_anum', 'BarlowCondensed-Bold.ttf', 36, DIGITS + '.'),
-    ('ci_speed', 'BarlowSemiCondensed-SemiBold.ttf', 88, DIGITS + '-'),
-    # Circuit's smaller rev counter for cars with the driver camera (0.877 of the above)
-    ('ci_num_c', 'BarlowCondensed-Bold.ttf', 52, DIGITS),
-    ('ci_speed_c', 'BarlowSemiCondensed-SemiBold.ttf', 77, DIGITS + '-'),
-    ('ci_gear_c', 'BarlowSemiCondensed-SemiBold.ttf', 39, DIGITS + 'PRNDSM-'),
-    ('ci_num_cm', 'BarlowCondensed-Bold.ttf', 48, DIGITS),                    # the medium camera tach's (0.82)
-    ('ci_speed_cm', 'BarlowSemiCondensed-SemiBold.ttf', 72, DIGITS + '-'),
-    ('ci_gear_cm', 'BarlowSemiCondensed-SemiBold.ttf', 36, DIGITS + 'PRNDSM-'),
-    ('ci_num_cs', 'BarlowCondensed-Bold.ttf', 45, DIGITS),                    # the small camera tach's (0.77)
-    ('ci_speed_cs', 'BarlowSemiCondensed-SemiBold.ttf', 68, DIGITS + '-'),
-    ('ci_gear_cs', 'BarlowSemiCondensed-SemiBold.ttf', 34, DIGITS + 'PRNDSM-'),
-    ('ci_gear', 'BarlowSemiCondensed-SemiBold.ttf', 44, DIGITS + 'PRNDSM-'),
-    ('ci_val', 'BarlowSemiCondensed-SemiBold.ttf', 55, DIGITS + '.-'),
-    ('ci_tp', 'BarlowSemiCondensed-SemiBold.ttf', 51, DIGITS + '.-'),
-    ('ci_unit', 'Barlow-Medium.ttf', 23, LOWER + '/°FC'),
-    ('ci_lab', 'Barlow-Medium.ttf', 21, UPPER + LOWER + ' '),
-    ('ci_head', 'Barlow-Medium.ttf', 30, UPPER + LOWER + ' '),
-    ('ci_tt', 'Barlow-Medium.ttf', 25, DIGITS + '°FC-'),
-    ('ci_mode', 'Barlow-Medium.ttf', 18, UPPER + ' '),
-    ('ci_rpm', 'Barlow-Medium.ttf', 17, 'RPMx 0123456789'),
     # Vetro (tools/gen_vetro.py): Michroma, a free face after Microgramma / Eurostile Extended (SIL OFL), its "1" a plain
     # bar (its I) as on the Italian dials; Barlow where Michroma has no glyph (the degree sign) and for the small print
     ('vt_num', 'Michroma-Regular.ttf', 54, DIGITS, 1, None, {'1': 'I'}),

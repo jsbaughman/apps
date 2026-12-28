@@ -701,7 +701,7 @@ class Page {
             const x = CX + (i < per ? 0 : colW + 24), y = 84 + (i % per) * pitch;
             if (y + h > bottom) return;
             const s = this.item(k);
-            const name = own ? s.label.replace(/ \((Apex|Circuit|Veloce)\b[^)]*\)$/, '') : s.label;   // the theme is in the heading
+            const name = own ? s.label.replace(/ \((Apex|Veloce)\b[^)]*\)$/, '') : s.label;   // the theme is in the heading
             if (s.type === 'bool') this.toggleRow(cv, x, y, colW, name, k, h);
             else if (s.type === 'number') this.stepRow(cv, x, y, colW, name, k, null, h);
             else this.pickRow(cv, x, y, colW, name, k, null, h);
