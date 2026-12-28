@@ -687,6 +687,7 @@ const HV_SOC = { ecu: 0x07, did: 'DDBC', bytes: 2, at: 0, factor: 0.1, offset: 0
 // signal is litres only. Whether BMW engine units answer it is not known yet (Nov 11 2026): without an answer the
 // gauge falls back to litres / the "tankLitres" setting.
 const FUEL_OBD = { obd: '2F', bytes: 1, at: 0, factor: 100 / 255, offset: 0, min: 0, max: 100, timeoutMs: 1000 };
+const SWAP_SETTLE_MS = 50, SWAP_POLL_MS = 15, SWAP_MAX_MS = 700;   // _swapWait: the BC view's texts wait for its picture
 const R8_ALIGN = 4;   // an R8 asset's width must be a multiple of this: the car reads each row from a 4 byte boundary, so any other width comes out sheared (Angled's rev band, Dec 21 2026)
 const VIN_FIRST_MS = 1000, VIN_RETRY_MS = [3000, 5000, 10000, 30000];   // a licensed app's VIN read (_vinProbe): first ask, then the waits after a miss
 // the units may still be asleep at power-up and before the engine runs: for this long after the app's start and after each
@@ -933,6 +934,8 @@ class HudApp {
         // electric range, "vetroHv"), "bc4" a fifth likewise with "bc4If"; "bcAlt" is on in the second view only
         this.bcAlt = false;
         this.bcView = 0;                 // 0 the usual view, 1 "bcAlt", 2 "bc2"
+        this.swap = null;                // a BC press whose new picture is on its way (_swapWait)
+        this.swapHeld = [];              // ... and the texts and bars that wait for it
         this.bcViews = 2;
         this.bcFile = path.join(ctx.dataDir || '.', 'bc_views.json');
         this.bcKept = {};                // { layout: view }: where each theme was left, over a theme change and a switch-off
@@ -1650,6 +1653,7 @@ class HudApp {
         clearInterval(this.claimTimer);
         clearTimeout(this.statusAskT);
         clearTimeout(this.diagTimer); this.diagTimer = null;
+        this._swapDone(false);
         this.vstate.stop();
         this.stallTimers.forEach((t) => clearTimeout(t)); this.stallTimers.clear();
         if (this.waze) this._guard('waze stop', () => this.waze.stop());
@@ -3136,7 +3140,8 @@ class HudApp {
             const a = this._alt(w), on = this._shownNow(a);
             const im = sheet ? null : picImage(w), iw = im ? im.iw : w.w, ih = im ? im.ih : w.h;   // stored smaller (Angolo's middle): its own size
             x.iconOn = on + '|' + a.icon + '|' + a.color + '|' + a.pic;
-            this._blit(x, null, !on ? Buffer.alloc(iw * ih * 4) : a.icon === 'picture' ? paintPicture(a.pic, iw, ih, a.flip === true) : paintIcon(a.icon, w.w, w.h, color(t, a.color || 'fg')));
+            x.px = !on ? Buffer.alloc(iw * ih * 4) : a.icon === 'picture' ? paintPicture(a.pic, iw, ih, a.flip === true) : paintIcon(a.icon, w.w, w.h, color(t, a.color || 'fg'));
+            this._blit(x, null, x.px);
         }
         else if (w.type === 'icon') this._blit(x, null, paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')));
         if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'gdash' || w.type === 'adash' || w.type === 'aestrip' || w.type === 'rdash' || w.type === 'gibase') this._dashLook(x);
@@ -4241,9 +4246,17 @@ class HudApp {
      * A BC press on the left stalk (bc_button.js): in a layout that uses "bcAlt", flip it and repaint what it shows or hides
      * at once (texts, icons, effects with "showWhen"); nothing is made or dropped, so it is quick on the car. Elsewhere
      * nothing (the cluster's own BC step still happens either way).
+     *
+     * A view with its own panel picture swaps in two steps: the picture is most of a megabyte and reaches the screen about
+     * 170 ms after the texts, which stood on the old picture meanwhile (Zaffiro's song title over OIL TEMP, the owner's car
+     * video, Dec 27 2026). So the texts and bars that change go blank with the press and come once the picture is there
+     * (_swapWait).
      */
     _bcPress() {
         if (!this.bcLayout) { this.log.info('BC pressed (this theme does nothing with it)'); return; }
+        this._swapDone(false);           // (a press while the last one still waits: from its end state)
+        const parts = [];
+        this.widgets.forEach((x) => { if (x.w.showWhen || x.w.alt) parts.push({ x, was: this._swapSig(x.w) }); });
         this.bcView = (this.bcView + 1) % this.bcViews;
         this.bcAlt = this.bcView === 1;
         this.bcKept[this.activeName] = this.bcView;
@@ -4251,9 +4264,65 @@ class HudApp {
         this.log.info('BC pressed: ' + (this.bcView ? 'view ' + (this.bcView + 1) + ' of ' + this.bcViews : 'back to the usual view'));
         if (!this.client.ready) return;
         const now = Date.now();
+        const isPic = (w) => w.type === 'icon' && w.icon === 'picture';
+        const changed = parts.filter((q) => this._swapSig(q.x.w) !== q.was).map((q) => q.x);
+        const pics = changed.filter((x) => isPic(x.w) && !x.sheet && x.c);
+        this.swapHeld = pics.length ? changed.filter((x) => !isPic(x.w)).map((x) => x.w) : [];
+        this.swapHeld.forEach((w) => { w.swapHold = true; });
         this.widgets.forEach((x) => {
             if (x.w.holeBc && !x.sheet && x.c) x.c.uniform(x.ref, 'u_hole', this._hole(x.w));
             if (!x.w.showWhen && !x.w.alt) return;
+            x.last = null; x.lastCheck = 0; x.lastPaint = 0;
+            this._guard('widget ' + x.w.id, () => this._update(x, now, true));
+        });
+        if (pics.length) this._swapWait(pics);
+    }
+
+    /** What a widget shows in the view that is on now, to tell what a BC press changes; hidden: ''. */
+    _swapSig(w) {
+        const a = w.alt ? this._alt(w) : w;
+        return this._shownNow(a) ? JSON.stringify(a) : '';
+    }
+
+    /**
+     * After a BC press: the texts and bars on hold ("swapHold": _shownNow says no) come back once cluster-render has taken the
+     * new pictures. It answers a "status" in the order it reads a connection, so one asked behind a picture's pixels answers
+     * after them; SWAP_SETTLE_MS more for the frame that shows them, SWAP_MAX_MS at the most in all.
+     */
+    _swapWait(pics) {
+        const S = this.swap = { left: new Set(pics.map((x) => x.c)), timers: [], off: [] };
+        const later = (ms, fn) => S.timers.push(setTimeout(() => this._guard('BC view', fn), ms));
+        S.left.forEach((c) => {
+            const refs = pics.filter((x) => x.c === c).map((x) => x.ref);
+            const ask = () => {
+                // still here, waiting for the socket: ask when the pixels have gone
+                if (refs.some((ref) => { const l = c.layers.get(ref); return l && (l.whole || (l.dirty && l.dirty.length)); })) { later(SWAP_POLL_MS, ask); return; }
+                const heard = () => {
+                    c.removeListener('status', heard);
+                    S.left.delete(c);
+                    if (!S.left.size) later(SWAP_SETTLE_MS, () => this._swapDone(true));
+                };
+                c.on('status', heard);
+                S.off.push(() => c.removeListener('status', heard));
+                c.status();
+            };
+            ask();
+        });
+        later(SWAP_MAX_MS, () => this._swapDone(true));
+    }
+
+    /** The wait after a BC press is over: what was on hold is let go, and painted (paint true). */
+    _swapDone(paint) {
+        const S = this.swap;
+        if (!S) return;
+        this.swap = null;
+        S.timers.forEach(clearTimeout);
+        S.off.forEach((f) => f());
+        const now = Date.now(), held = [];
+        this.widgets.forEach((x) => { if (x.w.swapHold) { held.push(x); delete x.w.swapHold; } });
+        this.swapHeld.forEach((w) => { delete w.swapHold; });     // (a rebuild meanwhile: the layout's own too)
+        held.forEach((x) => {
+            if (!paint || !this.client.ready) return;
             x.last = null; x.lastCheck = 0; x.lastPaint = 0;
             this._guard('widget ' + x.w.id, () => this._update(x, now, true));
         });
@@ -4315,6 +4384,7 @@ class HudApp {
      */
     _shownNow(w) {
         const sw = w.showWhen;
+        if (w.swapHold) return false;    // on hold until the BC view's picture is up (_bcPress)
         if (typeof sw === 'string' && sw.indexOf('|') > 0) return sw.split('|').some((p) => this._shownNow({ showWhen: p }));   // "a|b": either (each may be "c&d")
         if (typeof sw === 'string' && sw.indexOf('&') > 0) return sw.split('&').every((p) => this._shownNow({ showWhen: p }));   // "a&b": both
         if (sw === 'bcAlt') return this.bcAlt === true;
@@ -4734,8 +4804,12 @@ class HudApp {
             if (!force && key === x.iconOn) return;
             x.iconOn = key;
             const im = x.sheet ? null : picImage(w), iw = im ? im.iw : w.w, ih = im ? im.ih : w.h;   // stored smaller: its own size
-            this._blit(x, null, !on ? Buffer.alloc(iw * ih * 4) : w.icon === 'picture' ? paintPicture(w.pic, iw, ih, w.flip === true)
-                : paintIcon(w.icon, w.w, w.h, color(this.theme, role)));
+            const buf = !on ? Buffer.alloc(iw * ih * 4) : w.icon === 'picture' ? paintPicture(w.pic, iw, ih, w.flip === true)
+                : paintIcon(w.icon, w.w, w.h, color(this.theme, role));
+            // a picture of its own layer: only the part that differs (a panel's new view is up sooner)
+            const was = x.sheet ? null : x.px, c = was && was.length === buf.length ? changes(was, buf, iw, ih) : null;
+            x.px = buf;
+            if (c) this._blit(x, [c.rect], c.px); else if (!was || was.length !== buf.length) this._blit(x, null, buf);
         } else if (w.type === 'badge') {
             if (!force && now - x.lastPaint < TEXT_MS) return;
             const s = (w.navHide && this.navShown) || (w.tone === 'demo' && !(this.demo && this.demo.playing())) ? '' : this._resolve(w.text);

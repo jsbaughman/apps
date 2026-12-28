@@ -16,6 +16,13 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-27', app: 'pro', version: '1.35.1', kind: 'fix',
+    themes: ['Zaffiro', 'Sakura', 'Arco', 'ArcoM3', 'Arco Map', 'Arco Garage', 'Cerchio', 'ArcoX5M', 'Corsa', 'Gemelli', 'Angolo'],
+    title: 'BC button: no more overlapping text',
+    text: 'For a moment after a BC press, the new text could show over the old labels, like the song title over "OIL TEMP" in Zaffiro. The text now waits for its panel, so the view changes cleanly.',
+    image: false,
+  },
+  {
     date: '2026-12-27', app: 'pro', version: '1.35.0', kind: 'new',
     themes: ['Sakura'],
     title: 'New theme: Sakura',
