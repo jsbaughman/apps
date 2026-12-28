@@ -5802,12 +5802,26 @@ const SKBARS = `// The Sakura theme's gauges (GLSL ES 1.00), tools/gen_sakura.py
 // 1 a wheel: x0, y0, x1, y1, lit whole;
 // 2 the fuel's five leaning pieces: the first's bottom left x, the pitch, y0, y1 (27 px wide, 0.64 px right per px up);
 // 3 a level bar (the song's progress): x0, x1, y0, y1.
+// The car drew nothing of this while u_r and u_v were vec4 arrays in a mediump shader (Dec 28 2026; the bench did): each bar
+// has uniforms of its own now, as anlad's, which light on the car.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 varying vec2 v_uv;
 uniform vec2 u_size;
 uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
-uniform vec4 u_r[5];
-uniform vec4 u_v[5];
+uniform vec4 u_r0;
+uniform vec4 u_v0;
+uniform vec4 u_r1;
+uniform vec4 u_v1;
+uniform vec4 u_r2;
+uniform vec4 u_v2;
+uniform vec4 u_r3;
+uniform vec4 u_v3;
+uniform vec4 u_r4;
+uniform vec4 u_v4;
 
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
 vec3 hue(float h, vec3 t, vec3 p, vec3 r) { return h < 0.5 ? t : h < 1.5 ? p : r; }
@@ -5819,7 +5833,11 @@ void main() {
     vec3 c = vec3(0.0);
     float a = 0.0;
     for (int i = 0; i < 5; i++) {
-        vec4 r = u_r[i], v = u_v[i];
+        vec4 r = u_r0, v = u_v0;
+        if (i == 1) { r = u_r1; v = u_v1; }
+        if (i == 2) { r = u_r2; v = u_v2; }
+        if (i == 3) { r = u_r3; v = u_v3; }
+        if (i == 4) { r = u_r4; v = u_v4; }
         if (v.x < 0.0) continue;
         vec3 mid = hue(v.y, vec3(0.0, 0.88, 0.84), vec3(1.0, 0.27, 0.62), vec3(1.0, 0.12, 0.20));
         vec3 pale = hue(v.y, vec3(0.32, 0.98, 0.94), vec3(1.0, 0.60, 0.84), vec3(1.0, 0.55, 0.52));
@@ -6057,12 +6075,26 @@ const PGBARS = `// The Pioggia theme's gauges (GLSL ES 1.00), tools/gen_pioggia.
 // ones. u_v: the reading 0..1 (below 0: nothing), its colour (0 teal, 2 red), the kind; u_r by kind, panel px:
 // 0 a bar: its foot's left x, right x, top y, bottom y (0.49 px right per px up);
 // 1 the fuel's six pieces: the first's bottom left x, the pitch, top y, bottom y (27.4 px wide, 0.55 px right per px up).
+// The car drew nothing of this while u_r and u_v were vec4 arrays in a mediump shader (Dec 28 2026; the bench did): each bar
+// has uniforms of its own now, as anlad's, which light on the car.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 varying vec2 v_uv;
 uniform vec2 u_size;
 uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
-uniform vec4 u_r[5];
-uniform vec4 u_v[5];
+uniform vec4 u_r0;
+uniform vec4 u_v0;
+uniform vec4 u_r1;
+uniform vec4 u_v1;
+uniform vec4 u_r2;
+uniform vec4 u_v2;
+uniform vec4 u_r3;
+uniform vec4 u_v3;
+uniform vec4 u_r4;
+uniform vec4 u_v4;
 
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
 
@@ -6071,7 +6103,11 @@ void main() {
     vec3 c = vec3(0.0);
     float a = 0.0;
     for (int i = 0; i < 5; i++) {
-        vec4 r = u_r[i], v = u_v[i];
+        vec4 r = u_r0, v = u_v0;
+        if (i == 1) { r = u_r1; v = u_v1; }
+        if (i == 2) { r = u_r2; v = u_v2; }
+        if (i == 3) { r = u_r3; v = u_v3; }
+        if (i == 4) { r = u_r4; v = u_v4; }
         if (v.x < 0.003 || p.y < r.z - 12.0 || p.y > r.w + 12.0) continue;
         bool pieces = v.z > 0.5;
         float lean = pieces ? 0.55 : 0.49, x = p.x - r.x - lean * (r.w - p.y), w = r.y - r.x, over1 = 1.0;
