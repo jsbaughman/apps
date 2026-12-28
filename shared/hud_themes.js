@@ -298,6 +298,20 @@ const THEMES = {
         icon: [248, 247, 252, 255], numWhite: [248, 247, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 150, 255],
         accent: [0, 225, 215, 255],
     },
+    // Zaffiro (Cluster Themes Pro, layout zaffiro.json, tools/gen_zaffiro.py): the owner's blue arched-tach map mockup as the
+    // plate, white italic numbers.
+    zaffiro: {
+        name: 'Zaffiro',
+        fg: [243, 246, 250, 255], dim: [150, 200, 255, 255], track: [20, 40, 70, 255], arc: [20, 130, 250, 255],
+        glow: 0.9, stripe: false,
+        bar: { low: [20, 130, 250], mid: [20, 130, 250], high: [240, 30, 45], midAt: 'shift' },
+        rev: { from: [240, 30, 45], to: [240, 30, 45] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [40, 180, 250, 255], head: [243, 246, 250, 255],
+        ink: [3, 5, 9, 255], soft: [190, 215, 245, 255], label: [243, 246, 250, 255], muted: [110, 180, 250, 255],
+        times: [190, 215, 245, 255], hot: [255, 40, 48, 255], red8: [255, 40, 48, 255], cool: [200, 206, 218, 255],
+        icon: [243, 246, 250, 255], numWhite: [243, 246, 250, 255], amber: [255, 170, 20, 255],
+        green: [70, 235, 110, 255],
+    },
     // Fiamma (Cluster Themes Pro, layout fiamma.json, tools/gen_fiamma.py): the owner's glowing orange tach mockup, white
     // text, orange small letters.
     fiamma: {

@@ -5670,9 +5670,10 @@ const ANLAD = `// The Angolo theme's ladders (GLSL ES 1.00), tools/gen_angolo.py
 // (tools/gen_angolo_pics.py draws them with the same geometry), lit from the empty end to the reading.
 // u_c: the reading 0..1 (below 0: unknown, nothing lit), red from 0..1, style, 0. Style 0: a slanted ladder up the panel
 // (the fuel), white, its segments under "red" red; 1: the same, red from "red" up (the oil temperature); 2: a row of
-// upright bars left to right (a tyre), all red while the reading is under "red"; below 0: not drawn.
+// upright bars left to right (a tyre), all red while the reading is under "red"; 3: the same row in blue with a bright rim,
+// red from "red" up (Zaffiro's gauges); below 0: not drawn.
 // Styles 0 / 1: u_a the bar's left edge x and y at the empty end, its x and y at the full end; u_b its width, segments,
-// the gap (px), 0. Style 2: u_a the row's left x, bottom y, length, height; u_b x lean per px up, segments, gap, 0.
+// the gap (px), 0. Styles 2 / 3: u_a the row's left x, bottom y, length, height; u_b x lean per px up, segments, gap, 0.
 precision mediump float;
 varying vec2 v_uv;
 uniform vec2 u_size;
@@ -5718,6 +5719,12 @@ void lad(vec2 p, vec4 A, vec4 B, vec4 C, inout vec3 c, inout float al) {
     if (C.z < 0.5 && mid < C.y) col = vec3(0.96, 0.16, 0.22);
     if (C.z > 0.5 && C.z < 1.5 && mid >= C.y) col = vec3(0.96, 0.16, 0.22);
     if (C.z > 1.5) col = C.x < C.y ? vec3(0.96, 0.22, 0.27) : vec3(0.84, 0.87, 0.92);
+    if (C.z > 2.5) {
+        float v = clamp((A.y - p.y) / A.w, 0.0, 1.0);      // 0 at the foot, 1 at the top
+        bool r = mid >= C.y;
+        col = r ? mix(vec3(0.80, 0.03, 0.08), vec3(1.0, 0.25, 0.26), v) : mix(vec3(0.0, 0.33, 0.93), vec3(0.03, 0.64, 1.0), v);
+        col = mix(col, r ? vec3(1.0, 0.66, 0.64) : vec3(0.42, 0.86, 1.0), clamp(1.6 - min(cx, e), 0.0, 1.0) * 0.75);
+    }
     over(c, al, col, cov);
 }
 
@@ -5738,7 +5745,8 @@ const ANLIGHTS = `// The Angolo theme's shift lights (GLSL ES 1.00), tools/gen_a
 // owner's mockup (three green, three amber, three red), unlit dim, lit with a glow and a pale rim; they come on as
 // Gara's: three green from 3500 rpm, three amber from 5000 and three red spaced on to the shift point, and at the shift
 // point all nine flash red. Panel px through u_org. u_lt: the first light's centre x, y, the pitch, half width; u_lt2:
-// half height, x lean per px up, corner radius, 0.
+// half height, x lean per px up, corner radius, the extra gap between the three groups (px; above 0 also Zaffiro's glassy
+// look: a light rim, the light pooled at the foot, a softer glow).
 precision mediump float;
 varying vec2 v_uv;
 uniform vec2 u_size;
@@ -5763,8 +5771,10 @@ void main() {
     // the nearest light only (they are apart by more than their glow)
     float dy = p.y - u_lt.y;
     float sx = p.x - u_lt.x + lean * dy;             // unleaned
-    float i = clamp(floor(sx / u_lt.z + 0.5), 0.0, 8.0);
-    vec2 q = abs(vec2(sx - i * u_lt.z, dy)) - vec2(hw - r, hh - r);
+    float g3 = u_lt2.w, pg = 3.0 * u_lt.z + g3;
+    float gr = clamp(floor((sx + (u_lt.z + g3) * 0.5) / pg), 0.0, 2.0);      // its group, then the light in it
+    float i = gr * 3.0 + clamp(floor((sx - gr * pg) / u_lt.z + 0.5), 0.0, 2.0);
+    vec2 q = abs(vec2(sx - i * u_lt.z - gr * g3, dy)) - vec2(hw - r, hh - r);
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
     if (d < 10.0) {
         float onAt = i < 2.5 ? 3500.0 + 500.0 * i : 5000.0 + (i - 3.0) * (sp - 5000.0) / 5.0;
@@ -5772,10 +5782,14 @@ void main() {
         bool lit = rpm >= onAt && rpm > 40.0;
         if (at) { k3 = vec3(0.95, 0.07, 0.06); lit = flash || rpm >= sp; }
         vec3 kc = lit ? k3 : k3 * 0.16 + 0.025;
-        if (lit) over(c, a, kc, exp(-max(d, 0.0) / 3.0) * 0.45);
-        over(c, a, kc, cov(d));
-        if (lit) over(c, a, min(kc * 0.6 + 0.45, vec3(1.0)), cov(-d - hh * 0.55) * 0.3);
-        over(c, a, lit ? vec3(0.78, 0.78, 0.8) : k3 * 0.35 + 0.08, cov(abs(d + 1.0) - 0.8) * (lit ? 0.75 : 0.8));
+        float v = clamp(dy / hh * 0.5 + 0.5, 0.0, 1.0), far = 1.0 - max(d, 0.0) / 10.0;      // 0 at its top, 1 at its foot
+        if (lit) over(c, a, kc, g3 > 0.0 ? 0.42 * far * far * far : exp(-max(d, 0.0) / 3.0) * 0.45);
+        over(c, a, g3 > 0.0 ? kc * (0.62 + 0.38 * v) : kc, cov(d));
+        if (g3 > 0.0) {
+            if (lit) over(c, a, min(kc * 1.1 + vec3(0.10, 0.22, 0.04), vec3(1.0)), cov(d + 2.5) * smoothstep(0.35, 0.9, v) * 0.8);
+            over(c, a, lit ? min(kc * 0.65 + 0.35, vec3(1.0)) : k3 * 0.35 + 0.08, cov(abs(d + 0.9) - 0.6) * (lit ? 0.85 - 0.55 * v : 0.8));
+        } else if (lit) over(c, a, min(kc * 0.6 + 0.45, vec3(1.0)), cov(-d - hh * 0.55) * 0.3);
+        if (g3 <= 0.0) over(c, a, lit ? vec3(0.78, 0.78, 0.8) : k3 * 0.35 + 0.08, cov(abs(d + 1.0) - 0.8) * (lit ? 0.75 : 0.8));
     }
     if (u_org.z > 0.5) c *= 0.82;
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
@@ -6285,4 +6299,82 @@ void main() {
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }
 `;
-module.exports = { sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
+const ZATACH = `// The Zaffiro theme's live rev band (GLSL ES 1.00), layout made by tools/gen_zaffiro.py over the owner's mockup (the
+// plate pictures, tools/gen_zaffiro_pics.py, which draws the band unlit with the same 250 rpm dividers): lit from its tail
+// left of 0 to the revs in blue, amber from u_cfg.z and red from u_geo.y thousand up, a red marker at the revs, the foot's
+// blue glow under the lit part; all red at the shift flash. Where a pixel is along the scale is X, the point of the row
+// u_vp.z on its line to the vanishing point u_vp.xy (panel px); the revs are piecewise linear in X between the numbers
+// (u_k0 .. u_geo.x: X at 0 .. 8). How deep it sits in the band comes from the R8 asset u_mask (this layer at half size):
+// u = level * u_cfg.x + u_cfg.y, 0 at the top edge, 1 at the foot; level 0: far from it.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_k0;       // X at 0, 1, 2, 3 thousand
+uniform vec4 u_k1;       // ... 4, 5, 6, 7
+uniform vec4 u_geo;      // X at 8, the red zone (thousands), the tail's length (px of X), 0
+uniform vec4 u_vp;       // the vanishing point x, y, the row X is measured on, 0
+uniform vec4 u_cfg;      // the mask's level to u: scale, offset; the amber from (thousands), 0
+uniform sampler2D u_mask;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+vec2 piece(float p, float a, float b, float i, vec2 r) { return p >= a ? vec2(i + (p - a) / (b - a), b - a) : r; }
+vec2 revsAt(float p) {                      // thousands at X, and X px per thousand there
+    vec2 r = vec2((p - u_k0.x) / (u_k0.y - u_k0.x), u_k0.y - u_k0.x);
+    r = piece(p, u_k0.y, u_k0.z, 1.0, r);
+    r = piece(p, u_k0.z, u_k0.w, 2.0, r);
+    r = piece(p, u_k0.w, u_k1.x, 3.0, r);
+    r = piece(p, u_k1.x, u_k1.y, 4.0, r);
+    r = piece(p, u_k1.y, u_k1.z, 5.0, r);
+    r = piece(p, u_k1.z, u_k1.w, 6.0, r);
+    return piece(p, u_k1.w, u_geo.x, 7.0, r);
+}
+vec3 blue(float u, float t) {               // the lit band's colours, from its top edge down; brighter up the scale
+    float q = clamp((t - 1.0) / 3.2, 0.0, 1.0);
+    vec3 k = mix(vec3(0.10, 0.90, 1.0), vec3(0.0, 0.69 + 0.14 * q, 0.99), smoothstep(0.03, 0.12, u));
+    k = mix(k, vec3(0.0, 0.42 + 0.19 * q, 0.99), smoothstep(0.08, 0.56, u));
+    return mix(k, vec3(0.0, 0.26 + 0.15 * q, 0.70 + 0.26 * q), smoothstep(0.52, 0.92, u));
+}
+vec3 amber(float u) { return mix(mix(vec3(1.0, 0.90, 0.45), vec3(1.0, 0.76, 0.08), smoothstep(0.05, 0.14, u)), vec3(0.96, 0.52, 0.0), smoothstep(0.14, 0.95, u)); }
+vec3 red(float u) { return mix(mix(vec3(1.0, 0.62, 0.58), vec3(1.0, 0.24, 0.24), smoothstep(0.05, 0.14, u)), vec3(0.86, 0.04, 0.09), smoothstep(0.14, 0.95, u)); }
+
+void main() {
+    float lv = texture2D(u_mask, v_uv).r * 255.0;
+    float rev = clamp(u_rev.w, 0.0, 1.0) * 8.0;
+    if (lv < 1.5 || rev < 0.02) { gl_FragColor = vec4(0.0); return; }
+    float u = lv * u_cfg.x + u_cfg.y;
+    vec2 px = v_uv * u_size + u_org.xy;
+    float X = u_vp.x + (px.x - u_vp.x) * ((u_vp.y - u_vp.z) / (u_vp.y - px.y));
+    vec2 rk = revsAt(X);
+    float t = rk.x, tip = (rev - t) * rk.y;               // px from here to the revs (> 0: lit)
+    bool flash = u_shift.y > 0.5;
+    vec3 k = flash || t >= u_geo.y ? red(u) : t >= u_cfg.z ? amber(u) : blue(u, t);
+    vec3 foot = flash || t >= u_geo.y ? vec3(1.0, 0.62, 0.62) : t >= u_cfg.z ? vec3(1.0, 0.86, 0.50) : mix(vec3(0.0, 0.62, 0.99), vec3(0.72, 0.95, 1.0), clamp((t - 1.4) / 2.4, 0.0, 1.0));
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    float fade = t < 0.0 ? smoothstep(0.0, 1.0, 1.0 + (X - u_k0.x) / u_geo.z) : 1.0;   // the tail left of 0
+    float lit = clamp(tip + 0.5, 0.0, 1.0) * fade;
+    float in1 = (1.0 - u) * 52.0;                          // px over the foot (the band is about 52 px deep)
+    float cov = clamp(u * 52.0 + 0.5, 0.0, 1.0) * clamp(in1 + 0.5, 0.0, 1.0);
+    over(c, a, k, lit * cov);
+    // the dividers, then the foot's line
+    float dd = (t * 4.0 - floor(t * 4.0 + 0.5)) * 0.25 * rk.y;
+    if (t > -0.05) over(c, a, vec3(0.01, 0.03, 0.08), lit * cov * clamp(1.6 - abs(dd), 0.0, 1.0));
+    over(c, a, foot, lit * clamp(1.6 - abs(in1 - 1.0), 0.0, 1.0) * (t < 0.0 ? 0.5 : 0.95));
+    // the glow under it
+    if (in1 < 0.0) over(c, a, k * 0.9, lit * 0.62 * exp(in1 / 5.5));
+    // the marker at the revs
+    float m = clamp(tip + 5.0, 0.0, 1.0) * clamp(0.5 - tip, 0.0, 1.0) * cov;
+    over(c, a, t < u_geo.y ? vec3(1.0, 0.13, 0.16) : vec3(1.0, 0.95, 0.93), m);
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, gatach: GATACH, gabar: GABAR, sptach: SPTACH, spbars: SPBARS, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, gdash: GDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
