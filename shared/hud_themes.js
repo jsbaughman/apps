@@ -259,6 +259,20 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 110, 255],
     },
+    // Pioggia (Cluster Themes Pro, layout pioggia.json, tools/gen_pioggia.py): the owner's rainy night drive mockup, silver
+    // numbers (white fading to "steel" at their foot), teal light.
+    pioggia: {
+        name: 'Pioggia',
+        fg: [250, 251, 253, 255], dim: [178, 188, 196, 255], track: [48, 55, 62, 255], arc: [0, 240, 226, 255],
+        glow: 0.6, stripe: false,
+        bar: { low: [0, 240, 226], mid: [255, 150, 10], high: [255, 26, 50], midAt: 'shift' },
+        rev: { from: [255, 26, 50], to: [255, 26, 50] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [0, 240, 226, 255], head: [250, 251, 253, 255],
+        ink: [3, 8, 14, 255], soft: [205, 212, 218, 255], label: [240, 243, 246, 255], muted: [178, 188, 196, 255],
+        times: [178, 188, 196, 255], hot: [255, 44, 62, 255], red8: [255, 26, 50, 255], cool: [200, 206, 218, 255],
+        icon: [240, 243, 246, 255], numWhite: [250, 251, 253, 255], amber: [255, 170, 30, 255], green: [70, 235, 150, 255],
+        accent: [0, 240, 226, 255], steel: [186, 194, 204, 255],
+    },
     // Sakura (Cluster Themes Pro, layout sakura.json, tools/gen_sakura.py): the owner's neon teal and pink mockup, white
     // numbers, lavender units.
     sakura: {

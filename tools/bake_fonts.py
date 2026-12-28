@@ -224,7 +224,7 @@ PAD = 2
 ATLAS_W = 1024
 
 
-def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck='', slant=0.0, outline=0, prop=False):
+def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck='', slant=0.0, outline=0, prop=False, wide=1.0):
     """stroke: px of extra weight round every glyph (Michroma has one weight). weight: a named instance of a
     variable font (Orbitron: Regular .. Black), for the M theme's squared BMW-style gear, speed and numbers; or a list
     of axis values in the font's own order (Saira Italic: [weight, width], Hexa).
@@ -233,7 +233,8 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
     they don't count towards the cell, and one that rises above it is drawn lower so its top meets the cell's.
     slant: an italic made by shearing (x shift per px above the baseline, 0.2 = about 11 degrees; the fonts have no italics).
     outline: px; the glyph drawn hollow, only a ring that wide round its outline (Apex's gear).
-    prop: the digits keep their own widths (a narrow 1), not one shared advance (Notte's speed)."""
+    prop: the digits keep their own widths (a narrow 1), not one shared advance (Notte's speed).
+    wide: every glyph stretched sideways this much (Pioggia's speed, wider than Saira goes)."""
     font = ImageFont.truetype(os.path.join(SRC, file), size)
     if isinstance(weight, (list, tuple)): font.set_variation_by_axes(list(weight))   # axis values, in the font's order
     elif weight: font.set_variation_by_name(weight)
@@ -247,6 +248,7 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
     drop = {c: max(0, top - boxes[c][1]) for c in tuck if c in boxes}
     height = bottom - top + 2 * PAD
     tab = (max(font.getlength(glyph(d)) for d in DIGITS if d in chars) + 2 * stroke) if any(d in chars for d in DIGITS) else 0
+    tab *= wide
 
     cells = []
     for c in chars:
@@ -267,6 +269,9 @@ def bake(out, name, file, size, chars, stroke=0, weight=None, subs=None, tuck=''
         if slant:
             base = PAD - top
             img = img.transform(img.size, Image.AFFINE, (1, slant, -slant * base, 0, 1, 0), resample=Image.BICUBIC)
+        if wide != 1.0:
+            img = img.resize((int(round(img.width * wide)), height), Image.BICUBIC)
+            l, adv = PAD + (l - PAD) * wide, adv * wide
         fixed = c in DIGITS and not prop
         shift = (tab - adv) / 2 if fixed else 0
         cells.append((c, img, round(l - PAD + shift), round(tab if fixed else adv)))

@@ -182,6 +182,14 @@
  *             pressure: empty until the engine runs) }), "showWhen"
  *   anlights  effect layer; Angolo's nine shift lights (shaders.js anlights): "lights" [first centre x, y, pitch, half width,
  *             half height, lean, radius, the extra gap between the three groups (0)]
+ *   pgtach    effect layer; Pioggia's arched rev band and its ticks (shaders.js pgtach, tools/gen_pioggia.py): "foot" / "frame" the
+ *             curves of its bright line and of the frame over it (8 coefficients in (x - mid) / mid, "mid" px), "knots" the ticks at
+ *             0 .. 8 thousand [foot x, y, top x, y] (panel px), "amber" / "red" the lines where its light changes
+ *   pglights  effect layer; Pioggia's nine shift lights (shaders.js pglights): "lights" as anlights'
+ *   pgbars    effect layer; Pioggia's leaning bars and fuel pieces (shaders.js pgbars): "bars" and "alt" as skbars'
+ *   pgface    effect layer; Pioggia's driver blinking, and a light passing over his face (shaders.js pgface, _faceTick): "mask" (R8:
+ *             the closed eyes' red, green, blue, coverage over each other), "eyes" [x, y, w, h] their box, "face" (R8: where the
+ *             light falls), "light" [middle x, y, radius x, y, px it goes each way]; its own layer, nothing else is redrawn for it
  *   sktach    effect layer; Sakura's arched rev band (shaders.js sktach, tools/gen_sakura.py): "knots" the reading's line across
  *             the band at 0 .. 8 thousand [foot x, y, top x, y] (panel px), "pink" / "red" the lines where its light changes, "mask"
  *             (R8: 0 on the numbers and dividers), "depth" (R8, half size: how deep in the band)
@@ -542,7 +550,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -564,6 +572,10 @@ const GIALLO_FACES = {
 };     // ms: Hexa's peak mark stays this long after a pull before it fades
 const TUNE_STALE_MS = 6000, TUNE_RAIL_MAX = 35, TUNE_TIMEOUT_MS = 600, TUNE_RETRY_MS = 5000;   // Vetro's Tuning tiles: a reading older than this shows none; the rail's scale, MPa
 const FLAME_MS = [450, 700];       // Corsa's exhaust flames (coflame): an upshift's burst, a downshift's pops (ms)
+// Pioggia's driver (pgface), as the owner's animation file times him: a double blink every BLINK_MS, how shut his eyes are at
+// each part of it (linear between), and the passing light, LAMP_MS from one side to the other and back, its strength at each
+const BLINK_MS = 5500, BLINK = [[0, 0], [0.43, 0], [0.437, 1], [0.451, 1], [0.46, 0], [0.467, 1], [0.473, 1], [0.48, 0], [1, 0]];
+const LAMP_MS = 7000, LAMP = [0.07, 0.22];
 const FLAME_MIN_RPM = 2000;        // no flames on a gear change unless the revs reached this around it
 const FLAME_RPM_HOLD = 1500;       // ms: the revs' recent high is kept this long (the gear signal can lag the revs)
 const TACH_MS = 16;              // ~60 Hz: the rev counter's needle / band alone (_tachTick), the display's own frame rate
@@ -3486,8 +3498,8 @@ class HudApp {
                 c.uniform(ref, 'u_b' + i, l ? l.b : [0, 1, 0, 0]);
                 c.uniform(ref, 'u_c' + i, [-1, 2, -1, 0]);
             });
-        } else if (w.type === 'anlights' || w.type === 'sklights') {
-            // Angolo's (and Sakura's) shift lights: "lights" [first centre x, y, pitch, half width, half height, lean, radius] (panel px)
+        } else if (w.type === 'anlights' || w.type === 'sklights' || w.type === 'pglights') {
+            // Angolo's (Sakura's, Pioggia's) shift lights: "lights" [first centre x, y, pitch, half width, half height, lean, radius] (panel px)
             const L = w.lights;
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
@@ -3495,6 +3507,28 @@ class HudApp {
             c.uniform(ref, 'u_shift', [0, 0]);
             c.uniform(ref, 'u_lt', L.slice(0, 4));
             c.uniform(ref, 'u_lt2', [L[4], L[5], L[6] || 3, L[7] || 0]);
+        } else if (w.type === 'pgtach') {
+            // Pioggia's rev band: its curves and ticks; the reading's line by _tachUniform
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, w.mid || 960]);
+            c.uniform(ref, 'u_line', [-1, 0, 0, 0]);
+            c.uniform(ref, 'u_am', w.amber);
+            c.uniform(ref, 'u_rd', w.red);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            c.uniform(ref, 'u_f', w.foot, { type: 'vec4' });
+            c.uniform(ref, 'u_g', w.frame, { type: 'vec4' });
+            c.uniform(ref, 'u_tk', [].concat.apply([], w.knots), { type: 'vec4' });
+        } else if (w.type === 'pgface') {
+            // Pioggia's driver: the closed eyes and the light's mask; the blink by _faceTick
+            const L = w.light;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, 0, 0]);
+            c.uniform(ref, 'u_box', w.eyes);
+            c.uniform(ref, 'u_do', [0, L[0], 0, 0]);
+            c.uniform(ref, 'u_lamp', [L[1], L[2], L[3], 0]);
+            const m = this._maskAsset(w.mask, x.ci), f = this._maskAsset(w.face, x.ci);
+            if (m) c.bind(ref, 'u_eyes', m.ref);
+            if (f) c.bind(ref, 'u_face', f.ref);
         } else if (w.type === 'sktach') {
             // Sakura's rev band: "mask" the numbers and dividers, "depth"; the reading's line by _tachUniform
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3506,8 +3540,8 @@ class HudApp {
             const m = this._maskAsset(w.mask, x.ci), dp = this._maskAsset(w.depth, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
             if (dp) c.bind(ref, 'u_depth', dp.ref);
-        } else if (w.type === 'skbars') {
-            // Sakura's gauges: filled by _update
+        } else if (w.type === 'skbars' || w.type === 'pgbars') {
+            // Sakura's (and Pioggia's) gauges: filled by _update
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
             c.uniform(ref, 'u_r', new Array(20).fill(0), { type: 'vec4' });
@@ -4385,6 +4419,7 @@ class HudApp {
                 if (sk !== x.lastShift) { x.lastShift = sk; x.c.uniform(x.ref, 'u_shift', sv); }
             }
             if (x.w.type === 'coflame') { this._flameTick(x, now); return; }
+            if (x.w.type === 'pgface') { this._faceTick(x, now); return; }
             // Gemelli's rev arc: lit to the revs (thousands along its knots), the needle there, hot from "red" up
             if (x.w.type === 'twarc' && x.w.signal === 'rpm') {
                 const rpm = this._raw('rpm'), k = isNum(rpm) ? Math.max(0, rpm) / 1000 : null;
@@ -4394,7 +4429,7 @@ class HudApp {
             }
             const u = this._tachUniform(x);
             if (!u) return;
-            const k = x.w.type === 'hdash' || x.w.type === 'sktach' ? u[1].join(',') : u[1][3];
+            const k = x.w.type === 'hdash' || x.w.type === 'sktach' || x.w.type === 'pgtach' ? u[1].join(',') : u[1][3];
             if (k !== x.lastTach) { x.lastTach = k; x.c.uniform(x.ref, u[0], u[1]); }
             // Vetro's lit ladder: the revs' peak after a pull, held a moment, then fading out
             if (x.w.type === 'rdash' && this.setting('vetroRev') === 'ladder') {
@@ -4425,6 +4460,21 @@ class HudApp {
         const k = v.join(',');
         if (k !== x.lastFire) { x.lastFire = k; x.c.uniform(x.ref, 'u_fire', v); }
         if (t >= 1) F.at = 0;
+    }
+
+    /**
+     * Pioggia's driver (pgface), every frame: how shut his eyes are (BLINK) and where the passing light is (LAMP), sent only when
+     * one moved: the light in whole px and hundredths, a few times a second.
+     */
+    _faceTick(x, now) {
+        const f = (now % BLINK_MS) / BLINK_MS, L = x.w.light;
+        let i = 0;
+        while (i < BLINK.length - 2 && f >= BLINK[i + 1][0]) i++;
+        const a = BLINK[i], b = BLINK[i + 1], shut = a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]);
+        const g = now % (2 * LAMP_MS) / LAMP_MS, t = g < 1 ? g : 2 - g, e = t * t * (3 - 2 * t);   // there and back, eased
+        const v = [Math.round(shut * 20) / 20, Math.round(L[0] + L[4] * (2 * e - 1)), Math.round((LAMP[0] + (LAMP[1] - LAMP[0]) * e) * 100) / 100, 0];
+        const k = v.join(',');
+        if (k !== x.lastFace) { x.lastFace = k; x.c.uniform(x.ref, 'u_do', v); }
     }
 
     /**
@@ -4475,13 +4525,13 @@ class HudApp {
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Angolo's rev band: lit to the revs (a speed band moves on _update)
         if (w.type === 'anband' && w.signal === 'rpm') return ['u_lvl', [w.lvl[0], w.lvl[1], isNum(w.red) ? w.red : 2, isNum(rpm) ? f(8000) : -1]];
-        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'anlights' || w.type === 'sklights' || w.type === 'zatach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'anlights' || w.type === 'sklights' || w.type === 'pglights' || w.type === 'zatach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         // Cinque's tach needle: its direction along the knots (thousands), red from "red" up
         if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
         // Fiamma's needle: its direction along the knots (thousands)
         if (w.type === 'fitach') return ['u_rev', [0, 0, 0, this._knotPhi(w.knots, isNum(rpm) ? Math.max(0, rpm) / 1000 : 0)]];
-        // Sakura's rev band: the reading's line, between the layout's lines at each thousand
-        if (w.type === 'sktach') {
+        // Sakura's and Pioggia's rev band: the reading's line, between the layout's lines at each thousand
+        if (w.type === 'sktach' || w.type === 'pgtach') {
             const K = w.knots, k = isNum(rpm) ? Math.min(K.length - 1, Math.max(0, rpm / 1000)) : 0;
             if (k < 0.04) return ['u_line', [-1, 0, 0, 0]];
             const i = Math.min(K.length - 2, Math.floor(k));
@@ -5055,8 +5105,8 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             C.forEach((c, i) => x.c.uniform(x.ref, 'u_c' + i, c));
-        } else if (w.type === 'skbars') {
-            // Sakura: each gauge's reading along its scale and its colour (red over its warning level, or under "low")
+        } else if (w.type === 'skbars' || w.type === 'pgbars') {
+            // Sakura, Pioggia: each gauge's reading along its scale and its colour (red over its warning level, or under "low")
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, on = this._shownNow(w);
             const B = (w.alt ? this._alt(w) : w).bars, rpm = this._raw('rpm'), running = isNum(rpm) && rpm > 500;
             const R = [], V = [];
