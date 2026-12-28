@@ -5741,7 +5741,7 @@ void main() {
         over(c, a, k, lit * band);
         // the top edge: in the band, but not 2.6 px up and out from here
         float o = texture2D(u_mask, v_uv - vec2(1.3, 2.3) / u_size).r;
-        float edge = band * (1.0 - smoothstep(0.58, 0.92, o)) * smoothstep(0.2, 0.42, o) * clamp((9.0 - up) / 4.0, 0.0, 1.0);
+        float edge = band * (1.0 - smoothstep(0.58, 0.92, o)) * smoothstep(0.2, 0.42, o) * clamp((4.5 - up) / 1.5, 0.0, 1.0);
         over(c, a, mix(glow, vec3(1.0), 0.75 * exp(-max(s, 0.0) / 45.0)), lit * edge * 0.9);
         // the reading's edge, out of the band by a few px, its glow fading further out
         float reach = clamp(1.0 + up / 9.0, 0.0, 1.0) * clamp(1.0 + dn / 11.0, 0.0, 1.0);

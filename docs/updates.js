@@ -22,6 +22,12 @@ window.UPDATES = [
     text: 'A rainy night drive: wet road, city lights and an anime driver who blinks now and then, under a glowing arched rev band and nine shift lights. The speed, boost and oil temperature are on the left and the Waze map lies in the road ahead. Water temperature and oil pressure are on the right; press BC to swap them for what is playing, and again to bring them back.',
   },
   {
+    date: '2026-12-27', app: 'pro', version: '1.36.1', kind: 'look',
+    themes: ['Sakura'],
+    title: 'Sakura: evenly spaced tach',
+    text: 'The lines on the rev band are now evenly spaced, with each number centered between two of them. The white line crosses the middle of a number exactly at that thousand, and the numbers have a dark outline so they stay easy to read.',
+  },
+  {
     date: '2026-12-27', app: 'pro', version: '1.36.0', kind: 'removed',
     themes: ['Gara', 'Sportivo', 'Circuit'],
     title: 'Gara, Sportivo and Circuit are no longer in Pro',
