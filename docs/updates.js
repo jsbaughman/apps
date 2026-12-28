@@ -22,6 +22,12 @@ window.UPDATES = [
     text: 'A lime and purple city at night, with an anime driver under a wide arched tach. A dark neon glow follows the needle as it sweeps, from lime through amber to red, with eleven shift lights below it. The Waze map lies on the road ahead. On the right are boost, oil temperature, water temperature and oil pressure; press BC to swap them for what is playing, and again to bring them back.',
   },
   {
+    date: '2026-12-27', app: 'pro', version: '1.36.1', kind: 'look',
+    themes: ['Sakura'],
+    title: 'Sakura: evenly spaced tach',
+    text: 'The lines on the rev band are now evenly spaced, with each number centered between two of them. The white line crosses the middle of a number exactly at that thousand, and the numbers have a dark outline so they stay easy to read.',
+  },
+  {
     date: '2026-12-27', app: 'pro', version: '1.36.0', kind: 'removed',
     themes: ['Gara', 'Sportivo', 'Circuit'],
     title: 'Gara, Sportivo and Circuit are no longer in Pro',
