@@ -62,6 +62,7 @@ const TYPES = {
     cotyre: ['mask'],
     coflame: ['tips', 'mid'],
     sptach: ['mask', 'depth', 'knots', 'centre'],
+    zatach: ['mask', 'knots', 'vp', 'level'],
     rttach: ['bar'],
     gatach: ['bar', 'end', 'notch', 'lights'],
     swbar: ['bars', 'cfg'],
