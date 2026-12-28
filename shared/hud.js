@@ -146,6 +146,10 @@
  *             (degrees, 0 straight up) at 0 .. 8 thousand round "centre" [x, y] (panel px; the revs are piecewise linear in
  *             phi between them), "red" (thousands), "mask" the band's outline and "depth" its colour ramp (R8 pictures, half size)
  *             "seg" a segment in thousands (0.25; Rotondo's round tach 0.125)
+ *   zatach    effect layer; Zaffiro's arched rev band over the owner's mockup (shaders.js zatach, tools/gen_zaffiro.py): "knots" the
+ *             X at 0 .. 8 thousand on the row "vp"[2] (panel px; a pixel's X is where its line to the vanishing point "vp" [x, y]
+ *             crosses that row), "red" and "amber" (thousands), "tail" px lit left of 0, "mask" how deep a pixel sits in the
+ *             band (R8, half size), "level" [scale, offset] its levels to 0 (the top edge) .. 1 (the foot)
  *   swbar     effect layer; a fuel bar (Arco's bottom left, shaders.js swbar): one bar as cobars ("bars" [{ x0, x1, y,
  *             signal, min, max, warn }], "cfg" [height, the quarters' gap px]): white in four pieces, a red marker;
  *             "below" as a text's (amber / red under its levels: low fuel)
@@ -178,9 +182,10 @@
  *             "shadeMid" [x, way, ease, depth]: past panel x (way 1: rightwards, -1: leftwards) the shade eases over
  *             "ease" px to "depth" px deep; "gradient" [r, g, b, alpha]: the sweep bright at the rim, fading inward
  *   anlad     effect layer; Angolo's ladders (shaders.js anlad): "lads" (up to 4: { a, b (the shader's u_a, u_b), style,
- *             signal 'fuel' | 'oil' | 'tyre:FL' .., min, max, red 0..1, warn (a setting: red from it instead) }), "showWhen"
+ *             signal 'fuel' | 'oil' | 'tyre:FL' .., min, max, red 0..1, warn (a setting: red from it instead), run (oil
+ *             pressure: empty until the engine runs) }), "showWhen"
  *   anlights  effect layer; Angolo's nine shift lights (shaders.js anlights): "lights" [first centre x, y, pitch, half width,
- *             half height, lean, radius]
+ *             half height, lean, radius, the extra gap between the three groups (0)]
  *   gatach    effect layer; Gara's straight rev bar and nine hexagonal shift lights over the owner's mockup (shaders.js gatach,
  *             tools/gen_gara.py): "bar" [x at 0 rpm, px per thousand, top y, bottom y], "end" [left x, right x], "notch" [top y,
  *             flat half width, slant run] (the bottom edge notched up over each thousand), "red" (thousands), "inset" px,
@@ -541,7 +546,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, gatach: 1, anlights: 1, fitach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, gdash: 1, rdash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, gatach: 1, anlights: 1, fitach: 1, zatach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // Vetro's peak boost: bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // Vetro's lit ladder: its peak mark
 const HEXA_PEAK_HOLD = 2500;
@@ -3399,6 +3404,20 @@ class HudApp {
             const m = this._maskAsset(w.mask, x.ci), dp = this._maskAsset(w.depth, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
             if (dp) c.bind(ref, 'u_depth', dp.ref);
+        } else if (w.type === 'zatach') {
+            // Zaffiro's rev band over the mockup (tools/gen_zaffiro.py): "knots", "vp", "red", "amber", "tail", "level", "mask"
+            const K = w.knots;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
+            c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            c.uniform(ref, 'u_k0', K.slice(0, 4));
+            c.uniform(ref, 'u_k1', K.slice(4, 8));
+            c.uniform(ref, 'u_geo', [K[8], w.red || 6.5, w.tail || 60, 0]);
+            c.uniform(ref, 'u_vp', [w.vp[0], w.vp[1], w.vp[2], 0]);
+            c.uniform(ref, 'u_cfg', [w.level[0], w.level[1], w.amber || 5.25, 0]);
+            const m = this._maskAsset(w.mask, x.ci);
+            if (m) c.bind(ref, 'u_mask', m.ref);
         } else if (w.type === 'swbar') {
             // a fuel bar (Arco): one bar ("bars" [{ x0, x1, y, signal, min, max, warn }]), "cfg" [height, gap]; filled as cobars
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3487,14 +3506,14 @@ class HudApp {
                 c.uniform(ref, 'u_c' + i, [-1, 2, -1, 0]);
             });
         } else if (w.type === 'anlights') {
-            // Angolo's shift lights: "lights" [first centre x, y, pitch, half width, half height, lean, radius] (panel px)
+            // Angolo's shift lights: "lights" [first centre x, y, pitch, half width, half height, lean, radius, the groups' extra gap] (panel px)
             const L = w.lights;
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
             c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
             c.uniform(ref, 'u_shift', [0, 0]);
             c.uniform(ref, 'u_lt', L.slice(0, 4));
-            c.uniform(ref, 'u_lt2', [L[4], L[5], L[6] || 3, 0]);
+            c.uniform(ref, 'u_lt2', [L[4], L[5], L[6] || 3, L[7] || 0]);
         } else if (w.type === 'cineedle' || w.type === 'citach') {
             // Cinque's needles (tools/gen_cinque.py): "needles" (up to 3: { c: [x, y] on the panel, r: [foot, tip] px round
             // it, w: the foot's width px, knots: [[reading, degrees], ...], signal, warn, run }); "citach" one, the revs in
@@ -4418,7 +4437,7 @@ class HudApp {
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Angolo's rev band: lit to the revs (a speed band moves on _update)
         if (w.type === 'anband' && w.signal === 'rpm') return ['u_lvl', [w.lvl[0], w.lvl[1], isNum(w.red) ? w.red : 2, isNum(rpm) ? f(8000) : -1]];
-        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'gatach' || w.type === 'anlights') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'gatach' || w.type === 'anlights' || w.type === 'zatach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         // Cinque's tach needle: its direction along the knots (thousands), red from "red" up
         if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
         // Fiamma's needle: its direction along the knots (thousands)
@@ -4656,7 +4675,7 @@ class HudApp {
             // "fit": smaller fonts to fall back on when the text is wider than the box (a readout slot showing a
             // longer value than its default) or has a character the font lacks (Retro's seven-segment digits have no
             // letters, + or °), on the same baseline
-            let font = w.font, offsetY = 0;
+            let font = w.font, offsetY = w.dy || 0;      // "dy": the text lower in its box (px)
             // "ellipsis": a longer text (a song title) is cut to fit, ending in ...
             if (w.ellipsis && textRaster.measure(s, font, w.spacing) > w.w) {
                 let t = s;
@@ -4666,7 +4685,7 @@ class HudApp {
             const has = (n) => { const g = textRaster.loadFont(n).metrics.glyphs; return s.split('').every((ch) => ch === ' ' || g[ch]); };
             if (w.fit && (textRaster.measure(s, font, w.spacing) > w.w || !has(font))) {
                 const f = w.fit.find((n) => has(n) && textRaster.measure(s, n, w.spacing) <= w.w) || w.fit[w.fit.length - 1];
-                offsetY = textRaster.loadFont(w.font).metrics.baseline - textRaster.loadFont(f).metrics.baseline;
+                offsetY += textRaster.loadFont(w.font).metrics.baseline - textRaster.loadFont(f).metrics.baseline;
                 font = f;
             }
             const opts = {
@@ -4986,8 +5005,9 @@ class HudApp {
             // Angolo's ladders: each one's reading along its scale, its red level ("warn": the setting's, else "red"), or
             // hidden ("showWhen")
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, on = this._shownNow(w);
+            const rpm = this._raw('rpm'), running = isNum(rpm) && rpm > 500;     // "run": empty until the engine runs (oil pressure)
             const C = w.lads.map((l) => {
-                const v = l.signal.indexOf('tyre:') === 0 ? this.tyres.p[l.signal.slice(5)] : this._raw(l.signal);
+                const v = l.run && !running ? null : l.signal.indexOf('tyre:') === 0 ? this.tyres.p[l.signal.slice(5)] : this._raw(l.signal);
                 const lv = l.warn ? Number(this.setting(l.warn)) : 0;
                 const red = lv > 0 ? q((lv - l.min) / (l.max - l.min)) : l.red;
                 return [on && isNum(v) ? q((v - l.min) / (l.max - l.min)) : -1, isNum(red) ? red : 2, on ? l.style : -1, 0];
