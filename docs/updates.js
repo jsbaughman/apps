@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-29', app: 'pro', version: '1.42.1', kind: 'fix', image: false,
+    themes: ['Gemelli'],
+    title: 'Gemelli: the HV battery gauge setting now shows',
+    text: 'The HV battery gauge setting was missing from the Settings tab while Gemelli was on. It now shows there. Turn it on in a plug-in hybrid and the BC button also brings up HV charge and electric range.',
+  },
+  {
     date: '2026-12-29', app: 'pro', version: '1.42.0', kind: 'removed', image: false,
     themes: ['Vetro'],
     title: 'Vetro is no longer in Pro',
