@@ -1,0 +1,4 @@
+# Kept out of the download the Store makes (GitHub leaves these out of a commit's tarball; clones and the website still
+# have them). The Store refuses a download over 64 MB, and the builds on the car don't need the website's pictures.
+docs/images export-ignore
+docs/videos export-ignore
