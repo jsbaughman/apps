@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-29', app: 'pro', version: '1.42.0', kind: 'removed', image: false,
+    themes: ['Vetro'],
+    title: 'Vetro is no longer in Pro',
+    text: 'Vetro has been taken out of the Themes list. If it was your theme, or a drive mode\'s, the cluster shows Pista after the update: pick another in the Themes tab.',
+  },
+  {
     date: '2026-12-29', app: 'pro', version: '1.41.0', kind: 'feature',
     themes: ['Vipera'],
     title: 'Vipera: choose the driver',
