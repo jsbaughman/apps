@@ -6165,4 +6165,167 @@ void main() {
 }
 `;
 
-module.exports = { pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
+const VNTACH = `// The Vipera theme's tach (GLSL ES 1.00), tools/gen_vipera.py over the owner's lime and purple night city mockup (the
+// plate, tools/gen_vipera_pics.py, keeps the band dimmed): a white needle with a neon glow, u_line (its foot x, y, its top x, y,
+// panel px; hud.js moves it along the layout's "knots"; x under 0: none), and behind it a trail that follows it: over the dark
+// face a deep neon light, strongest at the needle, gone u_cfg.x px behind it, and in the band the full light, sinking to
+// u_cfg.y of it u_cfg.z px behind. Lime, yellow, orange and red by where on the scale a pixel is; the band and the trail all
+// red while the shift light flashes. u_mask (R8, this layer's width and its first rows, u_cfg.w the
+// layer's height over its): the band's light with its dividers and glow; u_depth (R8, half
+// size): 1 on the face, 0.5 outside it, 0 on the numbers (the needle passes behind them).
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_line;
+uniform vec4 u_cfg;
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform sampler2D u_mask;
+uniform sampler2D u_depth;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+vec3 hue(float x) {                       // the mockup's colours along the band, by panel x
+    vec3 k = mix(vec3(0.70, 0.97, 0.0), vec3(1.0, 0.87, 0.0), smoothstep(1190.0, 1330.0, x));
+    k = mix(k, vec3(1.0, 0.56, 0.0), smoothstep(1350.0, 1440.0, x));
+    return mix(k, vec3(1.0, 0.03, 0.01), smoothstep(1430.0, 1515.0, x));
+}
+
+void main() {
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    if (u_line.x > 0.0) {
+        vec2 p = v_uv * u_size + u_org.xy, d = u_line.xy - u_line.zw;       // from its top to its foot
+        float L = max(length(d), 1.0);
+        vec2 n = d / L, q = p - u_line.zw;
+        float along = dot(q, n), s = dot(q, vec2(-n.y, n.x));           // px down the needle; px behind it (over 0: lit)
+        float ink = texture2D(u_depth, v_uv).r, face = smoothstep(0.56, 0.94, ink), keep = smoothstep(0.08, 0.42, ink);
+        bool flash = u_shift.y > 0.5;
+        vec3 red = vec3(1.0, 0.03, 0.01), k = flash ? red : hue(p.x), kn = flash ? red : hue(u_line.z);
+        float on = clamp(s + 0.5, 0.0, 1.0);
+        // the trail over the face: deep neon, a little stronger toward the band
+        float t = clamp(1.0 - s / u_cfg.x, 0.0, 1.0);
+        float up = 1.0 - clamp(along / L, 0.0, 1.0);
+        over(c, a, mix(k * 0.40, kn * 0.70, t * t * t), on * face * t * t * (0.42 + 0.30 * up + 0.16 * t * t));
+        // the band
+        float my = v_uv.y * u_cfg.w, b = my < 1.0 ? texture2D(u_mask, vec2(v_uv.x, my)).r : 0.0, sink = mix(1.0, u_cfg.y, smoothstep(0.0, 1.0, s / u_cfg.z));
+        over(c, a, min(k + 0.16 * exp(-max(s, 0.0) / 60.0), vec3(1.0)), b * on * (flash ? 1.0 : sink));
+        // the needle: a fine tip in the band, widest near its foot, there a point
+        float w = mix(0.9, 6.2, clamp(along / (L - 9.0), 0.0, 1.0)) * clamp((L - along) / 9.0, 0.0, 1.0);
+        float off = abs(s) - w, end = max(-along, along - L);
+        float g = exp(-max(max(off, end), 0.0) / 5.0) * step(-14.0, along) * clamp((L + 12.0 - along) / 10.0, 0.0, 1.0);
+        over(c, a, min(kn * 0.95 + 0.05, vec3(1.0)), g * 0.80 * keep);
+        over(c, a, vec3(0.97, 1.0, 0.95), clamp(0.5 - off, 0.0, 1.0) * clamp(0.5 - end, 0.0, 1.0) * keep);
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+const VNLIGHTS = `// The Vipera theme's shift lights (GLSL ES 1.00), tools/gen_vipera.py: the mockup's eleven round lamps, six lime, three
+// amber, two red, unlit dim; they come on one by one from 3500 rpm to the shift point, and there all eleven flash red. Panel px
+// through u_org. u_lt: the first lamp's middle x, the middle one's y, the pitch, the radius; u_lt2.x: how much lower the end ones sit.
+precision mediump float;
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_lt;
+uniform vec4 u_lt2;
+
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0), red = vec3(1.0, 0.10, 0.13);
+    float a = 0.0;
+    float rpm = clamp(u_rev.w, 0.0, 1.0) * 8000.0, sp = max(u_rev.x * 8000.0, 5200.0);
+    bool flash = u_shift.y > 0.5, at = flash || rpm >= sp;
+    float i = clamp(floor((p.x - u_lt.x) / u_lt.z + 0.5), 0.0, 10.0), m = (i - 5.0) / 5.0;
+    vec2 q = p - vec2(u_lt.x + i * u_lt.z, u_lt.y + u_lt2.x * m * m);
+    float d = length(q) - u_lt.w;
+    if (d < 9.0) {
+        vec3 k = at || i > 8.5 ? red : i > 5.5 ? vec3(1.0, 0.86, 0.10) : vec3(0.89, 0.99, 0.16);
+        vec3 g = at || i > 8.5 ? red : i > 5.5 ? vec3(1.0, 0.62, 0.0) : vec3(0.62, 0.95, 0.0);       // its rim and glow
+        bool lit = at || (rpm > 40.0 && rpm >= 3500.0 + (sp - 3500.0) * i / 11.0);
+        if (lit) {
+            float far = clamp(1.0 - max(d, 0.0) / 9.0, 0.0, 1.0);
+            over(c, a, g, far * far * 0.45);
+            over(c, a, mix(k, g, smoothstep(0.35, 1.0, length(q) / u_lt.w)), cov(d));
+        } else {
+            over(c, a, g * 0.13 + 0.02, cov(d));
+            over(c, a, g * 0.30 + 0.05, cov(abs(d + 1.0) - 0.6) * 0.8);
+        }
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+const VNBARS = `// The Vipera theme's bars (GLSL ES 1.00), tools/gen_vipera.py: up to five over the plate's empty ones, leaning right.
+// u_v: the reading 0..1 (below 0: nothing), its colour (0 lime, yellow and amber toward the full end, 1 all lime, 2 red), the
+// kind; u_r panel px: kind 0 a gauge's bar: x0, x1 at its foot, y0, y1; 1 the fuel's six pieces: the first's bottom left x, the
+// pitch, y0, y1 (27 px wide).
+// (a uniform for each bar, not arrays, and highp: the car drew nothing of Sakura's bars with those, see SKBARS)
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_r0;
+uniform vec4 u_v0;
+uniform vec4 u_r1;
+uniform vec4 u_v1;
+uniform vec4 u_r2;
+uniform vec4 u_v2;
+uniform vec4 u_r3;
+uniform vec4 u_v3;
+uniform vec4 u_r4;
+uniform vec4 u_v4;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+float cov(float d) { return clamp(0.5 - d, 0.0, 1.0); }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    for (int i = 0; i < 5; i++) {
+        vec4 r = u_r0, v = u_v0;
+        if (i == 1) { r = u_r1; v = u_v1; }
+        if (i == 2) { r = u_r2; v = u_v2; }
+        if (i == 3) { r = u_r3; v = u_v3; }
+        if (i == 4) { r = u_r4; v = u_v4; }
+        if (v.x < 0.004) continue;
+        float dy = max(r.z - p.y, p.y - r.w), h = clamp((p.y - r.z) / (r.w - r.z), 0.0, 1.0);
+        if (dy > 6.0) continue;
+        vec3 k = vec3(0.72, 0.98, 0.0);
+        float d;
+        if (v.z < 0.5) {
+            float x = p.x - r.x - 0.47 * (r.w - p.y), len = r.y - r.x, f = clamp(x / len, 0.0, 1.0);
+            if (v.y < 0.5) k = mix(mix(k, vec3(1.0, 0.95, 0.0), smoothstep(0.52, 0.68, f)), vec3(1.0, 0.70, 0.02), smoothstep(0.68, 0.92, f));
+            d = max(max(-x, x - len * v.x) * 0.9, dy);
+        } else {
+            float x = p.x - r.x - 0.53 * (r.w - p.y), n = clamp(floor(x / r.y), 0.0, 5.0), u = x - n * r.y;
+            d = max(max(-u, u - min(27.0, (v.x * 6.0 - n) * 27.0)) * 0.88, dy);
+        }
+        if (v.y > 1.5) k = vec3(1.0, 0.10, 0.08);
+        if (d > 6.0) continue;
+        float g = clamp(1.0 - max(d, 0.0) / 6.0, 0.0, 1.0);
+        over(c, a, k, g * g * 0.16);
+        over(c, a, k * (1.0 - 0.10 * h), cov(d));
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };

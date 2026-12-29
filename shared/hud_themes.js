@@ -259,6 +259,20 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 110, 255],
     },
+    // Vipera (Cluster Themes Pro, layout vipera.json, tools/gen_vipera.py): the owner's lime and purple night city mockup,
+    // white italic numbers.
+    vipera: {
+        name: 'Vipera',
+        fg: [240, 239, 245, 255], dim: [180, 170, 196, 255], track: [38, 34, 44, 255], arc: [184, 250, 0, 255],
+        glow: 0.6, stripe: false,
+        bar: { low: [184, 250, 0], mid: [255, 200, 0], high: [255, 20, 10], midAt: 'shift' },
+        rev: { from: [255, 20, 10], to: [255, 20, 10] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [170, 60, 230, 255], head: [240, 239, 245, 255],
+        ink: [4, 3, 7, 255], soft: [196, 186, 212, 255], label: [240, 239, 245, 255], muted: [180, 170, 196, 255],
+        times: [196, 186, 212, 255], hot: [255, 44, 40, 255], red8: [255, 20, 10, 255], cool: [200, 206, 218, 255],
+        icon: [240, 239, 245, 255], numWhite: [240, 239, 245, 255], amber: [255, 170, 20, 255], green: [150, 240, 40, 255],
+        accent: [184, 250, 0, 255],
+    },
     // Pioggia (Cluster Themes Pro, layout pioggia.json, tools/gen_pioggia.py): the owner's rainy night drive mockup, silver
     // numbers (white fading to "steel" at their foot), teal light.
     pioggia: {
