@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-29', app: 'pro', version: '1.40.0', kind: 'look',
+    themes: ['Arco'],
+    title: 'Arco: pick your car, with the map in the info panel',
+    text: 'Arco, ArcoM3 and ArcoX5M are now one theme. Choose the white M4, the grey M3 or the blue X5 M with the new Car setting. All three get the tall info panel with the Waze map, which the BC button turns through the gauges, and a boost gauge along the bottom in place of the odometer. If you were using ArcoM3 or ArcoX5M, you are moved to Arco with the same car.',
+  },
+  {
     date: '2026-12-28', app: 'pro', version: '1.39.1', kind: 'fix',
     themes: ['Vipera'],
     title: 'Vipera: needle angle and map arrow',
