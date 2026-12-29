@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-28', app: 'pro', version: '1.39.0', kind: 'new',
+    themes: ['Vipera'],
+    title: 'New theme: Vipera',
+    text: 'A lime and purple city at night, with an anime driver who blinks now and then under a wide arched tach. A dark neon glow follows the needle as it sweeps, from lime through amber to red, with eleven shift lights below it. The Waze map lies on the road ahead. On the right are boost, oil temperature, water temperature and oil pressure; press BC to swap them for what is playing, and again to bring them back.',
+  },
+  {
     date: '2026-12-28', app: 'pro', version: '1.38.1', kind: 'fix',
     themes: ['Sakura', 'Pioggia'],
     title: 'Sakura and Pioggia: gauge bars and map arrow',
