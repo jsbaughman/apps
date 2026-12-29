@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-28', app: 'pro', version: '1.39.1', kind: 'fix',
+    themes: ['Vipera'],
+    title: 'Vipera: needle angle and map arrow',
+    text: 'The tach needle leaned too far over at low revs. It now stands in line with the marks on the scale all the way round. The Waze arrow also sits higher in the map window, clear of the bottom edge.',
+  },
+  {
     date: '2026-12-28', app: 'pro', version: '1.39.0', kind: 'new',
     themes: ['Vipera'],
     title: 'New theme: Vipera',
