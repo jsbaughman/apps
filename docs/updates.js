@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-29', app: 'pro', version: '1.41.0', kind: 'feature',
+    themes: ['Vipera'],
+    title: 'Vipera: choose the driver',
+    text: 'A new Driver setting swaps the woman at the wheel: the brunette, who blinks as before, or a blonde. Find it in the Settings tab while Vipera is on.',
+  },
+  {
     date: '2026-12-29', app: 'pro', version: '1.40.0', kind: 'look',
     themes: ['Arco'],
     title: 'Arco: pick your car, with the map in the info panel',
