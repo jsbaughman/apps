@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-29', app: 'pro', version: '1.44.0', kind: 'look',
+    themes: ['Arco'], image: 'update-arco-m5.jpg',
+    title: 'Arco: a blue M5 joins the cars',
+    text: 'The Car setting in Arco now has a blue M5 next to the M4, M3 and X5 M. It fires white-hot flames out of its four exhaust tips on gear changes, like the M3 and the X5 M.',
+  },
+  {
     date: '2026-12-29', app: 'pro', version: '1.43.0', kind: 'feature',
     themes: ['Vipera'],
     title: 'Vipera: new blonde driver, and she blinks',
