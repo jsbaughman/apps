@@ -19,7 +19,7 @@ window.UPDATES = [
     date: '2026-12-30', app: 'pro', version: '1.45.0', kind: 'look',
     themes: ['Arco Garage', 'Cerchio'], image: 'update-arcogarage-5series.jpg',
     title: 'Arco Garage and Cerchio: 5 Series',
-    text: 'A grey 5 Series is now a choice in the <b>Car</b> setting. In Arco Garage it fires white-hot flames out of its two exhaust tips on gear changes; Cerchio shows it standing in the tach. The X3 M\'s left flame in Arco Garage is no longer cut off at its edge.',
+    text: 'A grey 5 Series is now a choice in the <b>Car</b> setting. In Arco Garage it fires white-hot flames out of its two exhaust tips on gear changes; Cerchio shows it standing in the tach. The X3 M\'s left flame in Arco Garage is no longer cut off at its edge, and the stray blue shading beside the cars there is gone.',
   },
   {
     date: '2026-12-29', app: 'pro', version: '1.44.0', kind: 'look',
