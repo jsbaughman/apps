@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-30', app: 'pro', version: '1.45.1', kind: 'look',
+    themes: ['Vipera'],
+    title: 'Vipera: white gauge labels and a straighter needle',
+    text: 'The names on the gauges are now white, so they are easier to read. The tach needle stands straighter, square to the scale, and the mph beside the speed is smaller.',
+  },
+  {
     date: '2026-12-30', app: 'pro', version: '1.45.0', kind: 'look',
     themes: ['Arco Garage', 'Cerchio'], image: 'update-arcogarage-5series.jpg',
     title: 'Arco Garage and Cerchio: 5 Series',
