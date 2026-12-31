@@ -402,8 +402,11 @@ def map_layouts(app_id):
     with a map window (hud/layouts/*.json). Checked by waze-on-cluster's rules (its README "Map layouts"), as a layout
     that breaks one is refused on the car without a word on the cluster."""
     out = {}
-    folder = os.path.join(APPS, app_id, 'hud', 'layouts')
-    for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+    # the themes in the app's theme packs too (packs/<id>/, named in app.json "requires"; shared/hud_data.js)
+    spec = json.load(open(os.path.join(APPS, app_id, 'app.json'), encoding='utf-8'))
+    folders = [os.path.join(APPS, app_id)] + [os.path.join(ROOT, 'packs', p) for p in sorted(spec.get('requires', {}))]
+    folders = [os.path.join(d, 'hud', 'layouts') for d in folders]
+    for folder, f in [(d, f) for d in folders if os.path.isdir(d) for f in sorted(os.listdir(d))]:
         if not f.endswith('.json'):
             continue
         widgets = json.load(open(os.path.join(folder, f), encoding='utf-8')).get('widgets', [])

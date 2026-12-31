@@ -457,7 +457,7 @@ function startApp() {
     try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) { /* there */ }
     send(helloMsg());
     if (!build()) { send({ t: 'app', state: 'stopped' }); return; }
-    const opts = { cwd: DATA_DIR, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: Object.assign({}, process.env, { HUD_CLUSTER_SOCKET: SOCK }) };
+    const opts = { cwd: DATA_DIR, stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: Object.assign({ HUD_PACKS_DIR: path.join(ROOT, 'packs') }, process.env, { HUD_CLUSTER_SOCKET: SOCK }) };
     if (APP_NODE) opts.execPath = APP_NODE;
     child = fork(path.join(__dirname, 'run-app.js'), [STAGE, DATA_DIR], opts);
     const c = child;

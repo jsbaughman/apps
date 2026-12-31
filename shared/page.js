@@ -21,6 +21,7 @@
 const G = require('./kit/gauges');
 const themes = require('./kit/themes');
 const previews = require('./previews');
+const hudData = require('./hud_data');
 const sensors = require('./sensors');
 const visible = require('./visible');
 const badges = require('./badges');
@@ -116,7 +117,7 @@ class Page {
     /** the layout showing now, else the one meant to (before cluster-render answers) */
     shownName() { return this.hud.activeName || this.hud._layoutName() || 'off'; }
     /** the layouts a theme card can show (not the calibration ones) */
-    looks() { return ((this.item('inSport') || {}).options || []).map((o) => o[0]); }
+    looks() { return ((this.item('inSport') || {}).options || []).map((o) => o[0]).filter((v) => !hudData.missing(v)); }
     /**
      * A theme or layout picked on this page (key: hudLayout or a drive mode's). The cluster panel and the HUD
      * share one screen (screen.js): when the other app is drawing, ask first whether to turn it off; yes takes
@@ -767,7 +768,8 @@ class Page {
 
     /** A list of a setting's choices over the page; a tap on one sets it, a tap beside it closes. */
     drawPicker(cv, bottom) {
-        const p = this.picker, s = this.item(p.key), opts = s.type === 'number' ? (s.steps || []).map((v) => [v, null]) : s.options || [];
+        const p = this.picker, s = this.item(p.key), opts = s.type === 'number' ? (s.steps || []).map((v) => [v, null])
+            : (s.options || []).filter((o) => LOOK_KEYS.indexOf(p.key) < 0 || !hudData.missing(o[0]));      // no theme whose pack isn't there
         cv.fillRect(0, 36, W, bottom + 20, '#000000b0');
         // as many rows as fit, then more columns: a single column of the theme lists (12 now) ran off the screen,
         // hiding the last themes when picking one for a drive mode (Dec 7 2026)
