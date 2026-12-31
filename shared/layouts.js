@@ -57,6 +57,7 @@ const TYPES = {
     pglights: ['lights'],
     pgbars: ['bars'],
     pgface: ['mask', 'eyes'],
+    tdtach: ['marks', 'mask'],
     gstach: [],
     gslights: ['lights'],
     gsbars: ['bars'],

@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-31', app: 'pro', version: '1.50.0', kind: 'new',
+    themes: ['Tokyo Driftline'],
+    title: 'New theme: Tokyo Driftline',
+    text: 'Tokyo at night with cherry blossom, neon and a car sliding on a wet road. The tach is nine blocks that climb to the right and light up cyan as the revs rise, with a white marker at the exact revs, and flash red at the shift point. Four gauges show boost, oil temperature, water temperature and oil pressure; the <b>BC button</b> swaps the last two for the battery charge and electric range of plug-in hybrids. The footer has the heated steering wheel symbol, AUTO H and a dark speed limit sign.',
+  },
+  {
     date: '2026-12-31', app: 'pro', version: '1.49.0', kind: 'new',
     themes: ['Ghost Sector'],
     title: 'New theme: Ghost Sector',

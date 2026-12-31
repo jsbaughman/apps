@@ -215,6 +215,20 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 110, 255],
     },
+    // Tokyo Driftline (Cluster Themes Pro, layout driftline.json, tools/gen_driftline.py): the owner's night drift mockup, white
+    // numbers and readings, cyan light, pink lines.
+    driftline: {
+        name: 'Tokyo Driftline',
+        fg: [246, 246, 248, 255], dim: [178, 174, 196, 255], track: [60, 56, 80, 255], arc: [0, 225, 243, 255],
+        glow: 0.6, stripe: false,
+        bar: { low: [0, 225, 243], mid: [0, 225, 243], high: [245, 30, 55], midAt: 'shift' },
+        rev: { from: [245, 30, 55], to: [245, 30, 55] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [214, 80, 140, 255], head: [246, 246, 248, 255],
+        ink: [4, 4, 8, 255], soft: [222, 218, 232, 255], label: [246, 246, 248, 255], muted: [178, 174, 196, 255],
+        times: [222, 218, 232, 255], hot: [255, 50, 60, 255], red8: [245, 30, 55, 255], cool: [0, 235, 248, 255],
+        icon: [246, 246, 248, 255], numWhite: [246, 246, 248, 255], amber: [255, 176, 40, 255], green: [90, 235, 110, 255],
+        accent: [0, 235, 248, 255], steel: [214, 211, 224, 255],
+    },
     // Ghost Sector (Cluster Themes Pro, layout ghostsector.json, tools/gen_ghostsector.py): the owner's race engineer mockup,
     // white numbers, cyan readings, violet and blue light.
     ghostsector: {

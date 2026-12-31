@@ -5702,7 +5702,7 @@ precision mediump float;
 #endif
 varying vec2 v_uv;
 uniform vec2 u_size;
-uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 1 for Tokyo Driftline's greener cyan
 uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
 uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
 uniform vec4 u_lt;
@@ -5722,10 +5722,13 @@ void main() {
         vec2 q = abs(vec2(x, p.y)) - vec2(u_lt.w, u_lt2.x) + u_lt2.z;
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_lt2.z;
         vec3 k = all8 ? vec3(1.0, 0.10, 0.14) : vec3(0.05, 0.80, 1.0), g = all8 ? vec3(1.0, 0.02, 0.08) : vec3(0.0, 0.38, 1.0);
+        float td = all8 ? 0.0 : u_org.w;
+        k = mix(k, vec3(0.0, 0.94, 1.0), td);
+        g = mix(g, vec3(0.0, 0.62, 0.78), td);
         over(c, a, g, 0.55 * exp(-max(d, 0.0) / 4.0));
-        k = mix(k, vec3(1.0), (all8 ? 0.45 : 0.95) * exp(-(x * x + p.y * p.y) / 42.0));
+        k = mix(k, vec3(1.0), (all8 ? 0.45 : 0.95) * exp(-(x * x + p.y * p.y) / (42.0 + 34.0 * td)));
         over(c, a, k, clamp(0.5 - d, 0.0, 1.0));
-        over(c, a, all8 ? vec3(1.0, 0.60, 0.60) : vec3(0.72, 0.97, 1.0), clamp(1.3 - abs(d + 1.2), 0.0, 1.0) * 0.8);
+        over(c, a, all8 ? vec3(1.0, 0.60, 0.60) : vec3(0.72 + 0.16 * td, 0.97, 1.0), clamp(1.3 - abs(d + 1.2), 0.0, 1.0) * (0.8 + 0.2 * td));
     }
     if (u_org.z > 0.5) c *= 0.82;
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
@@ -5742,7 +5745,7 @@ precision mediump float;
 #endif
 varying vec2 v_uv;
 uniform vec2 u_size;
-uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 1 for Tokyo Driftline's greener cyan
 uniform vec4 u_r0;
 uniform vec4 u_v0;
 uniform vec4 u_r1;
@@ -5778,14 +5781,93 @@ void main() {
         if (d > 11.0) continue;
         bool red = v.y > 1.5;
         vec3 k = red ? vec3(1.0, 0.13, 0.16) : vec3(0.08, 0.86, 1.0);
-        over(c, a, red ? vec3(1.0, 0.03, 0.06) : vec3(0.0, 0.34, 1.0), exp(-max(d, 0.0) / 4.0) * 0.45);
+        float td = red ? 0.0 : u_org.w;
+        k = mix(k, vec3(0.0, 0.93, 0.98), td);
+        over(c, a, red ? vec3(1.0, 0.03, 0.06) : mix(vec3(0.0, 0.34, 1.0), vec3(0.0, 0.60, 0.72), td), exp(-max(d, 0.0) / 4.0) * 0.45);
         over(c, a, k, clamp(0.5 - d, 0.0, 1.0));
         float shine = clamp(1.6 - abs(y - hi + 3.0), 0.0, 1.0) * clamp((0.5 * r.w - 3.0 - abs(x - 0.5 * r.w)) / 3.0, 0.0, 1.0);
-        over(c, a, vec3(0.93, 1.0, 1.0), shine * step(0.99, part) * 0.85);
+        // (Tokyo Driftline's: a white line round the piece, a pale heart)
+        over(c, a, vec3(0.80, 1.0, 1.0), td * clamp((-d - 1.5) / 2.0, 0.0, 1.0) * 0.55);
+        over(c, a, vec3(0.86, 1.0, 1.0), td * clamp(1.2 - abs(d + 0.8), 0.0, 1.0) * 0.85);
+        over(c, a, vec3(0.93, 1.0, 1.0), shine * step(0.99, part) * 0.85 * (1.0 - td));
     }
     if (u_org.z > 0.5) c *= 0.82;
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }
 `;
+const TDTACH = `// The Tokyo Driftline theme's tach (GLSL ES 1.00), tools/gen_driftline.py: nine leaning blocks climbing to the right over the
+// plate's unlit ones, one a thousand rpm. Block k lights as the revs reach k thousand: cyan, 7 and 8 red; a white marker over their
+// top edge stands at the revs. At the shift point everything lit flashes red. The numbers (u_mask) stay the plate's.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // the marker on the top edge x, y, how far it reaches down (px; 0 none), the revs / 9000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform sampler2D u_mask;
 
-module.exports = { gstach: GSTACH, gslights: GSLIGHTS, gsbars: GSBARS, pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+// px outside the side from s to t (the block on its right hand)
+float side(vec2 p, vec2 s, vec2 t) { vec2 e = t - s, q = p - s; return (e.y * q.x - e.x * q.y) / length(e); }
+
+// block i (BLOCKS in tools/gen_driftline_pics.py): bottom left, top left; top right, bottom right
+void block(float i, out vec4 l, out vec4 r) {
+    if (i < 0.5) { l = vec4(379.0, 302.5, 414.0, 243.0); r = vec4(504.0, 237.5, 473.5, 296.0); }
+    else if (i < 1.5) { l = vec4(478.5, 295.5, 515.0, 230.0); r = vec4(600.0, 225.0, 566.0, 289.5); }
+    else if (i < 2.5) { l = vec4(572.5, 289.5, 611.0, 217.0); r = vec4(703.0, 211.5, 665.0, 283.5); }
+    else if (i < 3.5) { l = vec4(673.0, 283.5, 714.0, 204.0); r = vec4(814.5, 198.5, 775.0, 277.0); }
+    else if (i < 4.5) { l = vec4(783.0, 277.0, 825.0, 194.0); r = vec4(940.5, 188.0, 899.0, 269.0); }
+    else if (i < 5.5) { l = vec4(907.0, 268.5, 950.0, 186.0); r = vec4(1041.0, 180.0, 998.5, 261.5); }
+    else if (i < 6.5) { l = vec4(1006.0, 261.5, 1050.0, 177.5); r = vec4(1144.5, 171.0, 1100.0, 253.0); }
+    else if (i < 7.5) { l = vec4(1108.0, 252.0, 1153.5, 167.5); r = vec4(1251.0, 161.0, 1206.0, 243.0); }
+    else { l = vec4(1213.0, 242.5, 1261.0, 159.0); r = vec4(1360.0, 153.5, 1314.5, 233.5); }
+}
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0, v = u_rev.w * 9.0;
+    // the blocks near this point: along the middle line, less the lean
+    float x = p.x - 0.52 * (270.0 - 0.082 * (p.x - 430.0) - p.y), near = floor((x - 396.0) / 104.0 + 0.5);
+    for (int j = 0; j < 3; j++) {
+        float i = near - 1.0 + float(j);
+        if (i < 0.0 || i > 8.0) continue;
+        float lit = v < 0.004 ? 0.0 : i < 0.5 ? 1.0 : smoothstep(-0.03, 0.05, v - i);
+        if (lit < 0.01) continue;
+        vec4 l, r;
+        block(i, l, r);
+        float eb = side(p, r.zw, l.xy), el = side(p, l.xy, l.zw), et = side(p, l.zw, r.xy), er = side(p, r.xy, r.zw);
+        float d = max(max(eb, el), max(et, er));
+        if (d > 16.0) continue;
+        bool red = u_shift.y > 0.5 || i > 6.5;
+        float high = l.y - l.w, foot = clamp(-eb / high, 0.0, 1.0), top = clamp(-et / high, 0.0, 1.0);
+        // the glow, not over the next block's lean
+        over(c, a, red ? vec3(1.0, 0.03, 0.10) : vec3(0.0, 0.62, 0.78), lit * 0.62 * exp(-max(d, 0.0) / 5.0) * step(0.0, d) * (max(el, er) > 1.0 ? 0.45 : 1.0));
+        float s = max(exp(-pow(foot / 0.15, 1.3)), 0.8 * exp(-pow(top / 0.09, 1.2)));
+        vec3 k = red ? mix(vec3(0.68, 0.045, 0.115), vec3(0.97, 0.12, 0.21), s) : mix(vec3(0.0, 0.30, 0.405), vec3(0.0, 0.88, 0.95), s);
+        k *= 0.92 + 0.16 * clamp(abs(fract(p.y / 3.0) - 0.5) * 3.0 - 0.3, 0.0, 1.0);
+        // the lines round it: white at the foot and over the top, cyan up the left side
+        float along = clamp((p.x - l.z) / (r.x - l.z), 0.0, 1.0);
+        vec3 hot = red ? vec3(1.0, 0.86, 0.88) : vec3(0.86, 0.98, 1.0), rim = red ? vec3(1.0, 0.27, 0.38) : vec3(0.0, 0.97, 1.0);
+        k = mix(k, mix(rim, hot, smoothstep(0.70, 0.95, 1.0 - top)), clamp(1.8 - abs(el + 1.3), 0.0, 1.0));
+        k = mix(k, mix(hot, rim, 0.6 * smoothstep(0.6, 1.0, along)), clamp(1.8 - abs(et + 1.3), 0.0, 1.0));
+        k = mix(k, hot, clamp(1.7 - abs(eb + 1.2), 0.0, 1.0));
+        over(c, a, min(k, vec3(1.0)), lit * clamp(0.5 - d, 0.0, 1.0));
+    }
+    if (u_rev.z > 0.5) {
+        float y = p.y - u_rev.y, m = max(abs(p.x - u_rev.x + 0.14 * y) - 2.9, max(-13.0 - y, y - u_rev.z));
+        over(c, a, vec3(0.0, 0.02, 0.05), 0.55 * exp(-max(m, 0.0) / 2.2));
+        over(c, a, vec3(0.98, 0.98, 1.0), clamp(0.5 - m, 0.0, 1.0));
+    }
+    a *= 1.0 - texture2D(u_mask, v_uv).r;
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { tdtach: TDTACH, gstach: GSTACH, gslights: GSLIGHTS, gsbars: GSBARS, pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };
