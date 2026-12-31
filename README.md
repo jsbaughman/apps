@@ -6,7 +6,7 @@
 
 ## Cluster Works: [cluster-works.com](https://cluster-works.com)
 
-**[cluster-works.com](https://cluster-works.com)** is the home of the cluster themes: every theme with its picture, videos filmed in the car, what's new in each update, and the place to buy Cluster Themes Pro ($50, licensed to your car). Twenty-eight themes so far, all live with your real revs, speed, gear, temperatures, boost and tyre pressures. A few of them:
+**[cluster-works.com](https://cluster-works.com)** is the home of the cluster themes: every theme with its picture, videos filmed in the car, what's new in each update, and the place to buy Cluster Themes Pro ($50, licensed to your car). Twenty-four themes so far, all live with your real revs, speed, gear, temperatures, boost and tyre pressures. A few of them:
 
 <table>
   <tr>
@@ -23,29 +23,17 @@
   </tr>
 </table>
 
-<p align="center"><a href="https://cluster-works.com/#themes"><b>See all thirty themes at cluster-works.com</b></a> · <a href="https://cluster-works.com/updates.html">Theme updates</a> · <a href="https://cluster-works.com/#pro">Get Pro</a></p>
+<p align="center"><a href="https://cluster-works.com/#themes"><b>See all the themes at cluster-works.com</b></a> · <a href="https://cluster-works.com/updates.html">Theme updates</a> · <a href="https://cluster-works.com/#pro">Get Pro</a></p>
 
 ## Cluster Themes Pro (paid)
 
-Twenty-eight themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Midnight Pit Crew, Vipera, Pioggia, Sakura, Zaffiro, Fiamma, Gemelli, Angled, Angolo, Arco Garage, Cerchio, Arco Map, Arco, Cinque, Rettilineo, Rotondo, Corsa, Polare, Cromo, Cromo Holiday, Pista, Aero, Hexa, Giallo, Viaggio, Notte, Apex and Veloce. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex and Veloce were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
-
-### Polare
-
-Blue on the left, red on the right: a tach with a live rev band and a speed sweep round its ring, the speed and a big gear in the middle, and seven gauges round it (oil pressure, oil temperature, coolant, intake air, fuel, boost, outside temperature). At the shift point the band and the gear turn red and the chevron lights flare.
-
-<p align="center"><img src="docs/images/cluster-polare.png" width="900" alt="Polare"></p>
+Twenty-four themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Midnight Pit Crew, Vipera, Pioggia, Sakura, Zaffiro, Fiamma, Gemelli, Angled, Angolo, Arco Garage, Arco Map, Arco, Cinque, Rettilineo, Rotondo, Corsa, Cromo, Pista, Aero, Hexa, Viaggio, Notte, Apex and Veloce. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex and Veloce were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
 
 ### Cromo
 
 Five dials in polished dark chrome: a yellow needle over a rev band that lights to the revs and flashes at the shift point, the speed in a chrome-framed window, the tyres' pressures and temperatures round the car, fuel and range, coolant, oil and boost bars that turn red when hot, and a live G-force meter.
 
 <p align="center"><img src="docs/images/cluster-cromo.png" width="900" alt="Cromo"></p>
-
-### Cromo Holiday
-
-Cromo for the season: a snowy village at night behind the tach with Santa waving over the speed window, snow on every dial, holly, presents at its foot, a sleigh for the car and a candy-cane needle. Cromo itself is unchanged.
-
-<p align="center"><img src="docs/images/cluster-cromo-holiday.png" width="900" alt="Cromo Holiday"></p>
 
 ### Aero
 
@@ -58,12 +46,6 @@ A British hypercar style: a silver rev rail across the top of deep navy, with or
 A wide glass rev arc over a floor of raised hex tiles lit cyan, with readouts in angled glass panels on both sides.
 
 <p align="center"><img src="docs/images/cluster-hexa.png" width="900" alt="Hexa"></p>
-
-### Giallo
-
-A hooded rev counter with a yellow face, lit through like the classic yellow dials, between two round pods.
-
-<p align="center"><img src="docs/images/cluster-giallo.png" width="900" alt="Giallo"></p>
 
 ### Viaggio
 

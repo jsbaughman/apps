@@ -119,20 +119,6 @@ const THEMES = {
         hot: [235, 42, 40, 255], cool: [70, 150, 255, 255], num: [214, 218, 226, 255], numRed: [235, 52, 48, 255],
         sub: [240, 241, 244, 255], shade: [0, 0, 0, 200],
     },
-    // Giallo (layout giallo.json, tools/gen_giallo.py): a hooded rev counter (its face yellow, red, silver or gunmetal) between
-    // two round pods; white type, gold accents. The numbers per face: ink (dark) or white, the redline's red or ink.
-    giallo: {
-        name: 'Giallo',
-        fg: [240, 240, 244, 255], dim: [200, 200, 206, 255], track: [38, 38, 42, 255], arc: [240, 240, 244, 255],
-        glow: 0.85, stripe: false,
-        bar: { low: [255, 188, 22], mid: [255, 188, 22], high: [230, 34, 28], midAt: 'shift' },
-        rev: { from: [230, 34, 28], to: [230, 34, 28] },
-        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [255, 188, 22, 255], head: [236, 236, 240, 255],
-        ink: [22, 18, 10, 255], accent: [255, 188, 22, 255], well: [0, 0, 0, 255], faint: [150, 150, 156, 255],
-        hot: [230, 34, 28, 255], cool: [255, 188, 22, 255],
-        gold: [255, 228, 130, 255], goldDeep: [240, 164, 12, 255],
-        numRed: [150, 20, 14, 255], numRedB: [215, 26, 18, 255], numWhite: [240, 240, 244, 255],
-    },
     // Viaggio (layout viaggio.json, tools/gen_viaggio.py): Waze's map over the whole panel, a small rev counter in a glass
     // housing (its face white, yellow, silver, red or black: "viaggioFace"), a glass gauge bar, the next turn's card.
     viaggio: {
@@ -159,19 +145,6 @@ const THEMES = {
         soft: [244, 246, 250, 255], label: [244, 246, 250, 255], muted: [244, 246, 250, 255], times: [244, 246, 250, 255],   // all type white (Dec 6 2026)
         hot: [240, 24, 34, 255], red8: [255, 86, 72, 255], cool: [200, 206, 218, 255], icon: [240, 244, 250, 255],
         numWhite: [244, 246, 250, 255],
-    },
-    // Polare (Cluster Themes Pro, layout polare.json, tools/gen_polare.py): the owner's artwork as the plate, blue on the
-    // left and red on the right, white type.
-    polare: {
-        name: 'Polare',
-        fg: [245, 248, 252, 255], dim: [150, 200, 255, 255], track: [26, 29, 35, 255], arc: [70, 215, 255, 255],
-        glow: 0.85, stripe: false,
-        bar: { low: [70, 215, 255], mid: [70, 215, 255], high: [240, 30, 24], midAt: 'shift' },
-        rev: { from: [240, 30, 24], to: [240, 30, 24] },
-        bg: [0, 0, 0, 255], panel: [3, 4, 7, 255], line: [150, 160, 176, 255], head: [245, 248, 252, 255],
-        soft: [245, 248, 252, 255], label: [245, 248, 252, 255], muted: [150, 200, 255, 255], times: [245, 248, 252, 255],
-        hot: [255, 48, 40, 255], red8: [255, 48, 40, 255], cool: [200, 206, 218, 255], icon: [245, 248, 252, 255],
-        numWhite: [245, 248, 252, 255],
     },
     // Corsa (Cluster Themes Pro, layout corsa.json, tools/gen_corsa.py): the owner's artwork as the plate, an arched blue
     // rev band with a red zone, a big red-ringed gear, white type.

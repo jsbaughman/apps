@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-31', app: 'pro', version: '1.47.0', kind: 'removed', image: false,
+    themes: ['Cerchio', 'Cromo Holiday', 'Giallo', 'Polare'],
+    title: 'Cerchio, Cromo Holiday, Giallo and Polare are out of Pro for now',
+    text: 'These four themes have been taken out of the Themes list for now, to make room for new ones. If one was your theme, or a drive mode\'s, the cluster shows Pista after the update: pick another in the Themes tab. Cromo itself stays.',
+  },
+  {
     date: '2026-12-31', app: 'pro', version: '1.46.0', kind: 'new',
     themes: ['Midnight Pit Crew'],
     title: 'New theme: Midnight Pit Crew',
