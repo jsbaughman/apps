@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-30', app: 'pro', version: '1.45.2', kind: 'look',
+    themes: ['Vipera'],
+    title: 'Vipera: smaller speed number',
+    text: 'The speed number is 20% smaller, and the mph beside it is back to its earlier size.',
+  },
+  {
     date: '2026-12-30', app: 'pro', version: '1.45.1', kind: 'look',
     themes: ['Vipera'],
     title: 'Vipera: white gauge labels and a straighter needle',
