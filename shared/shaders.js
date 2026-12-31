@@ -5956,7 +5956,10 @@ void main() {
 `;
 const PCTACH = `// The Midnight Pit Crew theme's needle (GLSL ES 1.00), tools/gen_pitcrew.py over the owner's round tach (the plate,
 // tools/gen_pitcrew_pics.py): an orange blade from the hub, wide at its foot, a point at the ticks, its left half lighter, an orange
-// glow round it; over the hub's dark face it fades out. At the shift point the orange ring flashes red and the needle with it.
+// glow round it; over the hub's dark face it fades out. Behind it a sweep of orange light from where it began to move, nothing there
+// and strongest at the needle, brighter toward the rim (hud.js _needleTrail times it: gone a while after the revs hold); the last
+// one fades by itself when the needle turns round. It stays off the numbers, ticks and gear box (u_mask, R8, this layer's box).
+// At the shift point the orange ring flashes red, the needle and the sweep with it.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -5968,15 +5971,36 @@ uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
 uniform vec4 u_hub;      // the needle's pivot x, y (panel px), 0, 0
 uniform vec4 u_ring;     // the ring's middle x, y, radius, half the dark gap at its foot (degrees from straight down)
 uniform vec4 u_rev;      // 0, 0, the needle's length, its direction (degrees, 0 straight up, + clockwise)
+uniform vec4 u_trail;    // the sweep: where it starts (degrees), its strength 0..1; the one before it (it ends where this starts)
 uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform sampler2D u_mask;
 
 void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+// how far from its start (0) to its end (1) a direction is in a sweep, 0 outside it
+float along(float ph, float from, float to) {
+    float w = to - from;
+    if (abs(w) < 0.4) return 0.0;
+    float t = (ph - from) / w;
+    return t > 0.0 && t < 1.0 ? t : 0.0;
+}
 
 void main() {
     vec2 p = v_uv * u_size + u_org.xy;
     vec3 c = vec3(0.0);
     float a = 0.0;
     bool flash = u_shift.y > 0.5;
+    if (u_trail.y + u_trail.w > 0.01) {
+        vec2 h = p - u_hub.xy;
+        float r = length(h), rim = u_ring.z - 5.0 - length(p - u_ring.xy);
+        if (r > 34.0 && rim > 0.0) {
+            float ph = degrees(atan(h.x, -h.y));
+            float t = along(ph, u_trail.x, u_rev.w), o = along(ph, u_trail.z, u_trail.x);
+            float v = max(pow(t, 1.5) * u_trail.y, pow(o, 1.5) * u_trail.w);
+            float f = clamp((r - 34.0) / 215.0, 0.0, 1.0);
+            v *= (0.12 + 0.76 * f * f) * clamp(rim / 3.0, 0.0, 1.0) * (1.0 - texture2D(u_mask, v_uv).r);
+            over(c, a, flash ? vec3(1.0, 0.06, 0.02) : mix(vec3(1.0, 0.24, 0.0), vec3(1.0, 0.50, 0.03), max(t, o)), v);
+        }
+    }
     if (flash) {
         vec2 r = p - u_ring.xy;
         float d = length(r) - u_ring.z, on = step(u_ring.w, degrees(acos(clamp(r.y / max(length(r), 1.0), -1.0, 1.0))));

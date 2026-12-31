@@ -19,7 +19,7 @@ window.UPDATES = [
     date: '2026-12-31', app: 'pro', version: '1.46.0', kind: 'new',
     themes: ['Midnight Pit Crew'],
     title: 'New theme: Midnight Pit Crew',
-    text: 'A workshop at night with a mechanic and a parked saloon, beside a round tach with a glowing orange needle. The speed limit sign above the speed has a dark face, and the footer shows boost and oil temperature, which the <b>BC button</b> swaps for water temperature and oil pressure. The heated steering wheel symbol and AUTO H are in the footer too.',
+    text: 'A workshop at night with a mechanic and a parked saloon, beside a round tach with a glowing orange needle. A sweep of light follows the needle and fades when the revs hold. The speed limit sign above the speed has a dark face, and the footer shows boost and oil temperature, which the <b>BC button</b> swaps for water temperature and oil pressure. The heated steering wheel symbol and AUTO H are in the footer too.',
   },
   {
     date: '2026-12-30', app: 'pro', version: '1.45.2', kind: 'look',

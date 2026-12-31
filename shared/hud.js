@@ -184,7 +184,8 @@
  *             nothing else is redrawn for it
  *   pctach    effect layer; Midnight Pit Crew's orange needle, its ring flashing red at the shift point (shaders.js pctach,
  *             tools/gen_pitcrew.py): "hub" [x, y] its pivot, "knots" [thousand, degrees, length], "ring" [x, y, radius, the gap at its
- *             foot in degrees each way]
+ *             foot in degrees each way], "mask" (R8, this layer's box): what the sweep of light behind the needle leaves out
+ *             (_needleTrail: from where the needle began to move, faded out once the revs hold)
  *   pclights  effect layer; its nine leaning shift lights (shaders.js pclights): "lights" as anlights'
  *   pcbars    effect layer; its rows of eight leaning pieces (shaders.js pcbars): "bars" and "alt" as skbars'
  *   vntach    effect layer; Vipera's needle with its neon trail over the arched band (shaders.js vntach, tools/gen_vipera.py): "knots"
@@ -575,6 +576,8 @@ const GIALLO_FACES = {
     dark: { face: [0.25, 0.27, 0.31], zone: [0.62, 0.12, 0.08], needle: [0.92, 0.12, 0.08] },
 };     // ms: Hexa's peak mark stays this long after a pull before it fades
 const FLAME_MS = [450, 700];       // Corsa's exhaust flames (coflame): an upshift's burst, a downshift's pops (ms)
+// Midnight Pit Crew's sweep behind the needle (_needleTrail): degrees (31 a thousand rpm) and ms
+const TRAIL_STILL = 2.2, TRAIL_TURN = 4, TRAIL_HOLD = 2500, TRAIL_FADE = 1200, TRAIL_RISE = 150, TRAIL_DROP = 450;
 // Pioggia's driver (pgface), as the owner's animation file times him: a double blink every BLINK_MS, how shut his eyes are at
 // each part of it (linear between), and the passing light, LAMP_MS from one side to the other and back, its strength at each
 const BLINK_MS = 5500, BLINK = [[0, 0], [0.43, 0], [0.437, 1], [0.451, 1], [0.46, 0], [0.467, 1], [0.473, 1], [0.48, 0], [1, 0]];
@@ -3459,7 +3462,10 @@ class HudApp {
             c.uniform(ref, 'u_hub', [w.hub[0], w.hub[1], 0, 0]);
             c.uniform(ref, 'u_ring', w.ring);
             c.uniform(ref, 'u_rev', [0, 0, w.knots[0][2], w.knots[0][1]]);
+            c.uniform(ref, 'u_trail', [0, 0, 0, 0]);
             c.uniform(ref, 'u_shift', [0, 0]);
+            const m = this._maskAsset(w.mask, x.ci);
+            if (m) c.bind(ref, 'u_mask', m.ref);
         } else if (w.type === 'fitach') {
             // Fiamma's needle: "mask" the numbers' cover, "centre" [x, y, scale], "knots", "start", "box"; the revs: _tachUniform
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -4323,9 +4329,36 @@ class HudApp {
             }
             const u = this._tachUniform(x);
             if (!u) return;
+            if (x.w.type === 'pctach') this._needleTrail(x, u[1][3], now);
             const k = x.w.type === 'hdash' || x.w.type === 'sktach' || x.w.type === 'pgtach' || x.w.type === 'vntach' ? u[1].join(',') : u[1][3];
             if (k !== x.lastTach) { x.lastTach = k; x.c.uniform(x.ref, u[0], u[1]); }
         });
+    }
+
+    /**
+     * Midnight Pit Crew's sweep of light behind the needle (pctach u_trail), every frame, for the needle's direction `ang`
+     * (degrees): it starts where the needle began to move and reaches to the needle. When the needle turns round (by TRAIL_TURN,
+     * or a fifth of a long sweep up to 16: after a shift it swings 9 to 13 past the mark and settles back) a new one starts at
+     * the turning point and the old one fades in TRAIL_DROP ms. Once the needle has stayed within TRAIL_STILL degrees for
+     * TRAIL_HOLD ms it fades out in TRAIL_FADE ms, and the next move starts from there.
+     */
+    _needleTrail(x, ang, now) {
+        const T = x.trail || (x.trail = { from: ang, amp: 0, old: ang, oldAmp: 0, peak: ang, dir: 0, ref: ang, refAt: now, still: true, t: now });
+        const dt = Math.min(200, Math.max(0, now - T.t));
+        T.t = now;
+        const start = (at) => { T.old = T.from; T.oldAmp = T.amp; T.from = at; T.amp = 0; };
+        if (Math.abs(ang - T.ref) > TRAIL_STILL) {
+            if (T.still) { start(T.ref); T.dir = ang > T.ref ? 1 : -1; T.peak = ang; }
+            T.still = false; T.ref = ang; T.refAt = now;
+        } else if (now - T.refAt >= TRAIL_HOLD) T.still = true;
+        if (!T.still) {
+            if ((ang - T.peak) * T.dir >= 0) T.peak = ang;
+            else if (Math.abs(ang - T.peak) > Math.max(TRAIL_TURN, Math.min(16, Math.abs(T.peak - T.from) * 0.2))) { start(T.peak); T.dir = -T.dir; T.peak = ang; }
+        }
+        T.amp = T.still ? Math.max(0, T.amp - dt / TRAIL_FADE) : Math.min(1, T.amp + dt / TRAIL_RISE);
+        T.oldAmp = Math.max(0, T.oldAmp - dt / TRAIL_DROP);
+        const q = (v) => Math.round(v * 40) / 40, v = [T.from, q(T.amp), T.old, q(T.oldAmp)], k = v[1] || v[3] ? v.join(',') : 'none';
+        if (k !== x.lastTrail) { x.lastTrail = k; x.c.uniform(x.ref, 'u_trail', v); }
     }
 
     /**

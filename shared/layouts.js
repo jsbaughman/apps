@@ -62,7 +62,7 @@ const TYPES = {
     pglights: ['lights'],
     pgbars: ['bars'],
     pgface: ['mask', 'eyes'],
-    pctach: ['hub', 'ring', 'knots'],
+    pctach: ['hub', 'ring', 'knots', 'mask'],
     pclights: ['lights'],
     pcbars: ['bars'],
     vntach: ['mask', 'depth', 'knots', 'trail'],
