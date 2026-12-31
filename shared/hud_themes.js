@@ -242,6 +242,20 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 110, 255],
     },
+    // Midnight Pit Crew (Cluster Themes Pro, layout pitcrew.json, tools/gen_pitcrew.py): the owner's workshop mockup, silver
+    // numbers, amber gear and lights, cyan gauges.
+    pitcrew: {
+        name: 'Midnight Pit Crew',
+        fg: [238, 232, 232, 255], dim: [176, 172, 172, 255], track: [44, 44, 46, 255], arc: [255, 158, 13, 255],
+        glow: 0.6, stripe: false,
+        bar: { low: [255, 158, 13], mid: [255, 158, 13], high: [255, 24, 14], midAt: 'shift' },
+        rev: { from: [255, 24, 14], to: [255, 24, 14] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [255, 140, 10, 255], head: [238, 232, 232, 255],
+        ink: [4, 4, 5, 255], soft: [205, 198, 198, 255], label: [238, 232, 232, 255], muted: [176, 172, 172, 255],
+        times: [205, 198, 198, 255], hot: [255, 50, 36, 255], red8: [255, 24, 14, 255], cool: [28, 222, 244, 255],
+        icon: [238, 232, 232, 255], numWhite: [238, 232, 232, 255], amber: [255, 166, 14, 255], green: [90, 235, 100, 255],
+        accent: [28, 222, 244, 255], steel: [204, 196, 196, 255],
+    },
     // Vipera (Cluster Themes Pro, layout vipera.json, tools/gen_vipera.py): the owner's lime and purple night city mockup,
     // white italic numbers.
     vipera: {

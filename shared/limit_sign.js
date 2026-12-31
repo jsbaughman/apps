@@ -105,13 +105,16 @@ function stamp(out, W, H, s, font, x, y, w, h, c) {
 
 const WHITE = [255, 255, 255, 255], BLACK = [12, 12, 12, 255], RED = [214, 20, 28, 255];
 const SHADE = [0, 0, 0, 150];
+const DARK = [17, 18, 21, 255], LIGHT = [240, 238, 238, 255], EDGE = [92, 92, 96, 255];     // the dark sign's face, lettering, rim
 
 /**
  * The sign, w x h RGBA (transparent round it). cur null: all clear. fonts (hud/fonts names): { num, word } for the US sign,
  * { round, num3 } (three digits) for the round one.
+ * dark: a dark face with light lettering (and a thin grey rim) in place of the white one; the round sign keeps its red ring.
  * mph: the US "SPEED LIMIT" sign, a white upright rectangle with a black frame; km/h: the round European one.
  */
-function paintSign(w, h, cur, fonts) {
+function paintSign(w, h, cur, fonts, dark) {
+    const face = dark ? DARK : WHITE, letter = dark ? LIGHT : BLACK;
     const out = Buffer.alloc(w * h * 4, 0);
     if (!cur) return out;
     const fill = (sd, c) => {
@@ -130,24 +133,25 @@ function paintSign(w, h, cur, fonts) {
         const sw = Math.min(w - 6, Math.round((h - 6) * 0.8)), sh = Math.round(sw / 0.8);
         const cx = w / 2, cy = h / 2 - 1, hw = sw / 2, hh = sh / 2, r = sw * 0.09;
         fill((x, y) => sdRoundRect(x, y, cx + 1.5, cy + 2.5, hw, hh, r) - 1.5, SHADE);
-        fill((x, y) => sdRoundRect(x, y, cx, cy, hw, hh, r), WHITE);
+        if (dark) fill((x, y) => sdRoundRect(x, y, cx, cy, hw + 1, hh + 1, r + 1), EDGE);
+        fill((x, y) => sdRoundRect(x, y, cx, cy, hw, hh, r), face);
         const bw = Math.max(2, Math.round(sw * 0.035)), inset = Math.max(3, Math.round(sw * 0.05));
-        fill((x, y) => Math.abs(sdRoundRect(x, y, cx, cy, hw - inset, hh - inset, r * 0.7) + bw / 2) - bw / 2, BLACK);
+        fill((x, y) => Math.abs(sdRoundRect(x, y, cx, cy, hw - inset, hh - inset, r * 0.7) + bw / 2) - bw / 2, letter);
         const wordH = textRaster.loadFont(fonts.word).metrics.cellHeight;
         const top = Math.round(cy - hh + inset + bw + sh * 0.04), bx = Math.round(cx - hw), bw2 = Math.round(sw);
-        stamp(out, w, h, 'SPEED', fonts.word, bx, top, bw2, wordH, BLACK);
-        stamp(out, w, h, 'LIMIT', fonts.word, bx, top + Math.round(wordH * 0.92), bw2, wordH, BLACK);
+        stamp(out, w, h, 'SPEED', fonts.word, bx, top, bw2, wordH, letter);
+        stamp(out, w, h, 'LIMIT', fonts.word, bx, top + Math.round(wordH * 0.92), bw2, wordH, letter);
         const nTop = Math.round(top + wordH * 1.92 + (cy + hh - inset - bw - (top + wordH * 1.92) - numH) / 2);
-        stamp(out, w, h, s, fonts.num, bx, nTop, bw2, numH, BLACK);
+        stamp(out, w, h, s, fonts.num, bx, nTop, bw2, numH, letter);
     } else {
         // round: white disc, red ring (about a tenth of the diameter), the number in black
         const R = Math.min(w, h) / 2 - 3, cx = w / 2, cy = h / 2, ring = R * 0.19;
         fill((x, y) => Math.hypot(x - cx - 1.5, y - cy - 2.5) - R - 1.5, SHADE);
         fill((x, y) => Math.hypot(x - cx, y - cy) - R, RED);
-        fill((x, y) => Math.hypot(x - cx, y - cy) - (R - ring), WHITE);
+        fill((x, y) => Math.hypot(x - cx, y - cy) - (R - ring), face);
         const font = s.length > 2 ? fonts.num3 || fonts.round || fonts.num : fonts.round || fonts.num;
         const fh = textRaster.loadFont(font).metrics.cellHeight;
-        stamp(out, w, h, s, font, 0, Math.round(cy - fh / 2), w, fh, BLACK);
+        stamp(out, w, h, s, font, 0, Math.round(cy - fh / 2), w, fh, letter);
     }
     return out;
 }
