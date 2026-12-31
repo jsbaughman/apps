@@ -5619,5 +5619,173 @@ void main() {
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }
 `;
+const GSTACH = `// The Ghost Sector theme's tach (GLSL ES 1.00), tools/gen_ghostsector.py: nine leaning blocks over the plate's unlit ones, one a
+// thousand rpm. Block k fills from its foot as the revs go from k to k + 1 thousand: the one filling is blue and cyan with a white
+// slanting top, those behind it violet, 7 and 8 red. At the shift point everything lit flashes red.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // 0, 0, 0, the revs / 9000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
 
-module.exports = { pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+// block i (BLOCKS in tools/gen_ghostsector_pics.py): g its foot's left x, width, height, lean (px right per px up); h the cut
+// corner (x on the top edge; x, y on the left side), its rows of light
+void block(float i, out vec4 g, out vec4 h) {
+    if (i < 0.5) { g = vec4(411.0, 88.0, 53.0, 0.4057); h = vec4(444.0, 430.5, 222.5, 4.0); }
+    else if (i < 1.5) { g = vec4(515.0, 84.0, 74.0, 0.3649); h = vec4(550.5, 542.0, 199.0, 5.0); }
+    else if (i < 2.5) { g = vec4(616.0, 83.5, 92.0, 0.3261); h = vec4(657.0, 647.0, 182.0, 5.0); }
+    else if (i < 3.5) { g = vec4(716.0, 84.5, 110.0, 0.2636); h = vec4(758.0, 749.0, 163.0, 6.0); }
+    else if (i < 4.5) { g = vec4(817.0, 83.0, 131.6, 0.2508); h = vec4(856.0, 848.0, 141.0, 6.0); }
+    else if (i < 5.5) { g = vec4(920.0, 82.0, 91.0, 0.2143); h = vec4(955.0, 939.0, 187.0, 5.0); }
+    else if (i < 6.5) { g = vec4(1020.0, 82.6, 72.0, 0.1944); h = vec4(1048.3, 1033.0, 205.4, 4.0); }
+    else if (i < 7.5) { g = vec4(1121.0, 84.4, 47.4, 0.1814); h = vec4(1144.5, 1128.6, 231.4, 3.0); }
+    else { g = vec4(1221.8, 84.2, 31.0, 0.1935); h = vec4(1242.0, 1225.0, 246.5, 2.0); }
+}
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0, v = u_rev.w * 9.0, near = floor((p.x - 404.0) / 101.35);
+    for (int j = 0; j < 2; j++) {
+        float i = near - 1.0 + float(j);
+        if (i < 0.0 || i > 8.0) continue;
+        float f = clamp(v - i, 0.0, 1.0);
+        if (f < 0.01) continue;
+        vec4 g, h;
+        block(i, g, h);
+        float y = 266.0 - p.y, x = p.x - g.x - g.w * y;                // px up from the foot; px from the left side
+        float lead = 1.0 - smoothstep(0.0, 0.25, v - i - 1.0);
+        float top = f * g.z + lead * f * 9.0 * smoothstep(0.25, 1.0, x / g.y);
+        vec2 s = vec2(266.0 - h.z, 0.0), t = vec2(g.z, h.x - h.y), q = vec2(y, p.x - h.y) - s, e = t - s;
+        float cut = (e.y * q.x - e.x * q.y) / length(e);                 // over the cut corner's edge
+        float d = max(max(-x, x - g.y) * 0.96, max(max(-y, y - top), cut));
+        if (d > 16.0) continue;
+        bool red = u_shift.y > 0.5 || i > 6.5;
+        float up = clamp(y / g.z, 0.0, 1.0);
+        vec3 glow = red ? vec3(1.0, 0.04, 0.12) : mix(vec3(0.40, 0.08, 1.0), vec3(0.10, 0.36, 1.0), lead);
+        if (y > -1.0) over(c, a, glow, (0.42 + 0.25 * lead) * exp(-max(d, 0.0) / 5.0) * step(0.0, d));
+        float body = clamp(0.5 - d, 0.0, 1.0), row = fract(up * h.w), px = g.z / h.w;
+        float on = clamp((0.62 - row) * px + 0.5, 0.0, 1.0);
+        vec3 hi = red ? mix(vec3(1.0, 0.22, 0.30), vec3(0.86, 0.04, 0.14), up)
+            : mix(mix(vec3(0.46, 0.27, 1.0), vec3(0.27, 0.10, 0.95), min(up * 1.8, 1.0)), mix(vec3(0.34, 0.90, 1.0), vec3(0.22, 0.46, 1.0), up), lead);
+        vec3 lo = red ? vec3(0.42, 0.0, 0.07) : mix(vec3(0.12, 0.05, 0.52), vec3(0.12, 0.24, 0.98), lead);
+        vec3 k = mix(lo, hi, on);
+        float seam = clamp(1.0 - abs(row - 0.62) * px, 0.0, 1.0);
+        k += seam * (red ? vec3(0.3, 0.1, 0.12) : mix(vec3(0.22, 0.12, 0.05), vec3(0.18, 0.22, 0.02), lead));
+        // the sides and the foot
+        float side = min(x, g.y - x) * 0.96;
+        k = mix(k, red ? vec3(1.0, 0.45, 0.50) : mix(vec3(0.72, 0.30, 1.0), vec3(0.62, 0.84, 1.0), lead), clamp(2.0 - side, 0.0, 1.0) * 0.8);
+        k = mix(k, red ? vec3(1.0, 0.72, 0.74) : vec3(0.93, 0.86, 1.0), clamp(2.2 - y, 0.0, 1.0));
+        // the top of the light: a white line, a white wedge on the one filling
+        float edge = max(top - f * g.z, 0.0) + 2.6;
+        k = mix(k, red ? vec3(1.0, 0.85, 0.86) : vec3(1.0, 0.97, 1.0), clamp(edge + 0.5 - min(top - y, -cut + 0.4), 0.0, 1.0));
+        over(c, a, min(k, vec3(1.0)), body);
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+const GSLIGHTS = `// The Ghost Sector theme's shift lights (GLSL ES 1.00), tools/gen_ghostsector.py: eight leaning cyan lamps with a white heart over
+// the plate's unlit ones; they come on one by one from 3500 rpm to the shift point, and there all eight flash red. Panel px.
+// u_lt: the first lamp's middle x, y, the pitch, half width; u_lt2: half height, lean (px right per px up), corner radius.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_lt;
+uniform vec4 u_lt2;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy - u_lt.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    float rpm = clamp(u_rev.w, 0.0, 1.0) * 8000.0, sp = max(u_rev.x * 8000.0, 5200.0);
+    bool all8 = u_shift.y > 0.5 || rpm >= sp;
+    p.x += u_lt2.y * p.y;
+    float i = clamp(floor(p.x / u_lt.z + 0.5), 0.0, 7.0), x = p.x - i * u_lt.z;
+    if (all8 || (rpm > 40.0 && rpm >= 3500.0 + (sp - 3500.0) * i / 8.0)) {
+        vec2 q = abs(vec2(x, p.y)) - vec2(u_lt.w, u_lt2.x) + u_lt2.z;
+        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_lt2.z;
+        vec3 k = all8 ? vec3(1.0, 0.10, 0.14) : vec3(0.05, 0.80, 1.0), g = all8 ? vec3(1.0, 0.02, 0.08) : vec3(0.0, 0.38, 1.0);
+        over(c, a, g, 0.55 * exp(-max(d, 0.0) / 4.0));
+        k = mix(k, vec3(1.0), (all8 ? 0.45 : 0.95) * exp(-(x * x + p.y * p.y) / 42.0));
+        over(c, a, k, clamp(0.5 - d, 0.0, 1.0));
+        over(c, a, all8 ? vec3(1.0, 0.60, 0.60) : vec3(0.72, 0.97, 1.0), clamp(1.3 - abs(d + 1.2), 0.0, 1.0) * 0.8);
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+const GSBARS = `// The Ghost Sector theme's gauges (GLSL ES 1.00), tools/gen_ghostsector.py: up to five stacks of five leaning pieces over the
+// plate's unlit ones, filled from the foot to the reading. u_v: the reading 0..1 (below 0: nothing), its colour (0 cyan, 2 red); u_r
+// (panel px): the lowest piece's bottom left x, its bottom y, the pitch up, a piece's width; it is 0.67 of the pitch high and leans
+// 0.29 px right per px up. (A uniform for each stack, not arrays, and highp: see SKBARS.)
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_r0;
+uniform vec4 u_v0;
+uniform vec4 u_r1;
+uniform vec4 u_v1;
+uniform vec4 u_r2;
+uniform vec4 u_v2;
+uniform vec4 u_r3;
+uniform vec4 u_v3;
+uniform vec4 u_r4;
+uniform vec4 u_v4;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    for (int i = 0; i < 5; i++) {
+        vec4 r = u_r0, v = u_v0;
+        if (i == 1) { r = u_r1; v = u_v1; }
+        if (i == 2) { r = u_r2; v = u_v2; }
+        if (i == 3) { r = u_r3; v = u_v3; }
+        if (i == 4) { r = u_r4; v = u_v4; }
+        if (v.x < 0.004) continue;
+        float y = r.y - p.y, x = p.x - r.x - 0.29 * y;
+        if (x < -12.0 || x > r.w + 12.0) continue;
+        float hi = 0.67 * r.z, n = clamp(floor((y + 0.165 * r.z) / r.z), 0.0, 4.0), part = clamp(v.x * 5.0 - n, 0.0, 1.0);
+        if (part < 0.05) { n -= 1.0; part = 1.0; }                 // the glow of the one under it
+        if (n < 0.0 || v.x * 5.0 - n < 0.05) continue;
+        y -= n * r.z;
+        vec2 q = abs(vec2(x - 0.5 * r.w, y - 0.5 * hi)) - vec2(0.5 * r.w, 0.5 * hi) + 1.8;
+        float d = max(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 1.8, y - hi * part);
+        if (d > 11.0) continue;
+        bool red = v.y > 1.5;
+        vec3 k = red ? vec3(1.0, 0.13, 0.16) : vec3(0.08, 0.86, 1.0);
+        over(c, a, red ? vec3(1.0, 0.03, 0.06) : vec3(0.0, 0.34, 1.0), exp(-max(d, 0.0) / 4.0) * 0.45);
+        over(c, a, k, clamp(0.5 - d, 0.0, 1.0));
+        float shine = clamp(1.6 - abs(y - hi + 3.0), 0.0, 1.0) * clamp((0.5 * r.w - 3.0 - abs(x - 0.5 * r.w)) / 3.0, 0.0, 1.0);
+        over(c, a, vec3(0.93, 1.0, 1.0), shine * step(0.99, part) * 0.85);
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { gstach: GSTACH, gslights: GSLIGHTS, gsbars: GSBARS, pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };
