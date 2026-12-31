@@ -622,6 +622,20 @@ def build(app_id, language='en'):
         meta['optional'] = optional
     json.dump(meta, open(os.path.join(stage, 'meta.json'), 'w', encoding='utf-8', newline='\n'), indent=1)
 
+    if spec.get('slimCode'):
+        saved = 0
+        for r, _, fs in os.walk(os.path.join(src, 'javascript')):
+            for f in fs:
+                if f.endswith('.js'):
+                    p = os.path.join(r, f)
+                    with open(p, encoding='utf-8', newline='') as file:
+                        was = file.read()
+                    slim = slim_code(was)
+                    saved += len(was.encode('utf-8')) - len(slim.encode('utf-8'))
+                    with open(p, 'w', encoding='utf-8', newline='') as file:
+                        file.write(slim)
+        print('  code: %.2f MB of comments left out (slimCode)' % (saved / 1e6))
+
     # --- disk allowance ---
     # The car refuses an install whose package is too big for package.json maxDiskUsage ("update exceeds
     # 'maxDiskUsage'", the old version is kept). Cluster Themes Pro 1.13.0 hit it at 18.9 MB of source/ against
@@ -653,6 +667,38 @@ def build(app_id, language='en'):
         tf.add(src, arcname='package')
     print(f'{app_id} {ver}: {os.path.relpath(bundle, ROOT)} ({os.path.getsize(bundle) // 1024} KiB), '
           f'{len(uidesc["containers"])} screens, states {state_ids}')
+
+
+def slim_code(text):
+    """JavaScript text without the lines that hold only a comment (app.json "slimCode": disk room, Cluster Themes Pro).
+
+    Only whole lines go: `// ...` lines (a shader's inside its template string too, where they are comments as well) and
+    `/* ... */` blocks that start and end on lines of their own. Each leaves an empty line, so the line numbers in the car's
+    logs still match the repo. A file's first comment (what it is, whose code it is) stays."""
+    out, block, first, code = [], False, True, False
+    lines = text.split('\n')
+    for i, line in enumerate(lines):
+        t = line.strip()
+        if block:
+            if '*/' in t:
+                block = False
+                if not t.endswith('*/'):
+                    raise SystemExit('slimCode: code after a comment\'s end on line %d: %s' % (i + 1, t[:80]))
+            out.append(line if first and not code else '')
+            if not block:
+                first = False
+            continue
+        whole = t.startswith('/*') and ('*/' not in t or (t.endswith('*/') and t.count('*/') == 1))
+        if t.startswith('//') or whole:
+            block = whole and '*/' not in t
+            out.append(line if first and not code else '')
+            if whole and not block:
+                first = False
+            continue
+        if t and t not in ("'use strict';", '"use strict";'):
+            code = True
+        out.append(line)
+    return '\n'.join(out)
 
 
 def gz_header_free(path):

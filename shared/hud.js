@@ -182,6 +182,12 @@
  *             the closed eyes' red, green, blue, coverage over each other), "eyes" [x, y, w, h] their box, "face" (R8: where the
  *             light falls), "light" [middle x, y, radius x, y, px it goes each way] (both left out: no light, Vipera's); its own layer,
  *             nothing else is redrawn for it
+ *   pctach    effect layer; Midnight Pit Crew's orange needle, its ring flashing red at the shift point (shaders.js pctach,
+ *             tools/gen_pitcrew.py): "hub" [x, y] its pivot, "knots" [thousand, degrees, length], "ring" [x, y, radius, the gap at its
+ *             foot in degrees each way], "mask" (R8, this layer's box): what the sweep of light behind the needle leaves out
+ *             (_needleTrail: from where the needle began to move, faded out once the revs hold)
+ *   pclights  effect layer; its nine leaning shift lights (shaders.js pclights): "lights" as anlights'
+ *   pcbars    effect layer; its rows of eight leaning pieces (shaders.js pcbars): "bars" and "alt" as skbars'
  *   vntach    effect layer; Vipera's needle with its neon trail over the arched band (shaders.js vntach, tools/gen_vipera.py): "knots"
  *             the needle's line [foot x, y, top x, y] at 0 .. 8 thousand (panel px), "trail" [px it reaches over the face, the
  *             light the band keeps far behind the needle 0..1, px over which it sinks to that], "mask" the band's light (R8, this
@@ -549,7 +555,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, hdash: 1, gibase: 1, giface: 1, notach: 1, pitach: 1, crtach: 1, potach: 1, pobars: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1, pctach: 1, pclights: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // the peak boost (Aero, Giallo): bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // the revs' peak mark (Hexa)
 const HEXA_PEAK_HOLD = 2500;
@@ -570,6 +576,8 @@ const GIALLO_FACES = {
     dark: { face: [0.25, 0.27, 0.31], zone: [0.62, 0.12, 0.08], needle: [0.92, 0.12, 0.08] },
 };     // ms: Hexa's peak mark stays this long after a pull before it fades
 const FLAME_MS = [450, 700];       // Corsa's exhaust flames (coflame): an upshift's burst, a downshift's pops (ms)
+// Midnight Pit Crew's sweep behind the needle (_needleTrail): degrees (31 a thousand rpm) and ms
+const TRAIL_STILL = 2.2, TRAIL_TURN = 4, TRAIL_HOLD = 2500, TRAIL_FADE = 1200, TRAIL_RISE = 150, TRAIL_DROP = 450;
 // Pioggia's driver (pgface), as the owner's animation file times him: a double blink every BLINK_MS, how shut his eyes are at
 // each part of it (linear between), and the passing light, LAMP_MS from one side to the other and back, its strength at each
 const BLINK_MS = 5500, BLINK = [[0, 0], [0.43, 0], [0.437, 1], [0.451, 1], [0.46, 0], [0.467, 1], [0.473, 1], [0.48, 0], [1, 0]];
@@ -3447,6 +3455,17 @@ class HudApp {
             c.uniform(ref, 'u_col', w.color ? [w.color[0], w.color[1], w.color[2], w.style === 'needle' ? 2 : 1] : [0.05, 0.58, 1, 0]);
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
+        } else if (w.type === 'pctach') {
+            // Midnight Pit Crew's needle; its direction and length by _tachUniform
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
+            c.uniform(ref, 'u_hub', [w.hub[0], w.hub[1], 0, 0]);
+            c.uniform(ref, 'u_ring', w.ring);
+            c.uniform(ref, 'u_rev', [0, 0, w.knots[0][2], w.knots[0][1]]);
+            c.uniform(ref, 'u_trail', [0, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            const m = this._maskAsset(w.mask, x.ci);
+            if (m) c.bind(ref, 'u_mask', m.ref);
         } else if (w.type === 'fitach') {
             // Fiamma's needle: "mask" the numbers' cover, "centre" [x, y, scale], "knots", "start", "box"; the revs: _tachUniform
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3477,7 +3496,7 @@ class HudApp {
                 c.uniform(ref, 'u_b' + i, l ? l.b : [0, 1, 0, 0]);
                 c.uniform(ref, 'u_c' + i, [-1, 2, -1, 0]);
             });
-        } else if (w.type === 'anlights' || w.type === 'sklights' || w.type === 'pglights' || w.type === 'vnlights') {
+        } else if (w.type === 'anlights' || w.type === 'sklights' || w.type === 'pglights' || w.type === 'vnlights' || w.type === 'pclights') {
             // Angolo's (Sakura's, Pioggia's, Vipera's) shift lights: "lights" [first centre x, y, pitch, half width, half height, lean, radius] (panel px)
             const L = w.lights;
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3529,7 +3548,7 @@ class HudApp {
             const m = this._maskAsset(w.mask, x.ci), dp = this._maskAsset(w.depth, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
             if (dp) c.bind(ref, 'u_depth', dp.ref);
-        } else if (w.type === 'skbars' || w.type === 'pgbars' || w.type === 'vnbars') {
+        } else if (w.type === 'skbars' || w.type === 'pgbars' || w.type === 'vnbars' || w.type === 'pcbars') {
             // Sakura's (Pioggia's, Vipera's) gauges: filled by _update
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
@@ -4206,7 +4225,8 @@ class HudApp {
     /**
      * A "limitsign" widget: the car's speed limit as a road sign (limit_sign.js paintSign: the US one in mph, the round one
      * in km/h), cleared while there is none. Painted only when the sign changes. Fonts: "font" (the US number), "wordFont"
-     * (SPEED LIMIT), "roundFont" / "round3Font" (the round sign's two and three digits).
+     * (SPEED LIMIT), "roundFont" / "round3Font" (the round sign's two and three digits). "dark": a dark sign with light lettering
+     * (Midnight Pit Crew).
      */
     _limitSign(x, force) {
         if (!limitSign) return;
@@ -4214,7 +4234,7 @@ class HudApp {
         const key = cur ? cur.shown + cur.unit : '';
         if (!force && key === x.last) return;
         x.last = key; x.lastPaint = Date.now();
-        this._blit(x, null, limitSign.paintSign(w.w, w.h, cur, { num: w.font, word: w.wordFont, round: w.roundFont, num3: w.round3Font }));
+        this._blit(x, null, limitSign.paintSign(w.w, w.h, cur, { num: w.font, word: w.wordFont, round: w.roundFont, num3: w.round3Font }, w.dark === true));
     }
 
     /** The steering wheel heating as the car sends it; each new value is logged whole (the first car test checks it). */
@@ -4309,9 +4329,36 @@ class HudApp {
             }
             const u = this._tachUniform(x);
             if (!u) return;
+            if (x.w.type === 'pctach') this._needleTrail(x, u[1][3], now);
             const k = x.w.type === 'hdash' || x.w.type === 'sktach' || x.w.type === 'pgtach' || x.w.type === 'vntach' ? u[1].join(',') : u[1][3];
             if (k !== x.lastTach) { x.lastTach = k; x.c.uniform(x.ref, u[0], u[1]); }
         });
+    }
+
+    /**
+     * Midnight Pit Crew's sweep of light behind the needle (pctach u_trail), every frame, for the needle's direction `ang`
+     * (degrees): it starts where the needle began to move and reaches to the needle. When the needle turns round (by TRAIL_TURN,
+     * or a fifth of a long sweep up to 16: after a shift it swings 9 to 13 past the mark and settles back) a new one starts at
+     * the turning point and the old one fades in TRAIL_DROP ms. Once the needle has stayed within TRAIL_STILL degrees for
+     * TRAIL_HOLD ms it fades out in TRAIL_FADE ms, and the next move starts from there.
+     */
+    _needleTrail(x, ang, now) {
+        const T = x.trail || (x.trail = { from: ang, amp: 0, old: ang, oldAmp: 0, peak: ang, dir: 0, ref: ang, refAt: now, still: true, t: now });
+        const dt = Math.min(200, Math.max(0, now - T.t));
+        T.t = now;
+        const start = (at) => { T.old = T.from; T.oldAmp = T.amp; T.from = at; T.amp = 0; };
+        if (Math.abs(ang - T.ref) > TRAIL_STILL) {
+            if (T.still) { start(T.ref); T.dir = ang > T.ref ? 1 : -1; T.peak = ang; }
+            T.still = false; T.ref = ang; T.refAt = now;
+        } else if (now - T.refAt >= TRAIL_HOLD) T.still = true;
+        if (!T.still) {
+            if ((ang - T.peak) * T.dir >= 0) T.peak = ang;
+            else if (Math.abs(ang - T.peak) > Math.max(TRAIL_TURN, Math.min(16, Math.abs(T.peak - T.from) * 0.2))) { start(T.peak); T.dir = -T.dir; T.peak = ang; }
+        }
+        T.amp = T.still ? Math.max(0, T.amp - dt / TRAIL_FADE) : Math.min(1, T.amp + dt / TRAIL_RISE);
+        T.oldAmp = Math.max(0, T.oldAmp - dt / TRAIL_DROP);
+        const q = (v) => Math.round(v * 40) / 40, v = [T.from, q(T.amp), T.old, q(T.oldAmp)], k = v[1] || v[3] ? v.join(',') : 'none';
+        if (k !== x.lastTrail) { x.lastTrail = k; x.c.uniform(x.ref, 'u_trail', v); }
     }
 
     /**
@@ -4405,11 +4452,16 @@ class HudApp {
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         // Angolo's rev band: lit to the revs (a speed band moves on _update)
         if (w.type === 'anband' && w.signal === 'rpm') return ['u_lvl', [w.lvl[0], w.lvl[1], isNum(w.red) ? w.red : 2, isNum(rpm) ? f(8000) : -1]];
-        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'anlights' || w.type === 'sklights' || w.type === 'pglights' || w.type === 'vnlights' || w.type === 'zatach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
+        if (w.type === 'pitach' || w.type === 'crtach' || w.type === 'potach' || w.type === 'cotach' || w.type === 'sptach' || w.type === 'rttach' || w.type === 'anlights' || w.type === 'sklights' || w.type === 'pglights' || w.type === 'vnlights' || w.type === 'pclights' || w.type === 'zatach') return ['u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, f(8000)]];
         // Cinque's tach needle: its direction along the knots (thousands), red from "red" up
         if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
         // Fiamma's needle: its direction along the knots (thousands)
         if (w.type === 'fitach') return ['u_rev', [0, 0, 0, this._knotPhi(w.knots, isNum(rpm) ? Math.max(0, rpm) / 1000 : 0)]];
+        // Midnight Pit Crew's needle: its length and direction along the knots (thousands)
+        if (w.type === 'pctach') {
+            const k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0;
+            return ['u_rev', [0, 0, this._knotPhi(w.knots.map((q) => [q[0], q[2]]), k), this._knotPhi(w.knots, k)]];
+        }
         // Sakura's and Pioggia's rev band, Vipera's needle: the reading's line, between the layout's lines at each thousand
         if (w.type === 'sktach' || w.type === 'pgtach' || w.type === 'vntach') {
             const K = w.knots, k = isNum(rpm) ? Math.min(K.length - 1, Math.max(0, rpm / 1000)) : 0;
@@ -4985,7 +5037,7 @@ class HudApp {
             if (!force && key === x.last) return;
             x.last = key;
             C.forEach((c, i) => x.c.uniform(x.ref, 'u_c' + i, c));
-        } else if (w.type === 'skbars' || w.type === 'pgbars' || w.type === 'vnbars') {
+        } else if (w.type === 'skbars' || w.type === 'pgbars' || w.type === 'vnbars' || w.type === 'pcbars') {
             // Sakura, Pioggia, Vipera: each gauge's reading along its scale and its colour (red over its warning level, or under "low")
             const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400, on = this._shownNow(w);
             const B = (w.alt ? this._alt(w) : w).bars, rpm = this._raw('rpm'), running = isNum(rpm) && rpm > 500;

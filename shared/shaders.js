@@ -5954,5 +5954,166 @@ void main() {
     gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
 }
 `;
+const PCTACH = `// The Midnight Pit Crew theme's needle (GLSL ES 1.00), tools/gen_pitcrew.py over the owner's round tach (the plate,
+// tools/gen_pitcrew_pics.py): an orange blade from the hub, wide at its foot, a point at the ticks, its left half lighter, an orange
+// glow round it; over the hub's dark face it fades out. Behind it a sweep of orange light from where it began to move, nothing there
+// and strongest at the needle, brighter toward the rim (hud.js _needleTrail times it: gone a while after the revs hold); the last
+// one fades by itself when the needle turns round. It stays off the numbers, ticks and gear box (u_mask, R8, this layer's box).
+// At the shift point the orange ring flashes red, the needle and the sweep with it.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_hub;      // the needle's pivot x, y (panel px), 0, 0
+uniform vec4 u_ring;     // the ring's middle x, y, radius, half the dark gap at its foot (degrees from straight down)
+uniform vec4 u_rev;      // 0, 0, the needle's length, its direction (degrees, 0 straight up, + clockwise)
+uniform vec4 u_trail;    // the sweep: where it starts (degrees), its strength 0..1; the one before it (it ends where this starts)
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform sampler2D u_mask;
 
-module.exports = { vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+// how far from its start (0) to its end (1) a direction is in a sweep, 0 outside it
+float along(float ph, float from, float to) {
+    float w = to - from;
+    if (abs(w) < 0.4) return 0.0;
+    float t = (ph - from) / w;
+    return t > 0.0 && t < 1.0 ? t : 0.0;
+}
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    bool flash = u_shift.y > 0.5;
+    if (u_trail.y + u_trail.w > 0.01) {
+        vec2 h = p - u_hub.xy;
+        float r = length(h), rim = u_ring.z - 5.0 - length(p - u_ring.xy);
+        if (r > 34.0 && rim > 0.0) {
+            float ph = degrees(atan(h.x, -h.y));
+            float t = along(ph, u_trail.x, u_rev.w), o = along(ph, u_trail.z, u_trail.x);
+            float v = max(pow(t, 1.5) * u_trail.y, pow(o, 1.5) * u_trail.w);
+            float f = clamp((r - 34.0) / 215.0, 0.0, 1.0);
+            v *= (0.12 + 0.76 * f * f) * clamp(rim / 3.0, 0.0, 1.0) * (1.0 - texture2D(u_mask, v_uv).r);
+            over(c, a, flash ? vec3(1.0, 0.06, 0.02) : mix(vec3(1.0, 0.24, 0.0), vec3(1.0, 0.50, 0.03), max(t, o)), v);
+        }
+    }
+    if (flash) {
+        vec2 r = p - u_ring.xy;
+        float d = length(r) - u_ring.z, on = step(u_ring.w, degrees(acos(clamp(r.y / max(length(r), 1.0), -1.0, 1.0))));
+        over(c, a, vec3(1.0, 0.05, 0.03), on * (clamp(4.5 - abs(d), 0.0, 1.0) + 0.55 * exp(-max(abs(d) - 4.0, 0.0) / 7.0)));
+    }
+    float t = radians(u_rev.w);
+    vec2 u = vec2(sin(t), -cos(t)), q = p - u_hub.xy;
+    float l = dot(q, u), s = dot(q, vec2(-u.y, u.x)), L = u_rev.z;      // px along the needle; px to its right
+    if (l > -4.0 && l < L + 14.0 && abs(s) < 34.0) {
+        float w = mix(7.4, 2.1, clamp((l - 20.0) / (L - 32.0), 0.0, 1.0)) * clamp((L - l) / 9.0, 0.0, 1.0);
+        float off = max(abs(s) - w, l - L), foot = smoothstep(17.0, 25.0, l);
+        vec3 lit = flash ? vec3(1.0, 0.30, 0.20) : vec3(1.0, 0.74, 0.25), mid = flash ? vec3(1.0, 0.08, 0.05) : vec3(1.0, 0.58, 0.05);
+        vec3 glow = flash ? vec3(1.0, 0.05, 0.02) : vec3(1.0, 0.36, 0.0);
+        float g = max(off, 0.0);
+        over(c, a, glow, foot * (0.50 * exp(-g / 3.0) + 0.26 * exp(-g / 10.0) * clamp((34.0 - abs(s)) / 12.0, 0.0, 1.0)) * clamp((L + 14.0 - l) / 14.0, 0.0, 1.0));
+        float body = clamp(0.5 - off, 0.0, 1.0);
+        over(c, a, mix(vec3(0.42, 0.36, 0.33), mix(lit, mid, smoothstep(-0.25 * w, 0.25 * w, s)), foot), body * mix(0.45 * smoothstep(-2.0, 18.0, l), 1.0, foot));
+        over(c, a, flash ? vec3(1.0, 0.6, 0.5) : vec3(1.0, 0.90, 0.58), body * foot * clamp(1.0 - abs(s + w - 1.0), 0.0, 1.0) * 0.6);
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+const PCLIGHTS = `// The Midnight Pit Crew theme's shift lights (GLSL ES 1.00), tools/gen_pitcrew.py: nine leaning amber lamps over the plate's
+// unlit ones; they come on one by one from 3500 rpm to the shift point, and there all nine flash red. Panel px through u_org.
+// u_lt: the first lamp's middle x, y, the pitch, half width; u_lt2: half height, lean (px right per px up), corner radius.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // the shift point / 8000, 0, 0, the revs / 8000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform vec4 u_lt;
+uniform vec4 u_lt2;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy - u_lt.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    float rpm = clamp(u_rev.w, 0.0, 1.0) * 8000.0, sp = max(u_rev.x * 8000.0, 5200.0);
+    bool all9 = u_shift.y > 0.5 || rpm >= sp;
+    p.x += u_lt2.y * p.y;
+    float i = clamp(floor(p.x / u_lt.z + 0.5), 0.0, 8.0), x = p.x - i * u_lt.z;
+    bool lit = all9 || (rpm > 40.0 && rpm >= 3500.0 + (sp - 3500.0) * i / 9.0);
+    if (lit) {
+        vec2 q = abs(vec2(x, p.y)) - vec2(u_lt.w, u_lt2.x) + u_lt2.z;
+        float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_lt2.z;
+        vec3 k = all9 ? vec3(1.0, 0.12, 0.08) : vec3(1.0, 0.66, 0.06), g = all9 ? vec3(1.0, 0.03, 0.0) : vec3(1.0, 0.36, 0.0);
+        over(c, a, g, 0.55 * exp(-max(d, 0.0) / 3.6));
+        over(c, a, mix(k, vec3(1.0, 0.86, 0.45), all9 ? 0.0 : 0.35 * clamp(-p.y / u_lt2.x, 0.0, 1.0)), clamp(0.5 - d, 0.0, 1.0));
+        over(c, a, all9 ? vec3(1.0, 0.45, 0.35) : vec3(1.0, 0.85, 0.40), clamp(1.2 - abs(d + 1.6), 0.0, 1.0) * 0.55);
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+const PCBARS = `// The Midnight Pit Crew theme's gauges (GLSL ES 1.00), tools/gen_pitcrew.py: up to five rows of eight leaning pieces over the
+// plate's unlit ones, filled to the reading. u_v: the reading 0..1 (below 0: nothing), its colour (0 cyan, 1 amber, 2 red); u_r
+// (panel px): the first piece's bottom left x, the pitch, top y, bottom y; a piece is 0.888 of the pitch wide and leans 0.5 px
+// right per px up. (A uniform for each row, not arrays, and highp: see SKBARS.)
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_r0;
+uniform vec4 u_v0;
+uniform vec4 u_r1;
+uniform vec4 u_v1;
+uniform vec4 u_r2;
+uniform vec4 u_v2;
+uniform vec4 u_r3;
+uniform vec4 u_v3;
+uniform vec4 u_r4;
+uniform vec4 u_v4;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    for (int i = 0; i < 5; i++) {
+        vec4 r = u_r0, v = u_v0;
+        if (i == 1) { r = u_r1; v = u_v1; }
+        if (i == 2) { r = u_r2; v = u_v2; }
+        if (i == 3) { r = u_r3; v = u_v3; }
+        if (i == 4) { r = u_r4; v = u_v4; }
+        if (v.x < 0.004 || p.y < r.z - 10.0 || p.y > r.w + 10.0) continue;
+        float x = p.x - r.x - 0.5 * (r.w - p.y), n = clamp(floor((x + 1.4) / r.y), 0.0, 7.0), part = clamp(v.x * 8.0 - n, 0.0, 1.0);
+        if (part < 0.03) { n -= 1.0; part = 1.0; }                 // the glow of the one before
+        if (n < 0.0 || v.x * 8.0 - n < 0.03) continue;
+        x -= n * r.y;
+        float w = 0.888 * r.y * part, d = max(max(-x, x - w) * 0.89, max(r.z - p.y, p.y - r.w));
+        if (d > 9.0) continue;
+        vec3 k = v.y > 1.5 ? vec3(1.0, 0.14, 0.09) : v.y > 0.5 ? vec3(1.0, 0.62, 0.05) : vec3(0.06, 0.80, 0.92);
+        float up = clamp((r.w - p.y) / (r.w - r.z), 0.0, 1.0);
+        over(c, a, k, exp(-max(d, 0.0) / 3.0) * 0.30);
+        over(c, a, min(k * (0.78 + 0.22 * up) + 0.12 * up, vec3(1.0)), clamp(0.5 - d, 0.0, 1.0));
+        over(c, a, min(k + 0.28, vec3(1.0)), clamp(1.0 - abs(d + 1.0), 0.0, 1.0) * 0.55);
+    }
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, potach: POTACH, pobars: POBARS, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, gibase: GIBASE, giface: GIFACE, gineedle: GINEEDLE, gihv: GIHV, vibase: VIBASE, vitach: VITACH };
