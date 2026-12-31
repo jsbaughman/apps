@@ -1811,8 +1811,16 @@ class HudApp {
     /** The layout the driver picked for now, before anything that makes us step aside. */
     _chosenName() {
         const key = this.setting('byMode') === true ? this.modeKey() : null;
-        const v = key && this.modeLayout(key);
-        return v || this.setting('hudLayout');
+        const v = (key && this.modeLayout(key)) || this.setting('hudLayout');
+        const pack = hudData.missing(v);
+        if (!pack) return v;
+        // its theme pack isn't in the car: the app's first theme instead, the choice kept for when the pack is there
+        const instead = this.ctx.settings.item('hudLayout').default;
+        if (this.packTold !== v) {
+            this.packTold = v;
+            this.log.warn('theme "' + v + '" needs ' + pack.title + ' ' + pack.version + ' (' + pack.id + '), which is not installed: showing "' + instead + '"');
+        }
+        return instead;
     }
     /** The drive mode the car is in; before it has said, the one it most likely came up in (start_mode.js), else null. */
     _modeNow() { return this.driveMode ? { mode: this.driveMode, variant: this.driveVariant } : this.startMode.guess(); }
