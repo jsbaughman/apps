@@ -215,6 +215,20 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 110, 255],
     },
+    // Ghost Sector (Cluster Themes Pro, layout ghostsector.json, tools/gen_ghostsector.py): the owner's race engineer mockup,
+    // white numbers, cyan readings, violet and blue light.
+    ghostsector: {
+        name: 'Ghost Sector',
+        fg: [244, 243, 248, 255], dim: [176, 172, 196, 255], track: [60, 56, 80, 255], arc: [90, 50, 255, 255],
+        glow: 0.6, stripe: false,
+        bar: { low: [90, 50, 255], mid: [40, 150, 255], high: [255, 26, 50], midAt: 'shift' },
+        rev: { from: [255, 26, 50], to: [255, 26, 50] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [150, 60, 255, 255], head: [244, 243, 248, 255],
+        ink: [4, 4, 8, 255], soft: [200, 196, 216, 255], label: [244, 243, 248, 255], muted: [176, 172, 196, 255],
+        times: [200, 196, 216, 255], hot: [255, 50, 60, 255], red8: [255, 26, 50, 255], cool: [28, 222, 248, 255],
+        icon: [244, 243, 248, 255], numWhite: [244, 243, 248, 255], amber: [255, 176, 40, 255], green: [90, 235, 110, 255],
+        accent: [28, 222, 248, 255], steel: [214, 211, 224, 255],
+    },
     // Midnight Pit Crew (Cluster Themes Pro, layout pitcrew.json, tools/gen_pitcrew.py): the owner's workshop mockup, silver
     // numbers, amber gear and lights, cyan gauges.
     pitcrew: {

@@ -6,7 +6,7 @@
 
 ## Cluster Works: [cluster-works.com](https://cluster-works.com)
 
-**[cluster-works.com](https://cluster-works.com)** is the home of the cluster themes: every theme with its picture, videos filmed in the car, what's new in each update, and the place to buy Cluster Themes Pro ($50, licensed to your car). Twenty-four themes so far, all live with your real revs, speed, gear, temperatures, boost and tyre pressures. A few of them:
+**[cluster-works.com](https://cluster-works.com)** is the home of the cluster themes: every theme with its picture, videos filmed in the car, what's new in each update, and the place to buy Cluster Themes Pro ($50, licensed to your car). Twenty-five themes so far, all live with your real revs, speed, gear, temperatures, boost and tyre pressures. A few of them:
 
 <table>
   <tr>
@@ -27,7 +27,7 @@
 
 ## Cluster Themes Pro (paid)
 
-Twenty-four themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Midnight Pit Crew, Vipera, Pioggia, Sakura, Zaffiro, Fiamma, Gemelli, Angled, Angolo, Arco Garage, Arco Map, Arco, Cinque, Rettilineo, Rotondo, Corsa, Cromo, Pista, Aero, Hexa, Viaggio, Notte, Apex and Veloce. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex and Veloce were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
+Twenty-five themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Ghost Sector, Midnight Pit Crew, Vipera, Pioggia, Sakura, Zaffiro, Fiamma, Gemelli, Angled, Angolo, Arco Garage, Arco Map, Arco, Cinque, Rettilineo, Rotondo, Corsa, Cromo, Pista, Aero, Hexa, Viaggio, Notte, Apex and Veloce. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex and Veloce were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
 
 ### Cromo
 

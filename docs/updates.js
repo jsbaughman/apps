@@ -16,6 +16,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2026-12-31', app: 'pro', version: '1.49.0', kind: 'new',
+    themes: ['Ghost Sector'],
+    title: 'New theme: Ghost Sector',
+    text: 'A race engineer at a pit lane at night, beside a tach of nine blocks that fill with violet and blue light as the revs climb and flash red at the shift point. Four gauges show boost, oil temperature, water temperature and oil pressure; the <b>BC button</b> swaps the last two for the battery charge and electric range of plug-in hybrids. The footer has a dark speed limit sign, the heated steering wheel symbol and AUTO H.',
+  },
+  {
     date: '2026-12-31', app: 'pro', version: '1.47.0', kind: 'removed', image: false,
     themes: ['Cerchio', 'Cromo Holiday', 'Giallo', 'Polare'],
     title: 'Cerchio, Cromo Holiday, Giallo and Polare are out of Pro for now',
