@@ -65,7 +65,7 @@ const ICONS = {
         for (let i = 0; i < 3; i++) d = Math.min(d, seg(x, y, 0.06, 0.34 + i * 0.16, 0.26, 0.34 + i * 0.16) - 0.03);
         return d;
     },
-    // a music note (Giallo's art tile while there is no cover)
+    // a music note (an art tile while there is no cover)
     note: (x, y) => Math.min(disc(x, y, 0.3, 0.76, 0.13), disc(x, y, 0.74, 0.66, 0.13), seg(x, y, 0.42, 0.76, 0.42, 0.2) - 0.045,
         seg(x, y, 0.86, 0.66, 0.86, 0.1) - 0.045, seg(x, y, 0.42, 0.22, 0.86, 0.12) - 0.07),
     oilcan: (x, y) => Math.min(seg(x, y, 0.2, 0.62, 0.6, 0.62) - 0.12, seg(x, y, 0.6, 0.58, 0.9, 0.44) - 0.04, disc(x, y, 0.92, 0.66, 0.05), seg(x, y, 0.3, 0.46, 0.3, 0.34) - 0.035, seg(x, y, 0.22, 0.34, 0.38, 0.34) - 0.04),
