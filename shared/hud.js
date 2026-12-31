@@ -182,8 +182,12 @@
  *             the closed eyes' red, green, blue, coverage over each other), "eyes" [x, y, w, h] their box, "face" (R8: where the
  *             light falls), "light" [middle x, y, radius x, y, px it goes each way] (both left out: no light, Vipera's); its own layer,
  *             nothing else is redrawn for it
+ *   tdtach    effect layer; Tokyo Driftline's tach of nine climbing blocks and its marker (shaders.js tdtach, tools/gen_driftline.py),
+ *             the blocks' geometry in the shader: "marks" [[thousand, x, y on the top edge, px it reaches down] ..] the marker's way,
+ *             "mask" (R8, this layer's box): the numbers, which the light leaves out
  *   gstach    effect layer; Ghost Sector's tach of nine blocks (shaders.js gstach, tools/gen_ghostsector.py), its geometry in the shader
- *   gslights  effect layer; its eight shift lights (shaders.js gslights): "lights" as anlights'
+ *   gslights  effect layer; its eight shift lights (shaders.js gslights): "lights" as anlights'; "tint": true (here and in gsbars) Tokyo
+ *             Driftline's greener cyan with white edges
  *   gsbars    effect layer; its gauges, stacks of five pieces (shaders.js gsbars): "bars" and "alt" as skbars', "r" [the lowest
  *             piece's bottom left x, bottom y, the pitch up, a piece's width]
  *   pctach    effect layer; Midnight Pit Crew's orange needle, its ring flashing red at the shift point (shaders.js pctach,
@@ -559,7 +563,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, hdash: 1, notach: 1, pitach: 1, crtach: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1, pctach: 1, pclights: 1, gstach: 1, gslights: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, hdash: 1, notach: 1, pitach: 1, crtach: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1, pctach: 1, pclights: 1, gstach: 1, gslights: 1, tdtach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // the peak boost (Aero): bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // the revs' peak mark (Hexa)
 const HEXA_PEAK_HOLD = 2500;     // ms: Hexa's peak mark stays this long after a pull before it fades
@@ -3422,6 +3426,14 @@ class HudApp {
             c.uniform(ref, 'u_col', w.color ? [w.color[0], w.color[1], w.color[2], w.style === 'needle' ? 2 : 1] : [0.05, 0.58, 1, 0]);
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
+        } else if (w.type === 'tdtach') {
+            // Tokyo Driftline's tach; the revs and the marker by _tachUniform
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
+            c.uniform(ref, 'u_rev', [0, 0, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
+            const m = this._maskAsset(w.mask, x.ci);
+            if (m) c.bind(ref, 'u_mask', m.ref);
         } else if (w.type === 'gstach') {
             // Ghost Sector's tach; the revs by _tachUniform
             c.uniform(ref, 'u_size', [w.w, w.h]);
@@ -3473,7 +3485,7 @@ class HudApp {
             // Angolo's (Sakura's, Pioggia's, Vipera's) shift lights: "lights" [first centre x, y, pitch, half width, half height, lean, radius] (panel px)
             const L = w.lights;
             c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, w.tint ? 1 : 0]);
             c.uniform(ref, 'u_rev', [Math.round(this._shiftPointRaw() / 8000 * 2000) / 2000, 0, 0, 0]);
             c.uniform(ref, 'u_shift', [0, 0]);
             c.uniform(ref, 'u_lt', L.slice(0, 4));
@@ -3524,7 +3536,7 @@ class HudApp {
         } else if (w.type === 'skbars' || w.type === 'pgbars' || w.type === 'vnbars' || w.type === 'pcbars' || w.type === 'gsbars') {
             // Sakura's (Pioggia's, Vipera's) gauges: filled by _update
             c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, w.tint ? 1 : 0]);
             for (let i = 0; i < 5; i++) { c.uniform(ref, 'u_r' + i, [0, 0, 1, 1]); c.uniform(ref, 'u_v' + i, [-1, 0, 0, 0]); }
         } else if (w.type === 'cineedle' || w.type === 'citach') {
             // Cinque's needles (tools/gen_cinque.py): "needles" (up to 3: { c: [x, y] on the panel, r: [foot, tip] px round
@@ -4411,6 +4423,13 @@ class HudApp {
         if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
         // Fiamma's needle: its direction along the knots (thousands)
         if (w.type === 'fitach') return ['u_rev', [0, 0, 0, this._knotPhi(w.knots, isNum(rpm) ? Math.max(0, rpm) / 1000 : 0)]];
+        // Tokyo Driftline's: the same blocks, and the marker's place on their top edge
+        if (w.type === 'tdtach') {
+            const M = w.marks, k = isNum(rpm) ? Math.min(9, Math.max(0, rpm / 1000)) : -1;
+            if (k < 0) return ['u_rev', [0, 0, 0, 0]];
+            const i = Math.min(M.length - 2, Math.floor(k)), a = M[i], b = M[i + 1], t = k - i;
+            return ['u_rev', [1, 2, 3].map((j) => Math.round((a[j] + (b[j] - a[j]) * t) * 4) / 4).concat([f(9000)])];
+        }
         // Ghost Sector's blocks: one a thousand, the 8's fills up to 9000
         if (w.type === 'gstach') return ['u_rev', [0, 0, 0, f(9000)]];
         // Midnight Pit Crew's needle: its length and direction along the knots (thousands)
