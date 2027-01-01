@@ -215,6 +215,20 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 110, 255],
     },
+    // Sunset Run (Cluster Themes Pro, layout sunsetrun.json, tools/gen_sunsetrun.py): the owner's road into the sunset, white
+    // numbers and readings, ice blue light, amber and red at the tach's end.
+    sunsetrun: {
+        name: 'Sunset Run',
+        fg: [246, 246, 248, 255], dim: [170, 180, 194, 255], track: [52, 60, 74, 255], arc: [10, 190, 250, 255],
+        glow: 0.6, stripe: false,
+        bar: { low: [10, 190, 250], mid: [10, 190, 250], high: [245, 30, 45], midAt: 'shift' },
+        rev: { from: [245, 30, 45], to: [245, 30, 45] },
+        bg: [0, 0, 0, 255], panel: [0, 0, 0, 255], line: [60, 150, 210, 255], head: [246, 246, 248, 255],
+        ink: [4, 5, 8, 255], soft: [226, 228, 234, 255], label: [246, 246, 248, 255], muted: [170, 180, 194, 255],
+        times: [226, 228, 234, 255], hot: [255, 50, 50, 255], red8: [245, 30, 45, 255], cool: [40, 215, 250, 255],
+        icon: [246, 246, 248, 255], numWhite: [246, 246, 248, 255], amber: [255, 170, 40, 255], green: [90, 235, 110, 255],
+        accent: [40, 215, 250, 255], steel: [205, 212, 224, 255],
+    },
     // Tokyo Driftline (Cluster Themes Pro, layout driftline.json, tools/gen_driftline.py): the owner's night drift mockup, white
     // numbers and readings, cyan light, pink lines.
     driftline: {

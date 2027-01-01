@@ -5578,7 +5578,7 @@ precision mediump float;
 #endif
 varying vec2 v_uv;
 uniform vec2 u_size;
-uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, how many pieces (0: eight; else Sunset Run's look)
 uniform vec4 u_r0;
 uniform vec4 u_v0;
 uniform vec4 u_r1;
@@ -5596,6 +5596,7 @@ void main() {
     vec2 p = v_uv * u_size + u_org.xy;
     vec3 c = vec3(0.0);
     float a = 0.0;
+    float many = u_org.w > 0.5 ? u_org.w : 8.0, sr = u_org.w > 0.5 ? 1.0 : 0.0;
     for (int i = 0; i < 5; i++) {
         vec4 r = u_r0, v = u_v0;
         if (i == 1) { r = u_r1; v = u_v1; }
@@ -5603,16 +5604,17 @@ void main() {
         if (i == 3) { r = u_r3; v = u_v3; }
         if (i == 4) { r = u_r4; v = u_v4; }
         if (v.x < 0.004 || p.y < r.z - 10.0 || p.y > r.w + 10.0) continue;
-        float x = p.x - r.x - 0.5 * (r.w - p.y), n = clamp(floor((x + 1.4) / r.y), 0.0, 7.0), part = clamp(v.x * 8.0 - n, 0.0, 1.0);
+        float x = p.x - r.x - 0.5 * (r.w - p.y), n = clamp(floor((x + 1.4) / r.y), 0.0, many - 1.0), part = clamp(v.x * many - n, 0.0, 1.0);
         if (part < 0.03) { n -= 1.0; part = 1.0; }                 // the glow of the one before
-        if (n < 0.0 || v.x * 8.0 - n < 0.03) continue;
+        if (n < 0.0 || v.x * many - n < 0.03) continue;
         x -= n * r.y;
-        float w = 0.888 * r.y * part, d = max(max(-x, x - w) * 0.89, max(r.z - p.y, p.y - r.w));
+        float w = (0.888 - 0.097 * sr) * r.y * part, d = max(max(-x, x - w) * 0.89, max(r.z - p.y, p.y - r.w));
         if (d > 9.0) continue;
-        vec3 k = v.y > 1.5 ? vec3(1.0, 0.14, 0.09) : v.y > 0.5 ? vec3(1.0, 0.62, 0.05) : vec3(0.06, 0.80, 0.92);
+        vec3 k = v.y > 1.5 ? vec3(1.0, 0.14, 0.09) : v.y > 0.5 ? vec3(1.0, 0.62, 0.05) : mix(vec3(0.06, 0.80, 0.92), vec3(0.0, 0.66, 1.0), sr);
         float up = clamp((r.w - p.y) / (r.w - r.z), 0.0, 1.0);
-        over(c, a, k, exp(-max(d, 0.0) / 3.0) * 0.30);
+        over(c, a, k, exp(-max(d, 0.0) / 3.0) * (0.30 + 0.25 * sr));
         over(c, a, min(k * (0.78 + 0.22 * up) + 0.12 * up, vec3(1.0)), clamp(0.5 - d, 0.0, 1.0));
+        over(c, a, mix(k, vec3(1.0), v.y > 0.5 ? 0.35 : 0.88), sr * clamp((-d - 1.4) / 2.0, 0.0, 1.0));
         over(c, a, min(k + 0.28, vec3(1.0)), clamp(1.0 - abs(d + 1.0), 0.0, 1.0) * 0.55);
     }
     if (u_org.z > 0.5) c *= 0.82;
@@ -5694,7 +5696,8 @@ void main() {
 `;
 const GSLIGHTS = `// The Ghost Sector theme's shift lights (GLSL ES 1.00), tools/gen_ghostsector.py: eight leaning cyan lamps with a white heart over
 // the plate's unlit ones; they come on one by one from 3500 rpm to the shift point, and there all eight flash red. Panel px.
-// u_lt: the first lamp's middle x, y, the pitch, half width; u_lt2: half height, lean (px right per px up), corner radius.
+// u_lt: the first lamp's middle x, y, the pitch, half width; u_lt2: half height, lean (px right per px up), corner radius, how
+// many lamps (0: eight).
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -5714,11 +5717,12 @@ void main() {
     vec2 p = v_uv * u_size + u_org.xy - u_lt.xy;
     vec3 c = vec3(0.0);
     float a = 0.0;
+    float many = u_lt2.w > 0.5 ? u_lt2.w : 8.0;
     float rpm = clamp(u_rev.w, 0.0, 1.0) * 8000.0, sp = max(u_rev.x * 8000.0, 5200.0);
     bool all8 = u_shift.y > 0.5 || rpm >= sp;
     p.x += u_lt2.y * p.y;
-    float i = clamp(floor(p.x / u_lt.z + 0.5), 0.0, 7.0), x = p.x - i * u_lt.z;
-    if (all8 || (rpm > 40.0 && rpm >= 3500.0 + (sp - 3500.0) * i / 8.0)) {
+    float i = clamp(floor(p.x / u_lt.z + 0.5), 0.0, many - 1.0), x = p.x - i * u_lt.z;
+    if (all8 || (rpm > 40.0 && rpm >= 3500.0 + (sp - 3500.0) * i / many)) {
         vec2 q = abs(vec2(x, p.y)) - vec2(u_lt.w, u_lt2.x) + u_lt2.z;
         float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - u_lt2.z;
         vec3 k = all8 ? vec3(1.0, 0.10, 0.14) : vec3(0.05, 0.80, 1.0), g = all8 ? vec3(1.0, 0.02, 0.08) : vec3(0.0, 0.38, 1.0);
@@ -5870,4 +5874,86 @@ void main() {
 }
 `;
 
-module.exports = { tdtach: TDTACH, gstach: GSTACH, gslights: GSLIGHTS, gsbars: GSBARS, pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };
+const SRTACH = `// The Sunset Run theme's tach (GLSL ES 1.00), tools/gen_sunsetrun.py: nine leaning blocks over the plate's unlit ones, one a
+// thousand rpm, filled up to the revs by a sweep of colour: deep blue at 0, ice blue at 5, amber in the 6, red in the 7 and 8;
+// strongest at the revs, quieter the further behind. There a white edge leans with the blocks, a white marker stands on it. At the
+// shift point everything lit flashes red. The numbers (u_mask) stay the plate's.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, 0
+uniform vec4 u_rev;      // the marker on the top edge x, y, 1 (0: none), the revs / 9000
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+uniform sampler2D u_mask;
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+// px outside the side from s to t (the block on its right hand)
+float side(vec2 p, vec2 s, vec2 t) { vec2 e = t - s, q = p - s; return (e.y * q.x - e.x * q.y) / length(e); }
+
+// block i (BLOCKS in tools/gen_sunsetrun_pics.py): bottom left, top left; top right, bottom right
+void block(float i, out vec4 l, out vec4 r) {
+    if (i < 0.5) { l = vec4(427.5, 441.5, 474.0, 390.5); r = vec4(581.5, 389.5, 537.5, 441.5); }
+    else if (i < 1.5) { l = vec4(547.0, 441.5, 590.5, 389.5); r = vec4(692.0, 389.0, 649.5, 441.0); }
+    else if (i < 2.5) { l = vec4(658.0, 441.0, 699.0, 389.0); r = vec4(799.0, 388.5, 757.0, 441.0); }
+    else if (i < 3.5) { l = vec4(766.5, 441.0, 807.0, 388.5); r = vec4(907.0, 387.5, 867.0, 440.5); }
+    else if (i < 4.5) { l = vec4(874.5, 440.0, 917.5, 387.0); r = vec4(1015.5, 385.5, 973.5, 438.5); }
+    else if (i < 5.5) { l = vec4(984.0, 438.5, 1025.0, 384.5); r = vec4(1123.5, 382.0, 1081.0, 437.5); }
+    else if (i < 6.5) { l = vec4(1089.5, 437.0, 1131.5, 382.0); r = vec4(1229.5, 379.5, 1187.5, 436.0); }
+    else if (i < 7.5) { l = vec4(1195.5, 435.5, 1238.5, 379.5); r = vec4(1339.5, 377.0, 1298.0, 432.5); }
+    else { l = vec4(1305.5, 431.5, 1349.0, 377.0); r = vec4(1453.5, 373.5, 1411.5, 428.5); }
+}
+
+// the sweep's colour at t thousand
+vec3 hue(float t) {
+    if (t < 6.0) return t < 3.0 ? mix(vec3(0.05, 0.20, 0.95), vec3(0.0, 0.56, 1.0), max(t, 0.0) / 3.0) : mix(vec3(0.0, 0.56, 1.0), vec3(0.20, 0.96, 1.0), (t - 3.0) / 3.0);
+    if (t < 7.0) return mix(vec3(1.0, 0.74, 0.10), vec3(1.0, 0.38, 0.03), t - 6.0);
+    return mix(vec3(1.0, 0.22, 0.06), vec3(0.96, 0.02, 0.12), min((t - 7.0) / 1.2, 1.0));
+}
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0, v = u_rev.w * 9.0;
+    bool flash = u_shift.y > 0.5;
+    // px past the sweep's edge, a line through the marker leaning as the blocks do
+    float e = (p.x - u_rev.x + 0.83 * (p.y - u_rev.y)) * 0.769;
+    if (u_rev.z > 0.5 && e < 24.0) {
+        float near = floor((p.x + 0.83 * (p.y - 415.0) - 504.0) / 109.4 + 0.5);
+        for (int j = 0; j < 3; j++) {
+            float i = near - 1.0 + float(j);
+            if (i < 0.0 || i > 8.0) continue;
+            vec4 l, r;
+            block(i, l, r);
+            float eb = side(p, r.zw, l.xy), el = side(p, l.xy, l.zw), et = side(p, l.zw, r.xy), er = side(p, r.xy, r.zw);
+            float d = max(max(eb, el), max(et, er));
+            if (d > 14.0) continue;
+            float t = i + clamp(el / min(el + er, -1.0), 0.0, 1.0), behind = max(v - t, 0.0);
+            float s = 0.34 + 0.66 * exp(-behind / 1.7);
+            vec3 k = flash ? vec3(1.0, 0.05, 0.08) : hue(t);
+            float cut = clamp(0.5 - e, 0.0, 1.0);
+            over(c, a, k, step(0.0, d) * cut * s * 0.55 * exp(-max(d, 0.0) / 4.5) * (max(el, er) > 1.0 ? 0.45 : 1.0));
+            // the body: lighter toward the foot, a bloom just behind the edge
+            float foot = clamp(-eb / (l.y - l.w), 0.0, 1.0);
+            vec3 b = k * (0.62 + 0.38 * exp(-pow(foot / 0.30, 1.4)) + 0.16 * smoothstep(0.75, 1.0, foot));
+            b = mix(b, vec3(1.0), 0.50 * exp(-max(-e, 0.0) / 9.0));
+            over(c, a, b, cut * (0.25 + 0.75 * s) * clamp(0.5 - d, 0.0, 1.0));
+            over(c, a, mix(k, vec3(1.0), 0.62), cut * (0.35 + 0.65 * s) * clamp(1.7 - abs(d + 1.2), 0.0, 1.0));
+            // the edge itself
+            over(c, a, vec3(1.0), clamp(1.9 - abs(e), 0.0, 1.0) * clamp(0.5 - d, 0.0, 1.0));
+        }
+        float y = p.y - u_rev.y, m = max(abs(p.x - u_rev.x) - 2.9, max(-22.0 - y, y - 1.5));
+        over(c, a, vec3(0.0, 0.01, 0.03), 0.55 * exp(-max(m, 0.0) / 2.2) * step(y, 2.0));
+        over(c, a, vec3(0.98, 0.98, 1.0), clamp(0.5 - m, 0.0, 1.0));
+    }
+    a *= 1.0 - texture2D(u_mask, v_uv).r;
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0), clamp(a, 0.0, 1.0));
+}
+`;
+
+module.exports = { srtach: SRTACH, tdtach: TDTACH, gstach: GSTACH, gslights: GSLIGHTS, gsbars: GSBARS, pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };
