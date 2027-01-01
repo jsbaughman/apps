@@ -58,11 +58,11 @@ Puts your own readouts on the windshield HUD: gear, a shift bar, boost, oil and 
   </tr>
   <tr>
     <th align="center">Vector</th>
-    <th align="center"></th>
+    <th align="center">Tuning</th>
   </tr>
   <tr>
     <td><img src="../../docs/images/hud-vector.png" width="300" alt="Vector layout"></td>
-    <td></td>
+    <td><img src="../../docs/images/hud-tuning.png" width="300" alt="Tuning layout"></td>
   </tr>
 </table>
 
@@ -72,6 +72,7 @@ Puts your own readouts on the windshield HUD: gear, a shift bar, boost, oil and 
 - **Minimal:** built round BMW's own speed and speed-limit sign without covering them: a thin shift bar beside them, the gear right of BMW's speed, and one readout.
 - **Shift only:** 12 shift lights and the gear, and SHIFT at the shift point.
 - **Boost:** a boost gauge with a dot that holds the peak for 4 seconds, the boost in figures, and the peak since your last 0 to 60 run.
+- **Tuning:** for full-throttle runs: a slanted rev bar to 8,000 rpm, orange from 6,000 and red from 6,500, with no gear and no shift point. From 99% throttle it shows the highest boost, cylinder 1's ignition timing, and how many degrees knock control pulls each of the six cylinders: a bar each, with a dashed line at 3°, red over it. Lift and the readings stay for 30 seconds, then clear; back on the throttle within that time it is still the same run. The knock bars are worked out, not read: the engine gives each cylinder's timing and the average knock retard, and the app takes the difference, which assumes all cylinders start from the same timing. Made for the six-cylinder B58 and S58. Read-only, and **not yet checked on a car**: compare it with your tuning app's log before relying on it.
 - **Warm-up:** oil, coolant and intake air temperature as bars with figures, and WARMING UP until the oil reaches 80°C. The intake temperature is read from the engine unit (read-only), like the boost fallback.
 - **Track:** 12 shift lights, the gear with SHIFT beside it, and a G-meter: a dot shows the cornering and braking or accelerating force (into the turn and up when you speed up), white, then amber from 0.5 g, then red from 0.8 g, with a fading trail and an outline of the most g this drive in every direction. Beside it the g now (left or right, accelerating or braking) and the best of the drive.
 - **Cruise:** four quiet figures in soft white: range, outside temperature, your average speed this drive (time moving only, after the first minute) and the time.

@@ -135,6 +135,16 @@ setInterval(() => {
     if (typeof manual.wheelHeat === 'boolean') {
         hu.feed('de.bmw.body.steeringwheelcomfort.SteeringWheelClimate', 'heatingState', { functionalityCoded: true, availability: true, heating: manual.wheelHeat });
     }
+    // the Tuning layout (shared/tuning.js), only when the POST carries `throttle` (%): the pedal signal, and the engine unit's answer
+    // with `angles` (six ignition angles) and `knockMean` (the mean retard), handed over as values (the bench has no engine unit)
+    if (typeof manual.throttle === 'number') {
+        hu.feed('de.bmw.powertrain.AcceleratorPedal', 'AngleAcceleratorPedal', { actualValueAngleAcceleratorPedal: Math.round(manual.throttle / 0.025) });
+        if (hud && hud.tuning && Array.isArray(manual.angles)) {
+            const T = require('../shared/tuning.js'), m = { [T.PEDAL]: manual.throttle, [T.MEAN]: num('knockMean', 0) };
+            T.ANGLES.forEach((d, i) => { m[d] = manual.angles[i]; });
+            hud.tuning.feedEngine(m);
+        }
+    }
     // Auto Hold (hud.js AUTOH_IF), only when the POST carries `autoH`: 0 off, 1 on, 2 holding the car, or the car's name for it
     if (manual.autoH !== undefined && manual.autoH !== null) {
         hu.feed('de.bmw.chassis.VehicleStabilizationManagement', 'StandStillFunction', { statusAutoH: manual.autoH });

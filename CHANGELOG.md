@@ -2,6 +2,13 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Jan 1 2027
+
+- **HUD Widgets 0.18.0:**
+  - **New layout: Tuning.** A rev bar to 8,000 rpm, orange from 6,000 and red from 6,500. From 99% throttle it adds max boost, cylinder 1 timing and a knock bar for each cylinder with a line at 3°; they stay for 30 seconds after you lift.
+  - **Colours:** picking another theme (Classic, M, Night) changes the HUD's colours at once again.
+  - Not yet tested on a car.
+
 ## Dec 16 2026
 
 - **Cluster Themes retired.** Its three themes, Apex, Veloce and Circuit, moved to Cluster Themes Pro 1.18.0, and the free app is no longer offered in the Store. A car that already has it keeps it as it is, without updates. HUD Widgets stays free.

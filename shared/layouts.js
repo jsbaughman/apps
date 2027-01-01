@@ -21,6 +21,8 @@ const TYPES = {
     shiftbar: [],
     arc: ['signal', 'min', 'max'],
     revbar: ['barH'],
+    turev: ['barH'],
+    tubars: ['bars'],
     lights: [],
     badge: ['text', 'font', 'tone'],
     fill: [],
