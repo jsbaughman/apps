@@ -4196,7 +4196,7 @@ class HudApp {
      * A "limitsign" widget: the car's speed limit as a road sign (limit_sign.js paintSign: the US one in mph, the round one
      * in km/h), cleared while there is none. Painted only when the sign changes. Fonts: "font" (the US number), "wordFont"
      * (SPEED LIMIT), "roundFont" / "round3Font" (the round sign's two and three digits). "dark": a dark sign with light lettering
-     * (Midnight Pit Crew).
+     * (Midnight Pit Crew). "pole": the box's lowest px are a post the sign stands on, "face" [r, g, b] its white (Sunset Run).
      */
     _limitSign(x, force) {
         if (!limitSign) return;
@@ -4204,7 +4204,8 @@ class HudApp {
         const key = cur ? cur.shown + cur.unit : '';
         if (!force && key === x.last) return;
         x.last = key; x.lastPaint = Date.now();
-        this._blit(x, null, limitSign.paintSign(w.w, w.h, cur, { num: w.font, word: w.wordFont, round: w.roundFont, num3: w.round3Font }, w.dark === true));
+        this._blit(x, null, limitSign.paintSign(w.w, w.h, cur, { num: w.font, word: w.wordFont, round: w.roundFont, num3: w.round3Font }, w.dark === true,
+            w.pole ? { pole: w.pole, face: w.face } : null));
     }
 
     /** The steering wheel heating as the car sends it; each new value is logged whole (the first car test checks it). */
