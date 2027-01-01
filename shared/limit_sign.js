@@ -15,7 +15,7 @@
  *   const sign = new LimitSign(log);
  *   extra['de.bmw.dass.TrafficSignRecognition'] = { TrafficSignRecognition: (v) => sign.feed(v) };
  *   sign.now()  ->  { shown: 45, unit: 'mph' } or null (none, lifted, or nothing for STALE_MS)
- *   paintSign(w, h, cur, fonts) -> RGBA: a US sign (white, black frame, SPEED LIMIT) in mph, a round one (red ring) in km/h
+ *   paintSign(w, h, cur, fonts, dark, post: { pole, face }, see onPole) -> RGBA: a US sign (white, black frame, SPEED LIMIT) in mph, a round one (red ring) in km/h
  *
  * Plain Node 8 (the car's 8.16.2).
  */
@@ -113,8 +113,9 @@ const DARK = [17, 18, 21, 255], LIGHT = [240, 238, 238, 255], EDGE = [92, 92, 96
  * dark: a dark face with light lettering (and a thin grey rim) in place of the white one; the round sign keeps its red ring.
  * mph: the US "SPEED LIMIT" sign, a white upright rectangle with a black frame; km/h: the round European one.
  */
-function paintSign(w, h, cur, fonts, dark) {
-    const face = dark ? DARK : WHITE, letter = dark ? LIGHT : BLACK;
+function paintSign(w, h, cur, fonts, dark, post) {
+    if (post && post.pole) return onPole(w, h, cur, fonts, post);
+    const face = dark ? DARK : post && post.face ? post.face : WHITE, letter = dark ? LIGHT : BLACK;
     const out = Buffer.alloc(w * h * 4, 0);
     if (!cur) return out;
     const fill = (sd, c) => {
@@ -152,6 +153,31 @@ function paintSign(w, h, cur, fonts, dark) {
         const font = s.length > 2 ? fonts.num3 || fonts.round || fonts.num : fonts.round || fonts.num;
         const fh = textRaster.loadFont(font).metrics.cellHeight;
         stamp(out, w, h, s, font, 0, Math.round(cy - fh / 2), w, fh, letter);
+    }
+    return out;
+}
+
+/**
+ * The sign on a steel post that stands in the picture (Sunset Run): the box's lowest post.pole px are the post below the sign,
+ * lit warm on its left (the sun's side), its foot fading into the grass. post.face: the sign's white in that light.
+ */
+function onPole(w, h, cur, fonts, post) {
+    const out = Buffer.alloc(w * h * 4, 0);
+    if (!cur) return out;
+    const sh = h - post.pole, half = 2.5, cx = w / 2, foot = 12;
+    for (let y = Math.round(sh * 0.9); y < h; y++) {
+        const f = Math.min(1, (h - y) / foot), under = 1 - 0.45 * Math.max(0, 1 - (y - sh) / 14);   // the sign's shadow on it
+        for (let x = Math.floor(cx - half - 2); x <= cx + half + 2; x++) {
+            const d = Math.abs(x + 0.5 - cx) - half, t = (x + 0.5 - cx + half) / (2 * half);
+            over(out, y * w + x, [10, 8, 10], f * 0.55 * Math.max(0, Math.min(1, 1.5 - d)));
+            const c = t < 0.3 ? [232, 164, 116] : t < 0.7 ? [138, 126, 126] : [66, 64, 74];
+            over(out, y * w + x, c.map((v) => Math.round(v * under)), f * Math.max(0, Math.min(1, 0.5 - d)));
+        }
+    }
+    const sign = paintSign(w, sh, cur, fonts, false, { face: post.face });
+    for (let i = 0; i < w * sh; i++) {
+        const a = sign[i * 4 + 3] / 255;
+        if (a > 0) over(out, i, [sign[i * 4], sign[i * 4 + 1], sign[i * 4 + 2]], a);
     }
     return out;
 }
