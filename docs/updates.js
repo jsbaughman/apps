@@ -17,6 +17,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2027-01-01', app: 'pro', version: '1.52.1', kind: 'fix', image: false,
+    themes: ['Sunset Run', 'Tokyo Driftline', 'Ghost Sector'],
+    title: 'No more black steps in the top corners',
+    text: 'The picture now runs on into the top left and right corners, where a small black step showed under the hood.',
+  },
+  {
     date: '2027-01-01', app: 'pro', version: '1.52.0', kind: 'new',
     themes: ['Sunset Run'],
     title: 'New theme: Sunset Run',
