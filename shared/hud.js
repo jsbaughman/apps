@@ -185,8 +185,10 @@
  *   tdtach    effect layer; Tokyo Driftline's tach of nine climbing blocks and its marker (shaders.js tdtach, tools/gen_driftline.py),
  *             the blocks' geometry in the shader: "marks" [[thousand, x, y on the top edge, px it reaches down] ..] the marker's way,
  *             "mask" (R8, this layer's box): the numbers, which the light leaves out
+ *   srtach    effect layer; Sunset Run's tach (shaders.js srtach, tools/gen_sunsetrun.py): nine blocks that fill with a sweep of colour
+ *             up to the revs; "marks" and "mask" as tdtach's, the blocks' geometry in the shader
  *   gstach    effect layer; Ghost Sector's tach of nine blocks (shaders.js gstach, tools/gen_ghostsector.py), its geometry in the shader
- *   gslights  effect layer; its eight shift lights (shaders.js gslights): "lights" as anlights'; "tint": true (here and in gsbars) Tokyo
+ *   gslights  effect layer; its eight shift lights (shaders.js gslights): "lights" as anlights', an 8th number how many (8); "tint": true (here and in gsbars) Tokyo
  *             Driftline's greener cyan with white edges
  *   gsbars    effect layer; its gauges, stacks of five pieces (shaders.js gsbars): "bars" and "alt" as skbars', "r" [the lowest
  *             piece's bottom left x, bottom y, the pitch up, a piece's width]
@@ -195,7 +197,8 @@
  *             foot in degrees each way], "mask" (R8, this layer's box): what the sweep of light behind the needle leaves out
  *             (_needleTrail: from where the needle began to move, faded out once the revs hold)
  *   pclights  effect layer; its nine leaning shift lights (shaders.js pclights): "lights" as anlights'
- *   pcbars    effect layer; its rows of eight leaning pieces (shaders.js pcbars): "bars" and "alt" as skbars'
+ *   pcbars    effect layer; its rows of eight leaning pieces (shaders.js pcbars): "bars" and "alt" as skbars'; "pieces": so
+ *             many in a row, a little narrower, with a white heart (Sunset Run's six)
  *   vntach    effect layer; Vipera's needle with its neon trail over the arched band (shaders.js vntach, tools/gen_vipera.py): "knots"
  *             the needle's line [foot x, y, top x, y] at 0 .. 8 thousand (panel px), "trail" [px it reaches over the face, the
  *             light the band keeps far behind the needle 0..1, px over which it sinks to that], "mask" the band's light (R8, this
@@ -563,7 +566,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, hdash: 1, notach: 1, pitach: 1, crtach: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1, pctach: 1, pclights: 1, gstach: 1, gslights: 1, tdtach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, hdash: 1, notach: 1, pitach: 1, crtach: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1, pctach: 1, pclights: 1, gstach: 1, gslights: 1, tdtach: 1, srtach: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // the peak boost (Aero): bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // the revs' peak mark (Hexa)
 const HEXA_PEAK_HOLD = 2500;     // ms: Hexa's peak mark stays this long after a pull before it fades
@@ -3426,8 +3429,8 @@ class HudApp {
             c.uniform(ref, 'u_col', w.color ? [w.color[0], w.color[1], w.color[2], w.style === 'needle' ? 2 : 1] : [0.05, 0.58, 1, 0]);
             const m = this._maskAsset(w.mask, x.ci);
             if (m) c.bind(ref, 'u_mask', m.ref);
-        } else if (w.type === 'tdtach') {
-            // Tokyo Driftline's tach; the revs and the marker by _tachUniform
+        } else if (w.type === 'tdtach' || w.type === 'srtach') {
+            // Tokyo Driftline's (Sunset Run's) tach; the revs and the marker by _tachUniform
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, 0]);
             c.uniform(ref, 'u_rev', [0, 0, 0, 0]);
@@ -3536,7 +3539,7 @@ class HudApp {
         } else if (w.type === 'skbars' || w.type === 'pgbars' || w.type === 'vnbars' || w.type === 'pcbars' || w.type === 'gsbars') {
             // Sakura's (Pioggia's, Vipera's) gauges: filled by _update
             c.uniform(ref, 'u_size', [w.w, w.h]);
-            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, w.tint ? 1 : 0]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, w.pieces || (w.tint ? 1 : 0)]);
             for (let i = 0; i < 5; i++) { c.uniform(ref, 'u_r' + i, [0, 0, 1, 1]); c.uniform(ref, 'u_v' + i, [-1, 0, 0, 0]); }
         } else if (w.type === 'cineedle' || w.type === 'citach') {
             // Cinque's needles (tools/gen_cinque.py): "needles" (up to 3: { c: [x, y] on the panel, r: [foot, tip] px round
@@ -4423,8 +4426,8 @@ class HudApp {
         if (w.type === 'citach') { const n = w.needles[0], k = isNum(rpm) ? Math.max(0, rpm) / 1000 : 0; return ['u_p0', [1, n.w, k >= (w.red || 99) ? 1 : 0, this._knotPhi(n.knots, k)]]; }
         // Fiamma's needle: its direction along the knots (thousands)
         if (w.type === 'fitach') return ['u_rev', [0, 0, 0, this._knotPhi(w.knots, isNum(rpm) ? Math.max(0, rpm) / 1000 : 0)]];
-        // Tokyo Driftline's: the same blocks, and the marker's place on their top edge
-        if (w.type === 'tdtach') {
+        // Tokyo Driftline's, Sunset Run's: the same blocks, and the marker's place on their top edge
+        if (w.type === 'tdtach' || w.type === 'srtach') {
             const M = w.marks, k = isNum(rpm) ? Math.min(9, Math.max(0, rpm / 1000)) : -1;
             if (k < 0) return ['u_rev', [0, 0, 0, 0]];
             const i = Math.min(M.length - 2, Math.floor(k)), a = M[i], b = M[i + 1], t = k - i;

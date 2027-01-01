@@ -17,6 +17,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2027-01-01', app: 'pro', version: '1.52.0', kind: 'new',
+    themes: ['Sunset Run'],
+    title: 'New theme: Sunset Run',
+    text: 'An empty road into the sunset, seen from the driver\'s seat over a stitched dash. A sweep of colour fills the nine blocks of the tach as the revs rise, from deep blue through ice blue and amber to red, and everything lit flashes red at the shift point. The speed stands on the windscreen. The <b>BC button</b> goes round three pairs of gauges: boost and oil temperature, water temperature and oil pressure, and the battery charge and electric range of plug-in hybrids. Below are the heated steering wheel symbol, AUTO H and a dark speed limit sign.',
+  },
+  {
     date: '2026-12-31', app: 'pro', version: '1.51.0', kind: 'back',
     themes: ['Cerchio'],
     title: 'Cerchio is back in Pro',
