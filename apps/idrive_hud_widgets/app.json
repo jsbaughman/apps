@@ -1,8 +1,8 @@
 {
   "id": "idrive_hud_widgets",
   "title": "HUD Widgets",
-  "description": "Gear, shift lights, boost, oil, coolant and intake temperatures, a G-meter, trip figures and the song playing on the windshield HUD, in Classic, M or Night themes",
-  "version": "0.17.9",
+  "description": "Gear, shift lights, boost, knock at full throttle, oil, coolant and intake temperatures, a G-meter, trip figures and the song playing on the windshield HUD, in Classic, M or Night themes",
+  "version": "0.18.0",
   "vendor": "custom",
   "loggingId": "OAH1",
   "iconGlyph": "HUD",
@@ -39,7 +39,8 @@
     "hud_holiday.js",
     "garland.js",
     "license.js",
-    "bc_button.js"
+    "bc_button.js",
+    "tuning.js"
   ],
   "signals": {
     "de.bmw.infotainment.vehicle.CDS": {
@@ -57,6 +58,10 @@
       "statusSwitchDriveDynamicSport2": "rs",
       "statusActualValueTorque2": "rs",
       "statusFESVehicleDynamicSwitchHMI": "rs"
+    },
+    "de.bmw.powertrain.AcceleratorPedal": {
+      "AngleAcceleratorPedal": "s",
+      "_optional": "the throttle, for the Tuning layout"
     },
     "de.bmw.infotainment.misc.MDrive": {
       "controlDisplayMSystems": "rs",
@@ -179,6 +184,10 @@
           "Boost"
         ],
         [
+          "tuning",
+          "Tuning"
+        ],
+        [
           "warmup",
           "Warm-up"
         ],
@@ -253,6 +262,10 @@
           "Boost"
         ],
         [
+          "tuning",
+          "Tuning"
+        ],
+        [
           "warmup",
           "Warm-up"
         ],
@@ -313,6 +326,10 @@
           "Boost"
         ],
         [
+          "tuning",
+          "Tuning"
+        ],
+        [
           "warmup",
           "Warm-up"
         ],
@@ -371,6 +388,10 @@
         [
           "boost",
           "Boost"
+        ],
+        [
+          "tuning",
+          "Tuning"
         ],
         [
           "warmup",

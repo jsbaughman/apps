@@ -31,6 +31,7 @@ SIGNALS = {'rpm': 4200, 'speed': 98, 'gear': 3, 'oil': 95, 'coolant': 90, 'boost
            'fuelL': 38, 'range': 310, 'ambient': 18, 'tyreP': 2.4, 'tyreT': 30, 'gLat': 0.42, 'gLong': -0.3,
            # a made-up song for the Vector layouts' music panel (the bench feeds it as the head unit's now playing)
            'mediaTitle': 'Demo Song', 'mediaArtist': 'Artist Name', 'mediaElapsed': 83, 'mediaTotal': 250}
+TUNING = {'rpm': 6800, 'boost': 1.73, 'throttle': 100, 'angles': [6, 6, 2.1, 6, 4, 6], 'knockMean': 1}
 # picture sizes in device px (the page is drawn at logical px and scaled about 1.165 on the car's screen)
 SIZES = {
     # the panel's small picture (280 x 105) is made from the big one on the car (shared/previews.js): disk room
@@ -108,6 +109,7 @@ def main():
     try:
         for name in layouts:
             post(port, '/setting', {'key': 'hudLayout', 'value': name})
+            post(port, '/signals', {'mode': 'manual', 'values': dict(SIGNALS, **TUNING) if name == 'tuning' else SIGNALS})
             time.sleep(4)
             png = os.path.join(raw, name + '.png')
             shot(port, sz['src'], png)

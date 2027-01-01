@@ -56,6 +56,11 @@
  *   revbar    effect layer; shaders.js revbar, the G20-style slanted rev bar (Redline layout):
  *             "barH" bar height, "top" room for the marks above it, "slant" px, "over" rpm past the
  *             redline's thousand the scale runs to (1000: a 7000 redline gives 0..8)
+ *   turev     effect layer (shaders.js turev): the Tuning layout's rev bar, drawn as revbar but with a fixed scale and no shift
+ *             point: "max" rpm (8000), "barH", "slant" px, "warm" [rpm the orange starts at, rpm it has blended into red by]
+ *   tubars    effect layer (shaders.js tubars): the Tuning layout's knock bars, one a cylinder: "bars" [first bar's x, pitch,
+ *             width, bottom y] px from the layer's left and top, "full" degrees at the top, "limit" degrees: a dashed line,
+ *             and red over it (tuning.js); "showWhen"
  *   lights    effect layer; shaders.js lights, shift lights filling from "from" rpm (3000) up to the shift point
  *   badge     image layer; a rounded tag with text: "tone" verdict (the last shift's grade colour) or cold
  *   fill      effect layer; a solid colour (role "color", default "bg") over the whole widget, with an
@@ -375,6 +380,8 @@
  * {{tripDist}} (this drive's distance, 1 decimal, no unit)
  * {{runLabel}} (0-60 MPH, 0-100 KM/H): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
  * {{badge}}: the model picked on the Badge tab (badges.js), "BMW X3 M40i" with the lettering on, '' for none.
+ * {{tuneBoost}} {{tuneTiming}}: a full-throttle run's highest boost and cylinder 1's ignition timing (tuning.js), with
+ * "showWhen": "tune" (at 99 % throttle and for 30 s after).
  * Warnings: a text showing oil, coolant or boost (a {{oil}} / {{coolant}} / {{boost}} token, or a readout slot with that
  * sensor) flashes in the shift red while the value is over "warnOil" / "warnCoolant" / "warnIntake" (C) / "warnBoost" (bar),
  * or under "warnOilP" (bar, oil pressure, only with the engine running); 0 = off.
@@ -461,6 +468,7 @@ try { limitSign = require('./limit_sign'); } catch (e) { /* not packed: no sign 
 // the steering wheel heating (de.bmw.body.steeringwheelcomfort.SteeringWheelClimate, field heatingState): three booleans,
 // { functionalityCoded, availability, heating }; on or off only, no level. Read only (facts from IterioDev/car-apps, seen on
 // a G82, and cauliflowermossgrape/idrive7-apps' edrive). Shown by "showWhen": "wheelHeat" (ArcoX5M)
+const PEDAL_IF = 'de.bmw.powertrain.AcceleratorPedal';   // the Tuning layout's throttle (tuning.js)
 const WHEEL_IF = 'de.bmw.body.steeringwheelcomfort.SteeringWheelClimate';
 /** heatingState -> true (heating), false (not), null (no value in it). The fields may sit one struct down. */
 function wheelHeatOf(v) {
@@ -618,7 +626,7 @@ function cachedText(w, h, s, o) {
 }
 // settings that always rebuild (they pick another layout, change the theme's colours or what is placed where); every
 // other setting first tries _softSwitch, which swaps text in the layers already on the cluster
-const HARD_KEYS = ['hudLayout', 'byMode', 'inComfort', 'inSport', 'inSportPlus', 'inEco', 'keepStrip', 'holiday', 'nightDim', 'redline', 'demo', 'mapInTheme', 'vetroCamTach', 'showBoost', 'vetroHv', 'viaggioFace'];
+const HARD_KEYS = ['hudLayout', 'hudTheme', 'dayTheme', 'byMode', 'inComfort', 'inSport', 'inSportPlus', 'inEco', 'keepStrip', 'holiday', 'nightDim', 'redline', 'demo', 'mapInTheme', 'vetroCamTach', 'showBoost', 'vetroHv', 'viaggioFace'];
 // (0.17.4: "Leave BMW's bottom strip clear" is gone. Since 0.17.0 every cluster theme ends above BMW's strip anyway;
 // its squeeze to 662 / 720 only lifted the theme off the bottoms of BMW's own gauges, car photo Nov 14 2026.)
 // settings that only change what a text shows (the next tick paints it), no rebuild
@@ -952,6 +960,8 @@ class HudApp {
         this.bcLayout = false;           // the active layout has a widget shown or hidden by "bcAlt"
         this.bc = new BcButton(() => this._guard('bc', () => this._bcPress()));
         this.limit = limitSign ? new limitSign.LimitSign(this.log) : null;   // the car's speed limit sign (limit_sign.js)
+        this.tuning = null;              // the Tuning layout's readings (tuning.js, _tuningOn), made for the first layout that shows them
+        this.needsTuning = false;
         this.wheelHeat = null;           // the steering wheel heating: true on, false off, null not known (WHEEL_IF)
         this.wheelRaw = '';
         this.autoHold = null;            // Auto Hold: 'holding', 'on' (not holding), null off or not known (AUTOH_IF)
@@ -1050,7 +1060,23 @@ class HudApp {
         this.needsOilP = /oilP/.test(j);
         this.needsHv = /hvSoc|evRange/.test(j);
         this.needsFuel = /fuel/i.test(j);
+        this.needsTuning = shown.some((w) => w.type === 'tubars' || w.showWhen === 'tune');
+        if (this.needsTuning) this._tuningOn(); else if (this.tuning) this.tuning.reset();
     }
+    /** The Tuning layout's readings. Loaded on first use, as the directions: an app without such a layout needn't ship tuning.js. */
+    _tuningOn() {
+        if (!this.tuning) this.tuning = new (require('./tuning').Tuning)(this.log);
+        return this.tuning;
+    }
+    /** Every tick while the Tuning layout shows. */
+    _tuneTick(boost, now) {
+        if (!this.needsTuning || !this.tuning) return;
+        const d = this.car.data();
+        if (!!d.demo !== !!this.tuneDemo) { this.tuneDemo = !!d.demo; this.tuning = null; this._tuningOn(); }   // no made-up value stays for the car's own
+        if (d.demo) this.tuning.demo(d, now);
+        this.tuning.step(now, d.demo && !isNum(boost) ? 1.2 * Math.min(1, (d.rpm || 0) / 4000) : boost);
+    }
+
     /** A sensor's value now, as its slot shows it ('--' without one). */
     sensorValue(sn) { return sn ? this._token(sn.tok) : '--'; }
     sensorUnit(sn) {
@@ -1268,6 +1294,8 @@ class HudApp {
         // the speed limit sign (limit_sign.js): an event the car sends about twice a second. Optional (app.json); only
         // asked for by an app that declares it (so an app that doesn't logs no missing interface)
         if (limitSign && this._declares(limitSign.IFACE)) extra[limitSign.IFACE] = { [limitSign.EVENT]: (v) => this.limit.feed(v) };
+        // the accelerator pedal (tuning.js), for the Tuning layout; only for an app that declares it
+        if (this._declares(PEDAL_IF)) extra[PEDAL_IF] = { AngleAcceleratorPedal: (v) => { if (this.needsTuning && this.tuning && !this.tuneDemo) this.tuning.feedPedal(v); } };
         // the steering wheel heating (WHEEL_IF): sent on a change, read again now and then. Optional (app.json), as the sign
         if (this._declares(WHEEL_IF)) extra[WHEEL_IF] = { $pollMs: 15000, heatingState: (v) => this._wheelFeed(v) };
         // Auto Hold (AUTOH_IF): sent on a change. Optional (app.json), as the sign
@@ -1582,6 +1610,11 @@ class HudApp {
             const link = new ReadOnlyDiag(this.ctx.signals, this.log, { silentAfter: Infinity });
             Promise.resolve().then(() => link.init()).catch((e) => this.log.info('engine unit link not available: ' + (e && e.message || e)));
             rd = new DidReader(link, { ecu: (dme && dme.ecu) || 18 });
+            // the Tuning layout's readings: as quick as the engine unit answers, near full throttle only (tuning.js)
+            this.tuneTimer = setInterval(() => this._guard('tuning', () => {
+                const d = this.car.data();
+                if (this.needsTuning && this.tuning && !d.demo && d.rpm > 300) this.tuning.poll(link, (dme && dme.ecu) || 18);
+            }), 50);
             if (this.config.license) this.vinTimer = setTimeout(() => this._guard('vin', () => this._vinProbe(link, (dme && dme.ecu) || 18)), VIN_FIRST_MS);
         } catch (e) { this.log.info('engine unit boost off: ' + (e && e.message || e)); return; }
         this.dmeTimer = setInterval(() => this._guard('engine unit boost', () => {
@@ -1651,7 +1684,7 @@ class HudApp {
         clearInterval(this.tickTimer); clearInterval(this.tachTimer);
         clearInterval(this.themeTimer);
         clearInterval(this.statusTimer);
-        clearInterval(this.dmeTimer); clearTimeout(this.vinTimer);
+        clearInterval(this.dmeTimer); clearInterval(this.tuneTimer); clearTimeout(this.vinTimer);
         clearInterval(this.claimTimer);
         clearTimeout(this.statusAskT);
         clearTimeout(this.diagTimer); this.diagTimer = null;
@@ -2502,6 +2535,8 @@ class HudApp {
             case 'pullPeak': { const v = this._pullShown(); return v === null ? '' : usP ? fix(v * 14.5038, 1) : fix(v, 2); }
             case 'pullPeakLabel': return this._pullShown() === null ? '' : 'PEAK';
             case 'boostPeak': { const v = this.boostPeak; return usP ? fix(isNum(v) ? v * 14.5038 : v, 1) : fix(v, 2); }
+            case 'tuneBoost': { const v = this.tuning ? this.tuning.boost() : null; return usP ? fix(isNum(v) ? v * 14.5038 : v, 1) : fix(v, 2); }
+            case 'tuneTiming': { const v = this.tuning ? this.tuning.angle() : null; return isNum(v) ? v.toFixed(1) + '°' : '--'; }
             case 'run': { const v = this.runs.shown(Date.now()); return isNum(v) ? v.toFixed(this.runs.state === 'run' ? 1 : 2) : '0.00'; }
             case 'runBest': { const v = this.runs.best[us ? 'us' : 'metric']; return v > 0 ? v.toFixed(2) : '-.--'; }
             case 'runState': return this.runs.word();
@@ -2838,7 +2873,7 @@ class HudApp {
         this.mapShown = this.setting('mapUp');
         if (name === 'off') {
             this._wazeWant();
-            this.problem = null; this.layoutTheme = null; this.needsBoost = false; this.needsIntake = false; this.needsHv = false; this.needsFuel = false;
+            this.problem = null; this.layoutTheme = null; this.needsBoost = false; this.needsIntake = false; this.needsHv = false; this.needsFuel = false; this.needsTuning = false;
             this.log.info('off: nothing drawn, BMW\'s own ' + (this.target === 'panel' ? 'cluster' : 'HUD') + ' shows');
             return;
         }
@@ -3784,6 +3819,27 @@ class HudApp {
             c.uniform(ref, 'u_on', rgba(color(t, w.color || 'hot')));
             c.uniform(ref, 'u_offC', rgba(color(t, 'track')));
             c.uniform(ref, 'u_slant', [w.slant || 0]);
+        } else if (w.type === 'turev') {
+            // Classic keeps the blue the layout was asked for in; M and Night use their own rev colour
+            const max = w.max || 8000, k = w.warm || [6000, 6500];
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_geo', [w.barH, w.slant || 11, max / 500, 0]);
+            c.uniform(ref, 'u_warm', [k[0] / max, k[1] / max]);
+            c.uniform(ref, 'u_cool', rgb(this.themeName === 'night' ? t.rev.to : w.cool || [40, 150, 255]));
+            c.uniform(ref, 'u_amber', rgb([255, 140, 20]));
+            c.uniform(ref, 'u_hot', rgb(t.hot));
+            c.uniform(ref, 'u_fg', rgb(t.fg));
+            c.uniform(ref, 'u_rev', [0, 0, 0, 0]);
+        } else if (w.type === 'tubars') {
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_bars', w.bars);
+            c.uniform(ref, 'u_limit', [(w.limit || 3) / (w.full || 6)]);
+            c.uniform(ref, 'u_ok', rgb(this.themeName === 'night' ? t.fg : [70, 225, 120]));
+            c.uniform(ref, 'u_hot', rgb(t.hot));
+            c.uniform(ref, 'u_fg', rgb(t.fg));
+            c.uniform(ref, 'u_track', rgba(t.track));
+            c.uniform(ref, 'u_ka', [-1, -1, -1]);
+            c.uniform(ref, 'u_kb', [-1, -1, -1]);
         } else if (w.type === 'revbar') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_top', [w.top || 8]);
@@ -4266,6 +4322,7 @@ class HudApp {
         if (sw === '!mapUp') return this.setting('mapUp') !== true;
         if (sw === 'nav') return this.navShown === true;      // the nav widget shows a turn now (Angled's turn card)
         if (sw === '!nav') return this.navShown !== true;
+        if (sw === 'tune') return !!this.tuning && this.tuning.shown();   // a full-throttle run, or up to 30 s after it (Tuning)
         if (sw === 'wheelHeat') return this.wheelHeat === true;   // the steering wheel heating is on (ArcoX5M's icon)
         if (sw === 'autoHold') return this.autoHold === 'on';     // Auto Hold is on, not holding the car (Rettilineo)
         if (sw === 'autoHolding') return this.autoHold === 'holding';   // ... and holds it
@@ -4451,6 +4508,7 @@ class HudApp {
             return ['u_rev', [1, 2, 3].map((j) => Math.round((a[j] + (b[j] - a[j]) * t) * 4) / 4).concat([f(9000)])];
         }
         // Ghost Sector's blocks: one a thousand, the 8's fills up to 9000
+        if (w.type === 'turev') return ['u_rev', [0, 0, 0, f(w.max || 8000)]];
         if (w.type === 'gstach') return ['u_rev', [0, 0, 0, f(9000)]];
         // Midnight Pit Crew's needle: its length and direction along the knots (thousands)
         if (w.type === 'pctach') {
@@ -4481,6 +4539,7 @@ class HudApp {
         const b = this._boost();
         if (isNum(b) && (!isNum(this.boostPeak) || b > this.boostPeak)) this.boostPeak = b;
         this._pullPeak(b, now);
+        this._tuneTick(b, now);
         if (!this.client.ready) return;
         // shift light: blink the whole bar at 8 Hz once the rpm reaches the redline
         const rpm = this._raw('rpm');
@@ -5211,6 +5270,15 @@ class HudApp {
             if (!force && lit === x.last) return;
             x.last = lit;
             x.c.uniform(x.ref, 'u_lit', [lit]);
+        } else if (w.type === 'tubars') {
+            // each cylinder's knock retard (0..1 of "full", a sliver at 0), -1 none read, all below -1 while hidden
+            const on = this._shownNow(w), full = w.full || 6;
+            const k = (this.tuning ? this.tuning.knock() : [null, null, null, null, null, null]).map((v) => (!on ? -2 : !isNum(v) ? -1 : Math.round(Math.min(1, v / full) * 200) / 200));
+            const key = k.join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            x.c.uniform(x.ref, 'u_ka', k.slice(0, 3));
+            x.c.uniform(x.ref, 'u_kb', k.slice(3));
         } else if (w.type === 'revbar') {
             const rpm = this._raw('rpm'), sp = this._shift();
             const v = isNum(rpm) ? Math.round(Math.max(0, rpm) / 10) * 10 : 0;

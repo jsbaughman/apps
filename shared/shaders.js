@@ -5956,4 +5956,92 @@ void main() {
 }
 `;
 
-module.exports = { srtach: SRTACH, tdtach: TDTACH, gstach: GSTACH, gslights: GSLIGHTS, gsbars: GSBARS, pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };
+const TUREV = `// The Tuning HUD layout's rev bar (GLSL ES 1.00): a slanted bar in pieces of 500 rpm, its scale ticks under it. Cool up to
+// u_warm.x, orange there and blended into red by u_warm.y, red on. Unlit pieces faint; a white needle leads the fill.
+//   u_size px;  u_geo: bar height, slant px, pieces, 0;  u_warm: 0..1 of the scale;  u_rev.w the revs 0..1 of the scale
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_geo;
+uniform vec2 u_warm;
+uniform vec3 u_cool;
+uniform vec3 u_amber;
+uniform vec3 u_hot;
+uniform vec3 u_fg;
+uniform vec4 u_rev;
+
+vec3 tint(float k) {
+    return k < u_warm.x ? u_cool : mix(u_amber, u_hot, clamp((k - u_warm.x) / (u_warm.y - u_warm.x), 0.0, 1.0));
+}
+
+void main() {
+    vec2 p = v_uv * u_size;
+    float h = u_geo.x, bw = u_size.x - u_geo.y - 2.0, piece = bw / u_geo.z;
+    vec4 c = vec4(0.0);
+    if (p.y <= h) {
+        float s = p.x - 1.0 - u_geo.y * (h - p.y) / h;             // px along the bar at this height
+        float k = s / bw;
+        float n = floor(s / piece + 0.5);
+        float gap = clamp(abs(s - n * piece) - 0.7, 0.0, 1.0);
+        float body = clamp(s + 0.5, 0.0, 1.0) * clamp(bw - s + 0.5, 0.0, 1.0) * gap;
+        // the blend starts with a whole piece: a hair into the next one keeps its edge clean
+        float lit = clamp(u_rev.w * bw - s + 0.5, 0.0, 1.0);
+        c = vec4(tint(k + 0.0005), body * mix(0.32, 1.0, lit));
+        if (u_rev.w > 0.005) {
+            float nd = clamp(2.2 - abs(s - u_rev.w * bw), 0.0, 1.0);
+            c = vec4(mix(c.rgb, vec3(1.0), nd), max(c.a, nd));
+        }
+    } else {
+        float s = p.x - 1.0, n = floor(s / piece + 0.5), y = p.y - h - 3.0;
+        float big = mod(n, 2.0) < 0.5 ? 1.0 : 0.0;
+        float a = clamp(mix(0.8, 1.1, big) + 0.5 - abs(s - n * piece), 0.0, 1.0) * (y >= 0.0 && y <= mix(3.0, 6.0, big) ? 1.0 : 0.0);
+        float k = n / u_geo.z;
+        c = vec4(k < u_warm.x - 0.001 ? u_fg : tint(k + 0.0005), a);
+    }
+    gl_FragColor = c;
+}
+`;
+
+const TUBARS = `// The Tuning HUD layout's knock bars (GLSL ES 1.00): one bar a cylinder, filled to the degrees knock control pulled, green up
+// to the limit and red over it, with the limit as a dashed line across all six.
+//   u_bars: the first bar's left x, the pitch, a bar's width, the bars' bottom y (px);  u_limit 0..1
+//   u_ka, u_kb: the six fills 0..1, -1 no reading, -2 hidden (single vec3s: array uniforms in a loop fail on the car)
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_bars;
+uniform float u_limit;
+uniform vec3 u_ok;
+uniform vec3 u_hot;
+uniform vec3 u_fg;
+uniform vec4 u_track;
+uniform vec3 u_ka;
+uniform vec3 u_kb;
+
+void main() {
+    vec2 p = v_uv * u_size;
+    float i = floor((p.x - u_bars.x) / u_bars.y), x = p.x - u_bars.x - i * u_bars.y;
+    float v = i < 0.5 ? u_ka.x : i < 1.5 ? u_ka.y : i < 2.5 ? u_ka.z : i < 3.5 ? u_kb.x : i < 4.5 ? u_kb.y : u_kb.z;
+    if (u_ka.x < -1.5) { gl_FragColor = vec4(0.0); return; }
+    float up = u_bars.w - p.y;                                     // px over the bars' foot
+    float row = i > -0.5 && i < 5.5 ? clamp(up + 0.5, 0.0, 1.0) : 0.0;
+    float bar = row * clamp(x + 0.5, 0.0, 1.0) * clamp(u_bars.z - x + 0.5, 0.0, 1.0);
+    float fill = v < -0.5 ? 0.0 : clamp(max(2.0, v * u_bars.w) - up + 0.5, 0.0, 1.0);
+    vec4 c = mix(vec4(u_track.rgb, u_track.a * 0.45), vec4(v > u_limit + 0.002 ? u_hot : u_ok, 1.0), fill);
+    c.a *= bar;
+    float len = u_bars.y * 5.0 + u_bars.z, lx = p.x - u_bars.x;
+    float dash = mod(lx, 8.0) < 5.0 && lx >= 0.0 && lx <= len ? 1.0 : 0.0;
+    float ln = clamp(1.3 - abs(up - u_limit * u_bars.w), 0.0, 1.0) * dash;
+    gl_FragColor = vec4(mix(c.rgb, u_fg, ln), max(c.a, ln));
+}
+`;
+
+module.exports = { turev: TUREV, tubars: TUBARS, srtach: SRTACH, tdtach: TDTACH, gstach: GSTACH, gslights: GSLIGHTS, gsbars: GSBARS, pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };
