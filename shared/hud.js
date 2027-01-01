@@ -700,10 +700,14 @@ const VIN_FIRST_MS = 1000, VIN_RETRY_MS = [3000, 5000, 10000, 30000];   // a lic
 const WAKE_MS = 180000, WAKE_EVERY_MS = 10000;
 const FUEL_EVERY_MS = 10000, FUEL_RETRY_MS = 300000, FUEL_STALE_MS = 60000;
 const HV_EVERY_MS = 5000, HV_RETRY_MS = 60000, HV_STALE_MS = 20000;
-// The electric range ("evRange"): the charge times km per % of it, learned from this car's electric driving (engine off,
-// moving: the distance against the charge it used, regen included), kept in evrange.json; until 3 % of it has been
-// driven, EV_KM_PER_PCT (a typical plug-in hybrid: about 50 km on a full charge). The last EV_KEEP_KM km count.
-const EV_KM_PER_PCT = 0.5, EV_MIN_PCT = 3, EV_KEEP_KM = 150;
+// The electric range ("evRange"), our own estimate (no signal with the car's own figure is known): the charge above
+// EV_RESERVE_PCT (about where a plug-in hybrid starts its engine; idrive7-apps' eDrive counts down to 11 % too) times km
+// per % of it. That is learned from this car's electric driving (engine off: the distance against the charge it used,
+// regen and short stops included), kept in evrange.json; until 3 % of it has been driven, EV_KM_PER_PCT. The last
+// EV_KEEP_KM km count. The setting "evFull" (km on a full battery) replaces both.
+const EV_KM_PER_PCT = 0.5, EV_MIN_PCT = 3, EV_KEEP_KM = 150, EV_RESERVE_PCT = 11;
+const EV_STOP_MS = 300000;    // a stop longer than this is parking: what it uses is no longer counted
+const EV_FILE_V = 2;          // evrange.json before 2 (Pro 1.52) left out the charge used at stops: learned again
 // BMW's speed scale: even steps to 120 mph (180 km/h), then wider ones to 200 mph (320 km/h)
 const SPEED_SCALE = { us: [0, 20, 40, 60, 80, 100, 120, 160, 200], metric: [0, 30, 60, 90, 120, 150, 180, 250, 320] };
 /** speed (display unit) -> 0..1 along a scale of evenly spaced labels */
@@ -883,7 +887,7 @@ class HudApp {
         try { const m = JSON.parse(fs.readFileSync(this.tzFile, 'utf8')).offsetMin; if (tz.valid(m)) this.carTz = m; } catch (e) { /* none yet */ }
         this.evFile = path.join(ctx.dataDir || '.', 'evrange.json');
         this.ev = { km: 0, pct: 0 };         // electric driving learned: km, % of charge it used
-        try { const e = JSON.parse(fs.readFileSync(this.evFile, 'utf8')); if (isNum(e.km) && isNum(e.pct)) this.ev = { km: e.km, pct: e.pct }; } catch (e) { /* none yet */ }
+        try { const e = JSON.parse(fs.readFileSync(this.evFile, 'utf8')); if (e.v === EV_FILE_V && isNum(e.km) && isNum(e.pct)) this.ev = { km: e.km, pct: e.pct }; } catch (e) { /* none yet */ }
         this.evLast = null;                  // the last reading: { t, soc }
         this.needsHv = false;            // a shown widget uses it
         this.fuelObd = null; this.fuelObdAt = 0;  // %, the fuel level from the engine unit (FUEL_OBD)
@@ -3958,22 +3962,32 @@ class HudApp {
     }
 
     /**
-     * The electric range's learning (EV_KM_PER_PCT): between two charge readings, while moving on electric power alone
-     * (revs under 300), the distance at the current speed and the charge used; saved now and then.
+     * The electric range's learning (EV_KM_PER_PCT): between two charge readings on electric power alone (revs under 300),
+     * the distance at the current speed and the charge used; saved now and then. At a stop only a new lowest charge
+     * counts, so neither charging nor a reading that flickers teaches anything.
      */
     _evLearn(soc, t) {
-        const L = this.evLast;
-        this.evLast = { t, soc };
+        const L = this.evLast, S = this.evStop;
+        this.evLast = { t, soc }; this.evStop = null;
         if (!L) return;
-        const dt = t - L.t, d = this.car.data(), sp = d.speed, rpm = this._raw('rpm');
-        if (dt <= 0 || dt > 15000 || !isNum(sp) || sp < 5 || !isNum(rpm) || rpm >= 300) return;
-        const km = sp * dt / 3600000, used = L.soc - soc;
-        if (used < -2) return;               // charging, not driving
+        const dt = t - L.t, sp = this.car.data().speed, rpm = this._raw('rpm');
+        if (dt <= 0 || dt > 15000 || !isNum(sp) || !isNum(rpm) || rpm >= 300) return;
+        if (soc <= EV_RESERVE_PCT) return;   // held there by the car, driving as a hybrid
+        let km = 0, used = L.soc - soc;
+        if (sp < 5) {
+            const stop = this.evStop = S || { t: L.t, low: L.soc };
+            used = Math.max(0, stop.low - soc);
+            stop.low = Math.min(stop.low, soc);
+            if (!used || t - stop.t > EV_STOP_MS) return;
+        } else {
+            km = sp * dt / 3600000;
+            if (used < -2) return;           // charging, not driving
+        }
         this.ev.km += km; this.ev.pct += used;
         if (this.ev.km > EV_KEEP_KM) { const f = EV_KEEP_KM / this.ev.km; this.ev.km *= f; this.ev.pct *= f; }
         if (!this.evSaved || t - this.evSaved > 60000) {
             this.evSaved = t;
-            try { fs.writeFileSync(this.evFile, JSON.stringify(this.ev)); } catch (e) { this.log.warn('EV range: cannot save ' + this.evFile + ' (' + e.message + ')'); }
+            try { fs.writeFileSync(this.evFile, JSON.stringify(Object.assign({ v: EV_FILE_V }, this.ev))); } catch (e) { this.log.warn('EV range: cannot save ' + this.evFile + ' (' + e.message + ')'); }
         }
     }
 
@@ -3981,8 +3995,10 @@ class HudApp {
     _evRangeKm() {
         const soc = this._raw('hvSoc');
         if (!isNum(soc)) return null;
-        const per = this.ev.pct >= EV_MIN_PCT && this.ev.km > 0 ? Math.min(3, Math.max(0.15, this.ev.km / this.ev.pct)) : EV_KM_PER_PCT;
-        return Math.max(0, soc * per);
+        const full = Number(this.setting('evFull'));       // 'auto' or not in this app: learned
+        const per = full > 0 ? full / (100 - EV_RESERVE_PCT)
+            : this.ev.pct >= EV_MIN_PCT && this.ev.km > 0 ? Math.min(3, Math.max(0.15, this.ev.km / this.ev.pct)) : EV_KM_PER_PCT;
+        return Math.max(0, soc - EV_RESERVE_PCT) * per;
     }
 
     /** A bar: its own signal, or its "alt" while the setting "altWhen" is off ("Show boost" off: intake). */
