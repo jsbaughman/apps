@@ -17,6 +17,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2027-01-01', app: 'pro', version: '1.53.0', kind: 'feature',
+    themes: ['Sunset Run', 'Tokyo Driftline', 'Ghost Sector', 'Gemelli', 'Arco Garage', 'Cerchio', 'Arco Map', 'Arco', 'Cinque', 'Rettilineo', 'Rotondo', 'Corsa'],
+    title: 'Plug-in hybrids: a more careful electric range',
+    text: 'The electric range could read higher than the car\'s own. It now counts down to about where the engine starts, not to an empty battery, and it learns from the charge used at stops too. It is still an estimate: if it doesn\'t match your car, set <b>Full-charge EV range</b> on the Settings tab to what your car shows on a full battery.',
+  },
+  {
     date: '2027-01-01', app: 'pro', version: '1.52.1', kind: 'look',
     themes: ['Sunset Run', 'Tokyo Driftline', 'Ghost Sector'],
     title: 'Sunset Run: the speed limit on a roadside sign',
