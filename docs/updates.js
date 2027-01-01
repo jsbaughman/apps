@@ -8,6 +8,7 @@
 //   themes:  the themes it touches; the first one's picture (images/cluster-<name>.png) is shown,
 //            except on a 'feature'; [] for a change to the whole app
 //   kind:    'new' (a new theme), 'feature', 'look' (a visual change), 'fix' or 'removed' (a theme taken out)
+//            or 'back' (a theme taken out earlier that returns)
 //   text:    a sentence or two for drivers; HTML is allowed
 //   car:     optional, true once it has been seen working on a car
 //   image:   optional, a picture in images/ to show instead of the theme's (a close-up of what changed), or false for none.
@@ -15,6 +16,12 @@
 //            theme itself looks (Aero's backgrounds)
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
+  {
+    date: '2026-12-31', app: 'pro', version: '1.51.0', kind: 'back',
+    themes: ['Cerchio'],
+    title: 'Cerchio is back in Pro',
+    text: 'The round chrome tach with the car of your choice standing in its face is back in the Themes list, the same as before, with its settings: <b>Car</b> (M3, X6 M, X5 M, M4, X3 M or 5 Series) and <b>Car in the tach</b>, which puts the speed in the middle when off. If it was your theme before it was taken out, pick it again in the Themes tab.',
+  },
   {
     date: '2026-12-31', app: 'pro', version: '1.50.0', kind: 'new',
     themes: ['Tokyo Driftline'],

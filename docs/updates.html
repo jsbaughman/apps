@@ -49,7 +49,7 @@
   .tag { font: 600 11px/1 Barlow, sans-serif; letter-spacing: 0.12em; text-transform: uppercase; padding: 5px 9px; border-radius: 6px; white-space: nowrap; }
   .tag.free { background: rgba(70, 200, 120, 0.14); color: #6fdc9a; }
   .tag.pro { background: var(--red-soft); color: #ff6b6e; }
-  .tag.k-new { background: rgba(255, 200, 60, 0.14); color: #ffd25e; }
+  .tag.k-new, .tag.k-back { background: rgba(255, 200, 60, 0.14); color: #ffd25e; }
   .tag.k-feature { background: rgba(90, 160, 255, 0.14); color: #8dbdff; }
   .tag.k-look { background: rgba(190, 130, 255, 0.14); color: #c9a2ff; }
   .tag.k-removed { background: rgba(255, 255, 255, 0.08); color: #c9ccd4; }
@@ -135,9 +135,9 @@
 
 <div id="lb"><img alt=""></div>
 
-<script src="updates.js?v=2026-12-31d"></script>
+<script src="updates.js?v=2026-12-31e"></script>
 <script>
-  const KIND = { new: 'New theme', feature: 'Feature', look: 'Look', fix: 'Fix', removed: 'Removed' };
+  const KIND = { new: 'New theme', back: 'Back in Pro', feature: 'Feature', look: 'Look', fix: 'Fix', removed: 'Removed' };
   const slug = (name) => name.toLowerCase().replace(/ /g, '-');
   const fmt = (iso) => {
     const d = new Date(iso + 'T12:00:00');
