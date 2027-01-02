@@ -114,6 +114,15 @@
  *   aestrip   effect layer; Aero's bottom row beside BMW's gear box (shaders.js aestrip): black, or its backdrop carried on
  *   adash     effect layer; the whole Aero theme (shaders.js adash, layout made by tools/gen_aero.py): the rev rail, the left
  *             rails ("arcs" picked), frame lines, tyres, fuel column
+ *   rdash     effect layer; the whole Vetro theme (shaders.js rdash, layout made by tools/gen_vetro.py): "tach" [cx, cy, r,
+ *             start deg, sweep deg, thousands], "red" rpm, "left" [end x, top y, bottom y, bow] (the left panel), "right" [top
+ *             y, bottom y, right x at the top, at the bottom], "bars" (4: { x, y, w, signal, min, max, alt, altWhen }: the
+ *             left bars; "alt" the signal shown instead while the setting "altWhen" is off), "fuel" [x, y, w], "hv" [x, y,
+ *             height] (the HV battery gauge, shown with the setting "vetroHv"), "tbox" [box half w, half h, wheel dx,
+ *             wheel scale]; the Waze map in the left panel ("hole", "holeWhen" mapUp) with "mapCar", "mapTbox" and "mapBars"
+ *             ({ of: bar index, x, y, w }) for the right panel meanwhile; "car"
+ *             [cx, cy, box dx, wheel dy] (the tyres); the face by the "vetroDial" setting
+ *   rneedle   effect layer; Vetro's needle and cap over the rev counter's numbers (shaders.js rneedle): "tach" as rdash's
  *   hfloor    effect layer; the Hexa theme's backdrop (shaders.js hfloor, layout made by tools/gen_hexa.py): the hex floor, the
  *             black well, "panels" (up to 8 gauge panels, up to 6 corners each: the first 4 left, the next 4 right), "warn"
  *             per panel ({ signal, amber, red, low }: its frame amber or red, _hexaWarn), "barAt" (the power and torque tick
@@ -442,7 +451,7 @@ function picImage(w) {
     if (!(p.w > 0 && p.h > 0) || (p.w === w.w && p.h === w.h)) return null;
     return { iw: p.w, ih: p.h, sampling: 'bilinear' };
 }
-const { paintCarTop, paintHexaPanel } = require('./car_top');
+const { paintCarTop, paintCarXray, paintHexaPanel } = require('./car_top');
 const shaders = require('./shaders');
 const calibration = require('./calibration');
 const Car = require('./kit/car');
@@ -574,9 +583,9 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, hdash: 1, notach: 1, pitach: 1, crtach: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1, pctach: 1, pclights: 1, gstach: 1, gslights: 1, tdtach: 1, srtach: 1 };   // dashes whose u_shift _tachTick sends
-const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // the peak boost (Aero): bar under which a pull ends, ms, bar to show from
-const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // the revs' peak mark (Hexa)
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, rdash: 1, hdash: 1, notach: 1, pitach: 1, crtach: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1, pctach: 1, pclights: 1, gstach: 1, gslights: 1, tdtach: 1, srtach: 1 };   // dashes whose u_shift _tachTick sends
+const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // the peak boost (Vetro, Aero): bar under which a pull ends, ms, bar to show from
+const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // the revs' peak mark (Vetro's lit ladder, Hexa)
 const HEXA_PEAK_HOLD = 2500;     // ms: Hexa's peak mark stays this long after a pull before it fades
 // Viaggio's faces ("viaggioFace"): the band's colour and its top's (0..1); the turn card comes forward under VIAGGIO_NEAR_M
 const VIAGGIO_FACES = {
@@ -587,6 +596,7 @@ const VIAGGIO_FACES = {
     black: { face: [0.157, 0.157, 0.169], zone: [0.47, 0.118, 0.055] },
 };
 const VIAGGIO_NEAR_M = 152;
+const TUNE_STALE_MS = 6000, TUNE_RAIL_MAX = 35, TUNE_TIMEOUT_MS = 600, TUNE_RETRY_MS = 5000;   // Vetro's Tuning tiles: a reading older than this shows none; the rail's scale, MPa
 const FLAME_MS = [450, 700];       // Corsa's exhaust flames (coflame): an upshift's burst, a downshift's pops (ms)
 // Midnight Pit Crew's sweep behind the needle (_needleTrail): degrees (31 a thousand rpm) and ms
 const TRAIL_STILL = 2.2, TRAIL_TURN = 4, TRAIL_HOLD = 2500, TRAIL_FADE = 1200, TRAIL_RISE = 150, TRAIL_DROP = 450;
@@ -626,7 +636,7 @@ function cachedText(w, h, s, o) {
 }
 // settings that always rebuild (they pick another layout, change the theme's colours or what is placed where); every
 // other setting first tries _softSwitch, which swaps text in the layers already on the cluster
-const HARD_KEYS = ['hudLayout', 'hudTheme', 'dayTheme', 'byMode', 'inComfort', 'inSport', 'inSportPlus', 'inEco', 'keepStrip', 'holiday', 'nightDim', 'redline', 'demo', 'mapInTheme', 'vetroCamTach', 'showBoost', 'vetroHv', 'viaggioFace'];
+const HARD_KEYS = ['hudLayout', 'hudTheme', 'dayTheme', 'byMode', 'inComfort', 'inSport', 'inSportPlus', 'inEco', 'keepStrip', 'holiday', 'nightDim', 'redline', 'demo', 'mapInTheme', 'vetroRev', 'vetroBright', 'vetroRight', 'vetroCamTach', 'showBoost', 'vetroHv', 'viaggioFace'];
 // (0.17.4: "Leave BMW's bottom strip clear" is gone. Since 0.17.0 every cluster theme ends above BMW's strip anyway;
 // its squeeze to 662 / 720 only lifted the theme off the bottoms of BMW's own gauges, car photo Nov 14 2026.)
 // settings that only change what a text shows (the next tick paints it), no rebuild
@@ -675,7 +685,7 @@ function mediaText(v) {
 /** Seconds as m:ss. */
 function clockOf(sec) { const t = Math.max(0, Math.floor(sec)); return Math.floor(t / 60) + ':' + ('0' + (t % 60)).slice(-2); }   // its speed scale: 0..200 mph by 20, 0..330 km/h by 30 (linear)
 const ROAD_DASH_M = 12;            // the Sport road: metres per dash and gap (shaders.js sdash u_road)
-const CUE_TYPES = { lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true, cdash: true, ldash: true, adash: true, hdash: true, notach: true };
+const CUE_TYPES = { lights: true, shiftbar: true, revbar: true, revarc: true, ribbon: true, mtach: true, cdash: true, ldash: true, adash: true, rdash: true, hdash: true, notach: true };
 // the shift-light test (page.js Alerts): rpm climbs from TEST_FROM to just past the shift point, then holds
 const TEST_FROM = 1500, TEST_CLIMB_MS = 2500, TEST_HOLD_MS = 1200;
 // night colours (Cluster Themes "nightDim"): after sunset the theme's whites and greys go to this brightness
@@ -1060,6 +1070,7 @@ class HudApp {
         this.needsOilP = /oilP/.test(j);
         this.needsHv = /hvSoc|evRange/.test(j);
         this.needsFuel = /fuel/i.test(j);
+        this.needsTune = /\{\{(afr|hpfp|timing|knockR)/.test(j);
         this.needsTuning = shown.some((w) => w.type === 'tubars' || w.showWhen === 'tune');
         if (this.needsTuning) this._tuningOn(); else if (this.tuning) this.tuning.reset();
     }
@@ -1601,13 +1612,15 @@ class HudApp {
         const hasIntake = !!(dme && Array.isArray(dme.intake) && dme.intake.length);
         const hasOilP = !!(dme && Array.isArray(dme.oilP) && dme.oilP.length);
         let rd = null, busy = false, baro = 101.3, baroAt = 0, intakeAsk = 0, oilAsk = 0, oilMiss = 0, hvAsk = 0, hvMiss = 0, fuelAsk = 0, fuelMiss = 0;
-        let wakeAt = Date.now(), ran = false;
+        let tuneAsk = 0, tuneLink = null, wakeAt = Date.now(), ran = false;
+        const tunePick = {}, tuneTry = {};      // per Tuning value: the candidate that answers; when the next one was tried
         try {
             // the kit's read-only link: anything but a read (22 / OBD 01) is refused before it leaves the head unit.
             // silentAfter Infinity: never skip a unit that stopped answering; the retry timers below pace that.
             const { ReadOnlyDiag } = require('./kit/readonly-diag');
             const { DidReader } = require('./kit/dids');
             const link = new ReadOnlyDiag(this.ctx.signals, this.log, { silentAfter: Infinity });
+            tuneLink = link;
             Promise.resolve().then(() => link.init()).catch((e) => this.log.info('engine unit link not available: ' + (e && e.message || e)));
             rd = new DidReader(link, { ecu: (dme && dme.ecu) || 18 });
             // the Tuning layout's readings: as quick as the engine unit answers, near full throttle only (tuning.js)
@@ -1628,7 +1641,9 @@ class HudApp {
             const wantOilP = hasOilP && this.needsOilP && now - oilAsk >= pace(oilMiss, 500, 30000);
             const wantHv = this.needsHv && now - hvAsk >= pace(hvMiss, HV_EVERY_MS, HV_RETRY_MS);
             const wantFuel = this.needsFuel && now - fuelAsk >= pace(fuelMiss, FUEL_EVERY_MS, FUEL_RETRY_MS);
-            if (busy || this.car.data().demo || (!wantBoost && !wantIntake && !wantOilP && !wantHv && !wantFuel)) return;
+            // Vetro's Tuning tiles: lambda, its target, the rail pressure, timing and knock retard, about 3 times a second
+            const wantTune = !!(dme && dme.tune) && this.needsTune && now - tuneAsk >= 250;
+            if (busy || this.car.data().demo || (!wantBoost && !wantIntake && !wantOilP && !wantHv && !wantFuel && !wantTune)) return;
             busy = true;
             (async () => {
                 if (wantFuel) {
@@ -1651,6 +1666,10 @@ class HudApp {
                     } else if (++hvMiss === 3) {
                         this.log.info('hybrid battery: no answer from the battery unit (' + ((rd.raws[rd.key(HV_SOC)] || {}).why || '?') + '); asked once a minute');
                     }
+                }
+                if (wantTune) {
+                    tuneAsk = now;
+                    await this._tuneRead(dme.tune, rd, tuneLink, tunePick, tuneTry);
                 }
                 if (wantIntake) {
                     intakeAsk = now;
@@ -2532,6 +2551,12 @@ class HudApp {
         switch (tok) {
             case 'u:pressure': return usP ? 'psi' : 'bar';
             case 'intake': { const v = this._raw('intake'); return fix(isNum(v) ? (usT ? v * 9 / 5 + 32 : v) : v, 0); }
+            case 'afr': case 'afrT': { const t = this.tune || {}, k = tok === 'afr' ? 'lambda' : 'lambdaT';
+                return isNum(t[k]) && Date.now() - (t[k + 'At'] || 0) < TUNE_STALE_MS ? fix(t[k] * 14.7, 1) : '--'; }
+            case 'hpfp': { const t = this.tune || {}; if (!(isNum(t.rail) && Date.now() - (t.railAt || 0) < TUNE_STALE_MS)) return '--';
+                return usP ? fix(t.rail * 145.038, 0) : fix(t.rail * 10, 0); }     // MPa: psi, or bar
+            case 'timing': case 'knockR': { const t = this.tune || {}, k = tok === 'timing' ? 'ign' : 'kr';
+                return isNum(t[k]) && Date.now() - (t[k + 'At'] || 0) < TUNE_STALE_MS ? fix(t[k], 1) : '--'; }
             case 'pullPeak': { const v = this._pullShown(); return v === null ? '' : usP ? fix(v * 14.5038, 1) : fix(v, 2); }
             case 'pullPeakLabel': return this._pullShown() === null ? '' : 'PEAK';
             case 'boostPeak': { const v = this.boostPeak; return usP ? fix(isNum(v) ? v * 14.5038 : v, 1) : fix(v, 2); }
@@ -2664,7 +2689,7 @@ class HudApp {
                 if (d.manual) return '';         // a manual gearbox has no programme
                 return d.stage === 'D' || (!d.stage && isNum(d.gear) && d.gear > 0) ? this._program(d) : '';
             }
-            case 'progWord': {       // in drive AUTO (D, S) or MANUAL (M), else nothing (Notte); a manual gearbox: nothing
+            case 'progWord': {       // in drive AUTO (D, S) or MANUAL (M), else nothing (Vetro, Notte); a manual gearbox: nothing
                 const d = this.car.data();
                 if (d.manual) return '';
                 return d.stage === 'D' || (!d.stage && isNum(d.gear) && d.gear > 0) ? (this._program(d) === 'M' ? 'MANUAL' : 'AUTO') : '';
@@ -2912,6 +2937,11 @@ class HudApp {
         this.layoutTheme = layout.theme && THEMES[layout.theme] ? layout.theme : null;
         this.themeName = this._themeName();
         this.theme = THEMES[this.themeName] || THEMES.classic;
+        // Vetro's brighter look ("vetroBright"): the type full white, the silver numbers brighter
+        if (this.themeName === 'vetro' && this.setting('vetroBright') === true) {
+            this.theme = Object.assign({}, this.theme, { fg: [255, 255, 255, 255], dim: [222, 228, 236, 255], num: [255, 255, 255, 255],
+                numLow: [184, 188, 198, 255], head: [245, 248, 252, 255] });
+        }
         this.hudHoliday = this._hudHoliday();      // the HUD's holiday colours (hud_holiday.js), null for none
         if (this.hudHoliday) this.theme = hudHoliday.theme(this.theme, this.hudHoliday);
         this.nightOn = this._nightDim();
@@ -3161,6 +3191,7 @@ class HudApp {
         else if (w.type === 'garland') { x.tw = new Garland.Twinkle(w); this._blit(x, null, Garland.paint(w, x.tw.lvl, null)); }
         else if (w.type === 'limitsign') this._limitSign(x, true);
         else if (w.type === 'icon' && w.icon === 'carTop') this._blit(x, null, paintCarTop(w.w, w.h));   // the tyre panel's car (car_top.js)
+        else if (w.type === 'icon' && w.icon === 'carXray') this._blit(x, null, paintCarXray(w.w, w.h));   // Vetro's x-ray car
         else if (w.type === 'icon' && w.icon === 'hexaPanel') this._blit(x, null, paintHexaPanel(w.w, w.h, w.pts.map((p) => [p[0] - w.x, p[1] - w.y])));   // Hexa's HV panel
         else if (w.type === 'icon' && w.icon === 'picture' && !w.showWhen && !w.alt) {
             const im = sheet ? null : picImage(w);   // a picture stored smaller than its box: sent at its own size, scaled up
@@ -3175,7 +3206,7 @@ class HudApp {
             this._blit(x, null, x.px);
         }
         else if (w.type === 'icon') this._blit(x, null, paintIcon(w.icon, w.w, w.h, color(t, w.color || 'fg')));
-        if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'adash' || w.type === 'aestrip') this._dashLook(x);
+        if (w.type === 'cdash' || w.type === 'ldash' || w.type === 'adash' || w.type === 'aestrip' || w.type === 'rdash') this._dashLook(x);
         if (w.type === 'sdash') {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_geo', w.geo);
@@ -3668,6 +3699,42 @@ class HudApp {
             c.uniform(ref, 'u_face', F.face);
             c.uniform(ref, 'u_zone', F.zone);
             c.uniform(ref, 'u_misc', [this.nightOn ? 1 : 0, this.setting('viaggioFace') === 'red' ? 1 : 0, 0, 0]);
+        } else if (w.type === 'rneedle') {
+            // Vetro's needle over the numbers (tools/gen_vetro.py): "tach" as the dash's; white on the red face
+            const T = w.tach;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_tach', [T[0] - w.x, T[1] - w.y, T[2], 0]);
+            c.uniform(ref, 'u_sweep', [T[3], T[4]]);
+            c.uniform(ref, 'u_col', this.setting('vetroDial') === 'red' ? [0.94, 0.95, 0.96] : [0.92, 0.11, 0.086]);
+        } else if (w.type === 'rdash') {
+            // Vetro (tools/gen_vetro.py): see the header; the face by "vetroDial" (black, red, yellow)
+            const T = w.tach, L = w.left, Rg = w.right, F = w.fuel, C = w.car;
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_tach', [T[0] - w.x, T[1] - w.y, T[2], 0]);
+            c.uniform(ref, 'u_scale', [T[3], T[4], T[5], (w.red || 7200) / (T[5] * 1000)]);
+            c.uniform(ref, 'u_dial', [{ red: 1, yellow: 2 }[this.setting('vetroDial')] || 0]);
+            c.uniform(ref, 'u_rev', [this.setting('vetroRev') === 'ladder' ? 1 : 0, 0, 0]);
+            c.uniform(ref, 'u_bright', [this.setting('vetroBright') === true ? 1 : 0]);
+            c.uniform(ref, 'u_tune', [this._tuneOn(w) ? 1 : 0]);
+            const Lm = w.mapLeft && this.setting('mapHere') ? [w.mapLeft].concat(L.slice(1)) : L;   // the panel out to the edge while the map shows
+            c.uniform(ref, 'u_left', [Lm[0] - w.x, Lm[1] - w.y, Lm[2] - w.y, Lm[3]]);
+            c.uniform(ref, 'u_right', [Rg[0] - w.y, Rg[1] - w.y, Rg[2] - w.x, Rg[3] - w.x]);
+            // while the map shows in the left panel ("hole", "holeWhen" mapUp), the tyres smaller ("mapCar", "mapTbox") and
+            // two of the bars under the car ("mapBars")
+            const mapOn = !!(w.hole && this.setting('mapUp') === true);
+            const C2 = mapOn && w.mapCar ? w.mapCar : C;
+            c.uniform(ref, 'u_car', [C2[0] - w.x, C2[1] - w.y, C2[2], C2[3]]);
+            c.uniform(ref, 'u_tbox', (mapOn && w.mapTbox) || w.tbox || [68, 37, 69, 1]);
+            // the Tuning panel: the tyre boxes become its four tiles ("tune" [first x, y, w, h], 22 / 18 px apart)
+            if (this._tuneOn(w)) {
+                const U = w.tune, hw = U[2] / 2, hh = U[3] / 2;
+                c.uniform(ref, 'u_car', [U[0] + U[2] + 11 - w.x, U[1] + U[3] + 9 - w.y, hw + 11, hh + 9]);
+                c.uniform(ref, 'u_tbox', [hw, hh, 60, 1]);
+            }
+            c.uniform(ref, 'u_hole', this._hole(w));
+            c.uniform(ref, 'u_fuel', [F[0] - w.x, F[1] - w.y, F[2], 0]);
+            c.uniform(ref, 'u_hv', this._hvAt(w) ? this._hvAt(w).concat([0]) : [-1, 0, 1, 0]);
+            c.uniform(ref, 'u_hvLie', [w.mapHv && this.setting('mapHere') ? 1 : 0]);
         } else if (w.type === 'cdash') {
             // Apex (tools/gen_apex.py): "tach" [cx, cy, outer r, band, start deg, sweep deg, thousands], "zones" [amber, red] rpm,
             // "panels" [left inner x, right inner x, glow top y, bottom y], "bars" (up to 4: {x, y, w, signal, min, max, red}),
@@ -4001,6 +4068,7 @@ class HudApp {
     _dashLook(x) {
         x.c.uniform(x.ref, 'u_plain', [this.setting('backdrops') === false ? 1 : 0]);
         if (x.w.type === 'cdash') x.c.uniform(x.ref, 'u_bgStyle', [this.setting('apexBackdrop') === 'carbon' ? 1 : 0]);
+        if (x.w.type === 'rdash') x.c.uniform(x.ref, 'u_dial', [{ red: 1, yellow: 2 }[this.setting('vetroDial')] || 0]);
         if (x.w.type === 'adash' || x.w.type === 'aestrip') x.c.uniform(x.ref, 'u_bgStyle', [{ carbon: 1, metal: 2, gunmetal: 3, leather: 4 }[this.setting('aeroBackdrop')] || 0]);
     }
 
@@ -4015,6 +4083,77 @@ class HudApp {
         if (!isNum(v)) return 0;
         if (r.low) return v <= r.red ? 2 : v <= r.amber ? 1 : 0;
         return v >= r.red ? 2 : v >= r.amber ? 1 : 0;
+    }
+
+    /** Vetro's HV gauge with the setting on: [x, y, height] in the layer, upright, or lying above the panel (height < 0) while the map shows. */
+    _hvAt(w) {
+        if (!w.hv || this.setting('vetroHv') !== true) return null;
+        const h = w.mapHv && this.setting('mapHere') ? w.mapHv : w.hv;
+        return [h[0] - w.x, h[1] - w.y, Math.abs(h[2])];
+    }
+
+    /** Vetro's right panel shows the Tuning tiles now: the layout has them, the setting asks for them, the map isn't up. */
+    _tuneOn(w) { return !!(w.tune && this.setting('vetroRight') === 'tuning' && !this.setting('mapHere')); }
+
+    /** The Tuning tiles' tracks, 0..1: AFR on 10..16, HPFP on 0..TUNE_RAIL_MAX MPa, timing on 0..40 deg, knock retard on 0..6 deg. */
+    _tuneVals() {
+        const t = this.tune || {}, fresh = (k) => isNum(t[k]) && Date.now() - (t[k + 'At'] || 0) < TUNE_STALE_MS;
+        const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 200) / 200;
+        return [fresh('lambda') ? q((t.lambda * 14.7 - 10) / 6) : 0, fresh('rail') ? q(t.rail / TUNE_RAIL_MAX) : 0,
+            fresh('ign') ? q(t.ign / 40) : 0, fresh('kr') ? q(t.kr / 6) : 0];
+    }
+
+    /**
+     * The Tuning tiles' readings in ONE request: every value whose answering candidate is a BMW identifier goes in a single
+     * 22 request (the unit answers the ones it has, each after its identifier); a value an OBD PID answers is asked on its
+     * own. A value nothing answered yet (or that dropped out of the reply) tries its next candidate, at most every
+     * TUNE_RETRY_MS, with a short timeout: a candidate the unit ignores can't stall the rest.
+     */
+    async _tuneRead(cfg, rd, link, pick, tried) {
+        const T = this.tune || (this.tune = {}), now = Date.now(), keys = ['lambda', 'lambdaT', 'rail', 'ign', 'kr'];
+        const cand = (k) => (cfg[k] || [])[pick[k] || 0];
+        const put = (k, c, bytes) => {
+            let raw = 0;
+            for (let i = 0; i < c.bytes; i++) raw = raw * 256 + bytes[i];
+            if (c.signed && raw >= Math.pow(2, 8 * c.bytes - 1)) raw -= Math.pow(2, 8 * c.bytes);
+            const v = raw * (c.factor == null ? 1 : c.factor) + (c.offset || 0);
+            if ((c.min != null && v < c.min) || (c.max != null && v > c.max)) return false;
+            T[k] = v; T[k + 'At'] = Date.now();
+            return true;
+        };
+        const got = {};
+        const multi = keys.filter((k) => cand(k) && cand(k).did);
+        if (multi.length && link && link.readMany) {
+            const ecu = cfg.ecu || 0x12;
+            const u = await link.readMany(ecu, multi.map((k) => parseInt(cand(k).did, 16)), TUNE_TIMEOUT_MS).catch(() => null);
+            if (u && u[0] === 0x62) {
+                for (let i = 1; i + 2 <= u.length;) {
+                    const did = (u[i] << 8) | u[i + 1], k = multi.find((x) => parseInt(cand(x).did, 16) === did);
+                    if (!k || i + 2 + cand(k).bytes > u.length) break;
+                    got[k] = put(k, cand(k), u.slice(i + 2, i + 2 + cand(k).bytes));
+                    i += 2 + cand(k).bytes;
+                }
+            }
+        }
+        for (const k of keys) {
+            const c = cand(k);
+            if (c && c.obd && !got[k]) {
+                const v = await rd.read(Object.assign({ timeoutMs: TUNE_TIMEOUT_MS }, c)).catch(() => null);
+                if (isNum(v)) { T[k] = v; T[k + 'At'] = Date.now(); got[k] = true; }
+            }
+            if (got[k] || !(cfg[k] || []).length || now - (tried[k] || 0) < TUNE_RETRY_MS) continue;
+            // nothing from this one: try its next candidate on its own
+            tried[k] = now;
+            const n = cfg[k].length, j = ((pick[k] || 0) + 1) % n, c2 = cfg[k][j];
+            const v = await rd.read(Object.assign({ timeoutMs: TUNE_TIMEOUT_MS }, c2)).catch(() => null);
+            if (isNum(v)) {
+                pick[k] = j; T[k] = v; T[k + 'At'] = Date.now();
+                this.log.info('tuning: ' + k + ' from ' + (c2.did || 'OBD ' + c2.obd) + ' (' + (c2.note || '') + ')');
+            } else if (!tried[k + 'Logged'] || j === 0) {
+                tried[k + 'Logged'] = true;
+                this.log.info('tuning: ' + k + ': ' + (c2.did || 'OBD ' + c2.obd) + ' gives nothing (' + ((rd.raws[rd.key(c2)] || {}).why || '?') + ')');
+            }
+        }
     }
 
     /**
@@ -4376,6 +4515,11 @@ class HudApp {
             if (x.w.type === 'pctach') this._needleTrail(x, u[1][3], now);
             const k = x.w.type === 'hdash' || x.w.type === 'sktach' || x.w.type === 'pgtach' || x.w.type === 'vntach' ? u[1].join(',') : u[1][3];
             if (k !== x.lastTach) { x.lastTach = k; x.c.uniform(x.ref, u[0], u[1]); }
+            // Vetro's lit ladder: the revs' peak after a pull, held a moment, then fading out
+            if (x.w.type === 'rdash' && this.setting('vetroRev') === 'ladder') {
+                const pv = this._revPeak(now, u[1][3]), pk = pv.join(',');
+                if (pk !== x.lastRevPeak) { x.lastRevPeak = pk; x.c.uniform(x.ref, 'u_rev', [1, pv[0], pv[1]]); }
+            }
         });
     }
 
@@ -4490,6 +4634,7 @@ class HudApp {
         if (w.type === 'cdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(T[6] * 1000)]]; }
         if (w.type === 'ldash') { const A = w.arc; return ['u_arcA', [A[4], A[5], A[6], f(A[7] * 1000)]]; }
         if (w.type === 'adash') { const Sc = w.scale; return ['u_scale', [Sc[0] - w.x, Sc[1] - w.x, Sc[2], f(Sc[2] * 1000)]]; }
+        if (w.type === 'rdash' || w.type === 'rneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(T[5] * 1000)]]; }
         if (w.type === 'vdash') { const T = w.tach; return ['u_tachA', [T[4], T[5], T[6], f(VDASH_RPM)]]; }
         if (w.type === 'vitach') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
         if (w.type === 'noneedle') { const T = w.tach; return ['u_tach', [T[0] - w.x, T[1] - w.y, T[2], f(8000)]]; }
@@ -5185,6 +5330,33 @@ class HudApp {
             x.last = key;
             x.c.uniform(x.ref, 'u_bars', bars);
             x.c.uniform(x.ref, 'u_warn', warn, { type: 'float' });
+        } else if (w.type === 'rdash') {
+            const q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 400) / 400;
+            const mapOn = !!(w.hole && this.setting('mapUp') === true);
+            const bars = (mapOn && w.mapBars ? w.mapBars.map((m) => Object.assign({}, w.bars[m.of], { x: m.x, y: m.y, w: m.w })) : (w.bars || []))
+                .slice(0, 4).map((b) => this._altBar(b));
+            const bv = bars.map((b) => { const v = this._raw(b.signal); return isNum(v) ? q((v - b.min) / (b.max - b.min)) : 0; });
+            const low = isNum(w.tyreLow) ? w.tyreLow : 33;
+            const ts = ['FL', 'FR', 'RL', 'RR'].map((k) => { const v = this._tyre('p', k); return isNum(v) ? (Math.round(v * 14.5038) < low ? 2 : 1) : 0; });
+            const fuel = this._raw('fuel'), fl = isNum(fuel) ? Math.round(Math.min(1, Math.max(0, fuel)) * 100) / 100 : 0;
+            const hv = this._raw('hvSoc'), hvF = isNum(hv) ? Math.round(Math.min(1, Math.max(0, hv / 100)) * 200) / 200 : 0;
+            // the peak boost marker on the first bar while it shows boost (setting "vetroPeak")
+            const pk = this._pullShown(), b0 = bars[0];
+            const pkF = pk !== null && b0 && b0.signal === 'boost' ? Math.round(Math.min(1, Math.max(0, (pk - b0.min) / (b0.max - b0.min))) * 400) / 400 : -1;
+            const key = bv.concat(ts, [fl, hvF, pkF], this._tuneOn(w) ? this._tuneVals() : []).join('|');
+            if (!force && key === x.last) return;
+            x.last = key;
+            if (force) { const tu = this._tachUniform(x); x.lastTach = tu[1][3]; x.c.uniform(x.ref, tu[0], tu[1]); }
+            const bu = [];
+            bars.forEach((b, i) => bu.push(b.x - w.x, b.y - w.y, b.w, bv[i]));
+            while (bu.length < 16) bu.push(0, -999, 1, 0);
+            x.c.uniform(x.ref, 'u_bars', bu, { type: 'vec4' });
+            x.c.uniform(x.ref, 'u_tyre', ts);
+            const F = w.fuel;
+            x.c.uniform(x.ref, 'u_fuel', [F[0] - w.x, F[1] - w.y, F[2], fl]);
+            x.c.uniform(x.ref, 'u_peak', [pkF]);
+            if (this._tuneOn(w)) x.c.uniform(x.ref, 'u_tuneV', this._tuneVals());
+            if (this._hvAt(w)) x.c.uniform(x.ref, 'u_hv', this._hvAt(w).concat([hvF]));
         } else if (w.type === 'cdash') {
             const T = w.tach, q = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
             const rpm = this._raw('rpm');

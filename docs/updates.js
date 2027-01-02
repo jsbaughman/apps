@@ -17,6 +17,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2027-01-01', app: 'pro', version: '1.54.0', kind: 'back',
+    themes: ['Vetro'],
+    title: 'Vetro is back in Pro',
+    text: 'The round dial under glass on a metal floor is back in the Themes list, the same as before, with its settings: <b>Dial colour</b> (black, red or yellow), <b>Rev display</b> (needle or lit ladder), <b>Right panel</b> (tires or tuning readings) and <b>Brighter look</b>. If it was your theme before it was taken out, pick it again in the Themes tab.',
+  },
+  {
     date: '2027-01-01', app: 'pro', version: '1.53.0', kind: 'feature',
     themes: ['Sunset Run', 'Tokyo Driftline', 'Ghost Sector', 'Gemelli', 'Arco Garage', 'Cerchio', 'Arco Map', 'Arco', 'Cinque', 'Rettilineo', 'Rotondo', 'Corsa'],
     title: 'Plug-in hybrids: a more careful electric range',

@@ -6,7 +6,7 @@
 
 ## Cluster Works: [cluster-works.com](https://cluster-works.com)
 
-**[cluster-works.com](https://cluster-works.com)** is the home of the cluster themes: every theme with its picture, videos filmed in the car, what's new in each update, and the place to buy Cluster Themes Pro ($50, licensed to your car). Twenty-eight themes so far, all live with your real revs, speed, gear, temperatures, boost and tyre pressures. A few of them:
+**[cluster-works.com](https://cluster-works.com)** is the home of the cluster themes: every theme with its picture, videos filmed in the car, what's new in each update, and the place to buy Cluster Themes Pro ($50, licensed to your car). Twenty-nine themes so far, all live with your real revs, speed, gear, temperatures, boost and tyre pressures. A few of them:
 
 <table>
   <tr>
@@ -27,7 +27,7 @@
 
 ## Cluster Themes Pro (paid)
 
-Twenty-eight themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Sunset Run, Tokyo Driftline, Ghost Sector, Midnight Pit Crew, Vipera, Pioggia, Sakura, Zaffiro, Fiamma, Gemelli, Angled, Angolo, Arco Garage, Cerchio, Arco Map, Arco, Cinque, Rettilineo, Rotondo, Corsa, Cromo, Pista, Aero, Hexa, Viaggio, Notte, Apex and Veloce. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex and Veloce were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
+Twenty-nine themes for the instrument cluster, in a paid app ($50) licensed to one car by its VIN: Sunset Run, Tokyo Driftline, Ghost Sector, Midnight Pit Crew, Vipera, Pioggia, Sakura, Zaffiro, Fiamma, Gemelli, Angled, Angolo, Arco Garage, Cerchio, Arco Map, Arco, Cinque, Rettilineo, Rotondo, Corsa, Cromo, Pista, Aero, Vetro, Hexa, Viaggio, Notte, Apex and Veloce. Pick one on the center screen, or let it follow the SPORT / COMFORT / ECO PRO buttons. Apex and Veloce were the free Cluster Themes app's until December 2026, when they moved to Pro and the free app was retired. All the themes are at [cluster-works.com](https://cluster-works.com); see [Getting Cluster Themes Pro](#getting-cluster-themes-pro).
 
 ### Cromo
 
@@ -40,6 +40,12 @@ Five dials in polished dark chrome: a yellow needle over a rev band that lights 
 A British hypercar style: a silver rev rail across the top of deep navy, with orange accents and a big gear in the middle.
 
 <p align="center"><img src="docs/images/cluster-aero.png" width="900" alt="Aero"></p>
+
+### Vetro
+
+An Italian GT style: a round dial under glass on a perforated metal floor, framed by blue glass panels.
+
+<p align="center"><img src="docs/images/cluster-vetro.png" width="900" alt="Vetro"></p>
 
 ### Hexa
 
