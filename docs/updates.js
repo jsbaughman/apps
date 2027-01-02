@@ -17,6 +17,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2027-01-02', app: 'pro', version: '1.56.1', kind: 'look',
+    themes: ['Classico'],
+    title: 'Classico: truly round dials',
+    text: 'The four dials were a little taller than wide; now they are perfect circles, with their marks and needles lined up to match. The panel around them is black.',
+  },
+  {
     date: '2027-01-02', app: 'pro', version: '1.56.0', kind: 'new',
     themes: ['Classico'],
     title: 'New theme: Classico',
