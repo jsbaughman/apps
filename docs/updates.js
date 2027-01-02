@@ -17,6 +17,12 @@
 // Then set the ?v= after updates.js in updates.html to today's date, so browsers fetch the new list instead of a cached one.
 window.UPDATES = [
   {
+    date: '2027-01-02', app: 'pro', version: '1.56.0', kind: 'new',
+    themes: ['Classico'],
+    title: 'New theme: Classico',
+    text: 'The round black dials and orange needles of the eighties and nineties. The <b>odometer</b> shows your car\'s real mileage, the <b>trip counter</b> counts this drive, and the <b>MPG gauge</b> in the foot of the tach shows what the engine is burning right now (l/100 km with metric units).',
+  },
+  {
     date: '2027-01-02', app: 'pro', version: '1.55.0', kind: 'look',
     themes: ['Arco', 'Arco Garage', 'Cerchio'], image: 'update-arco-silver-x3m.jpg',
     title: 'Arco, Arco Garage and Cerchio: a silver X3 M',
