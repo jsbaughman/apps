@@ -2103,8 +2103,10 @@ class HudApp {
      * candidates the app listens to (its app.json; main.js gives them to the page), so none shows "--" for ever.
      */
     modeDiagLines(names) {
-        if (this.setting('byMode') !== true) return [];
-        return (names || ['HMI', 'MDrive', 'Engine', 'Sport2']).map((n, i) => (i ? '' : 'Drive mode check: ') + n + '  ' + (this.modeDiag[n] || '--'));
+        // the Tuning layout: what the engine unit gives (tuning.js), readable with the engine idling
+        const eng = this.needsTuning && this.tuning && !this.car.data().demo ? this.tuning.lines() : [];
+        if (this.setting('byMode') !== true) return eng;
+        return eng.concat((names || ['HMI', 'MDrive', 'Engine', 'Sport2']).map((n, i) => (i ? '' : 'Drive mode check: ') + n + '  ' + (this.modeDiag[n] || '--')));
     }
 
 /* ---------------- theme, units, values ---------------- */

@@ -4,6 +4,7 @@ Newest first. Dates are when the build was pushed.
 
 ## Jan 2 2027
 
+- **HUD Widgets 0.18.2:** the Tuning layout showed max boost but no timing and no knock on a car. The likely cause: it asked the engine unit for everything in one request and had no second way if that went unanswered. It now finds out with the engine running which values the unit has, one at a time as Live Data does, before the first pull, and then asks for as many at once as the unit takes. Where cylinder 1's own timing isn't there, the engine's timing stands in. The Settings tab shows what the engine unit answers while the Tuning layout is on.
 - **HUD Widgets 0.18.1:** the revs on the HUD now respond like the cluster themes' tach, in every layout: they run on between the car's readings, and on a shift they move to the new gear's revs as the gear changes. The app learns your gear ratios while you drive and keeps them; with a manual gearbox only the first part works. Settings > Tach response has the other choices ("Smooth" is how it was). Not yet tested on a car.
 
 ## Jan 1 2027
