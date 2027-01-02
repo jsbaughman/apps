@@ -137,6 +137,8 @@ Layout, drive mode switching, which sensor each readout shows, where the HUD sit
 
 **Switching off:** the app puts nothing new on the HUD while the car is switching on or off, and takes its layers down at switch-off, so cluster-render never counts it against the HUD.
 
+**Tach response** (Settings tab) sets how the revs move, in every layout. **Predictive with gear shifts**, the default, runs on between the car's readings and moves to the new gear's revs as the gear changes; it learns your gear ratios while you drive and keeps them, so the first drive shifts like plain **Predictive** until each gear is learnt (a manual gearbox stays that way). **Smooth** follows the readings with a short delay, as before 0.18.1.
+
 The last line of the Settings tab says what the HUD is doing, the drive mode it sees, and why anything is not drawn (for example "waiting: another app has this display").
 
 **Boost:** read from the car's sport display signal. When the car does not send it, the app asks the engine computer directly (read only), the same way Car Vitals does.
