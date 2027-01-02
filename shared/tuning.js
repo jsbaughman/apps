@@ -4,7 +4,7 @@
  * ignition timing and how far knock control pulls each cylinder's ignition, of a full-throttle run.
  *
  * A run starts once the throttle reaches WOT_PCT (95 %; 99 % until 0.18.3; lowered on Jason's ask, nothing showed on a full press). Below it nothing more is recorded, the run's readings stay up for
- * HOLD_MS (30 s) and then go; back at WOT_PCT within those 30 s it is still the same run (a lift to change gear). Kept: the
+ * HOLD_MS (15 s; 30 s until 0.18.4) and then go; back at WOT_PCT within that it is still the same run (a lift to change gear). Kept: the
  * highest boost, the most each cylinder's knock reached, the last full-throttle timing of cylinder 1.
  *
  * Where it comes from (identifiers and factors: cauliflowermossgrape/idrive7-apps live_data, MIT; B58 / S58 engine units,
@@ -29,7 +29,7 @@
  * Values read one after another are brought to the same moment (between each one's last two readings) before the knock retard
  * is worked out of them: the timing climbs through a pull, and cylinders read at different times would look like knock.
  */
-const WOT_PCT = 95, ASK_PCT = 80, HOLD_MS = 30000;
+const WOT_PCT = 95, ASK_PCT = 80, HOLD_MS = 15000;
 const ENGINE_FRESH_MS = 2000, PEDAL_EVERY_MS = 250, PULL_PEDAL_MS = 400, SETTLE_MS = 300, PEDAL_LOST_MS = 10000;
 const RETRY_MS = 2000;               // the engine unit gives no answer: asked this far apart
 const RAW_MAX = 20000, RAW_FULL = 4200;   // the pedal signal: over this no position; over this it can't be 0.025 % a step
