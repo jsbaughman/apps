@@ -390,7 +390,7 @@
  * {{runLabel}} (0-60 MPH, 0-100 KM/H): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
  * {{badge}}: the model picked on the Badge tab (badges.js), "BMW X3 M40i" with the lettering on, '' for none.
  * {{tuneBoost}} {{tuneTiming}}: a full-throttle run's highest boost and cylinder 1's ignition timing (tuning.js), with
- * "showWhen": "tune" (at 99 % throttle and for 30 s after).
+ * "showWhen": "tune" (at 95 % throttle and for 30 s after).
  * Warnings: a text showing oil, coolant or boost (a {{oil}} / {{coolant}} / {{boost}} token, or a readout slot with that
  * sensor) flashes in the shift red while the value is over "warnOil" / "warnCoolant" / "warnIntake" (C) / "warnBoost" (bar),
  * or under "warnOilP" (bar, oil pressure, only with the engine running); 0 = off.
