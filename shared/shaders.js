@@ -6417,4 +6417,69 @@ void main() {
 }
 `;
 
-module.exports = { turev: TUREV, tubars: TUBARS, srtach: SRTACH, tdtach: TDTACH, gstach: GSTACH, gslights: GSLIGHTS, gsbars: GSBARS, pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };
+const BMNEEDLE = `// The Classico theme's needles (GLSL ES 1.00), tools/gen_classico.py: one or two orange blades over the plate's dials, from a
+// short tail past the pivot to a narrower tip, lit from above (a light ridge on the upper side, deep orange under it), each with its
+// soft shadow on the face. The second one (the tach's economy gauge) comes out from under a cover (u_clip). The red band (u_flash)
+// flashes at the shift point. Panel px through u_org.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v_uv;
+uniform vec2 u_size;
+uniform vec4 u_org;      // this layer's x, y on the panel, night 0 / 1, how many needles
+uniform vec4 u_n0;       // the pivot x, y, the tail's and the tip's distance from it
+uniform vec4 u_n1;
+uniform vec4 u_w;        // the first one's width at the tail and the tip, the second one's
+uniform vec4 u_ang;      // their directions (degrees, 0 straight up, + clockwise), past the warning level 0 / 1
+uniform vec4 u_flash;    // the red band round the first pivot: inner, outer radius, from, to (degrees); outer 0: none
+uniform vec4 u_clip;     // the cover over the second needle: a circle's x, y, radius
+uniform vec2 u_shift;    // hud.js _shiftNow: count, the flash on 0 / 1
+
+void over(inout vec3 c, inout float a, vec3 k, float v) { v = clamp(v, 0.0, 1.0); float n = v + a * (1.0 - v); c = n > 0.0 ? (k * v + c * a * (1.0 - v)) / n : c; a = n; }
+
+void blade(vec2 p, vec4 n, vec2 w, float deg, float hot, float seen, inout vec3 c, inout float a) {
+    float t = radians(deg);
+    vec2 u = vec2(sin(t), -cos(t)), m = vec2(-u.y, u.x);       // along it, and across
+    if (m.y > 0.0) m = -m;                                       // across points up, to the light
+    vec2 q = p - n.xy, s = q - vec2(3.0, 6.0);
+    float l = dot(s, u), hw = 0.5 * mix(w.x, w.y, clamp((l - n.z) / (n.w - n.z), 0.0, 1.0));
+    float d = length(vec2(max(max(n.z - l, l - n.w), 0.0), max(abs(dot(s, m)) - hw, 0.0)));
+    over(c, a, vec3(0.0), 0.62 * (1.0 - smoothstep(0.0, 8.0, d)) * seen);
+    l = dot(q, u);
+    float x = dot(q, m);
+    hw = 0.5 * mix(w.x, w.y, clamp((l - n.z) / (n.w - n.z), 0.0, 1.0));
+    float cov = clamp(hw - abs(x) + 0.5, 0.0, 1.0) * clamp(l - n.z + 0.5, 0.0, 1.0) * clamp(n.w - l + 0.5, 0.0, 1.0);
+    float e = x / max(hw, 0.5);                                  // -1 the lower edge .. 1 the upper one
+    vec3 k = mix(vec3(0.84, 0.13, 0.0), vec3(1.0, 0.36, 0.0), smoothstep(-1.0, -0.1, e));
+    k = mix(k, vec3(1.0, 0.72, 0.30), (1.0 - smoothstep(0.0, 0.30, abs(e - 0.38))) * 0.85);
+    k = mix(k, vec3(1.0, 0.10, 0.06), hot * 0.7);
+    over(c, a, k, cov * seen);
+}
+
+void main() {
+    vec2 p = v_uv * u_size + u_org.xy;
+    vec3 c = vec3(0.0);
+    float a = 0.0;
+    if (u_flash.y > 0.5 && u_shift.y > 0.5) {
+        vec2 q = p - u_n0.xy;
+        float r = length(q), ph = degrees(atan(q.x, -q.y));
+        float mid = 0.5 * (u_flash.z + u_flash.w), side = max(abs(ph - mid) - 0.5 * (u_flash.w - u_flash.z), 0.0) * 0.01745 * r;
+        float d = length(vec2(side, max(max(u_flash.x - r, r - u_flash.y), 0.0)));
+        over(c, a, vec3(1.0, 0.04, 0.02), 0.75 * exp(-d / 7.0));
+        over(c, a, vec3(1.0, 0.42, 0.34), clamp(1.0 - d, 0.0, 1.0) * 0.8);
+    }
+    if (u_org.w > 1.5) {
+        // dark where it comes out from under the cover
+        float out1 = length(p - u_clip.xy) - u_clip.z, seen = clamp(out1, 0.0, 1.0);
+        blade(p, u_n1, u_w.zw, u_ang.y, u_ang.w, seen, c, a);
+        over(c, a, vec3(0.0), 0.55 * (1.0 - smoothstep(0.0, 9.0, out1)) * seen * step(0.5, a));
+    }
+    blade(p, u_n0, u_w.xy, u_ang.x, u_ang.z, 1.0, c, a);
+    if (u_org.z > 0.5) c *= 0.82;
+    gl_FragColor = vec4(c, a);
+}
+`;
+
+module.exports = { bmneedle: BMNEEDLE, turev: TUREV, tubars: TUBARS, srtach: SRTACH, tdtach: TDTACH, gstach: GSTACH, gslights: GSLIGHTS, gsbars: GSBARS, pctach: PCTACH, pclights: PCLIGHTS, pcbars: PCBARS, vntach: VNTACH, vnlights: VNLIGHTS, vnbars: VNBARS, pgtach: PGTACH, pglights: PGLIGHTS, pgbars: PGBARS, pgface: PGFACE, zatach: ZATACH, sktach: SKTACH, sklights: SKLIGHTS, skbars: SKBARS, fitach: FITACH, fibars: FIBARS, twbar: TWBAR, twarc: TWARC, anband: ANBAND, anlad: ANLAD, anlights: ANLIGHTS, swbar: SWBAR, cineedle: CINEEDLE, citach: CINEEDLE, rttach: RTTACH, sptach: SPTACH, cotach: COTACH, cobars: COBARS, cotyre: COTYRE, coflame: COFLAME, crtach: CRTACH, crfuel: CRFUEL, crbars: CRBARS, pitach: PITACH, pibars: PIBARS, pityre: PITYRE, nobase: NOBASE, notach: NOTACH, noneedle: NONEEDLE, nobars: NOBARS, nomark: NOMARK, shiftbar: SHIFTBAR, arc: ARC, revbar: REVBAR, lights: LIGHTS, fill: FILL, box: BOX, grid: GRID, segbar: SEGBAR, mdash: MDASH, mtach: MTACH, sdash: SDASH, boxes: BOXES, atext: ATEXT, meter: METER, gmeter: GMETER, revarc: REVARC, tiles: TILES, ribbon: RIBBON, deco: DECO, mview: MVIEW, vdash: VDASH, cdash: CDASH, ldash: LDASH, adash: ADASH, aestrip: AESTRIP, gtext: GTEXT, rdash: RDASH, rneedle: RNEEDLE, hfloor: HFLOOR, hdash: HDASH, vibase: VIBASE, vitach: VITACH };

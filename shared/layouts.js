@@ -79,6 +79,7 @@ const TYPES = {
     rttach: ['bar'],
     swbar: ['bars', 'cfg'],
     cineedle: ['needles'],
+    bmneedle: ['needles'],
     citach: ['needles'],
     crtach: ['tach', 'band', 'needle'],
     crfuel: ['arc'],

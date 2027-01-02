@@ -232,6 +232,20 @@ const THEMES = {
         times: [170, 210, 245, 255], hot: [255, 30, 44, 255], red8: [255, 30, 44, 255], cool: [200, 206, 218, 255],
         icon: [246, 248, 252, 255], numWhite: [246, 248, 252, 255], amber: [255, 170, 30, 255], green: [70, 235, 110, 255],
     },
+    // Classico (Cluster Themes Pro, layout classico.json, tools/gen_classico.py): the owner's mockup of a 1990s BMW's dials, white
+    // print on black, orange needles.
+    classico: {
+        name: 'Classico',
+        fg: [240, 240, 240, 255], dim: [150, 150, 150, 255], track: [48, 48, 49, 255], arc: [255, 92, 0, 255],
+        glow: 0, stripe: false,
+        bar: { low: [255, 92, 0], mid: [255, 92, 0], high: [236, 22, 16], midAt: 'shift' },
+        rev: { from: [236, 22, 16], to: [236, 22, 16] },
+        bg: [18, 18, 18, 255], panel: [18, 18, 18, 255], line: [90, 90, 90, 255], head: [240, 240, 240, 255],
+        ink: [22, 18, 14, 255], soft: [214, 214, 214, 255], label: [240, 240, 240, 255], muted: [150, 150, 150, 255],
+        times: [214, 214, 214, 255], hot: [255, 40, 30, 255], red8: [236, 22, 16, 255], cool: [0, 138, 230, 255],
+        icon: [240, 240, 240, 255], numWhite: [240, 240, 240, 255], amber: [255, 170, 40, 255], green: [90, 235, 110, 255],
+        accent: [255, 92, 0, 255], steel: [205, 205, 205, 255],
+    },
     // Sunset Run (Cluster Themes Pro, layout sunsetrun.json, tools/gen_sunsetrun.py): the owner's road into the sunset, white
     // numbers and readings, ice blue light, amber and red at the tach's end.
     sunsetrun: {

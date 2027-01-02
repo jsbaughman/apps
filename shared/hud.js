@@ -234,6 +234,11 @@
  *             to 3: { c: [x, y] centre (panel px), r: [foot, tip] px round it, w the foot's width px, knots [[reading,
  *             degrees], ...] (0 straight up, + clockwise; rising readings, held at the ends), signal, warn, run, unit 'speed' |
  *             'temp' | 'pressure' with knotsM: the metric scale's knots }), "showWhen"
+ *   bmneedle  effect layer; Classico's orange needles (shaders.js bmneedle, tools/gen_classico.py): "needles" (1 or 2: { c: [x, y] on
+ *             the panel, r: [tail, tip] px from it (a tail under 0: past the pivot), w: [px wide at the tail, at the tip], knots
+ *             [[reading, degrees] ..], "knotsM" in metric units, "rest" the degrees without a reading, "ms" how lazily it follows,
+ *             signal, warn }), "flash" [r0, r1, from, to] the red band round the first one's pivot that flashes at the shift
+ *             point, "clip" [x, y, r] a cover over the second one. Moved on every frame (_needleTick)
  *   citach    effect layer; Cinque's tach needle (shaders.js cineedle): "needles" one, its knots in thousands; moved every
  *             frame (_tachUniform), red from "red" (thousands)
  *   segbar    effect layer; "max" segments, the first round(signal) lit (e.g. "setupLevel:engine"), "slant" px
@@ -389,6 +394,7 @@
  * {{tripDist}} (this drive's distance, 1 decimal, no unit)
  * {{runLabel}} (0-60 MPH, 0-100 KM/H): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
  * {{badge}}: the model picked on the Badge tab (badges.js), "BMW X3 M40i" with the lettering on, '' for none.
+ * {{trip3}} {{trip1}}: this drive's distance as a trip counter's drums, the whole miles (km) 000 .. 999 and the tenths.
  * {{tuneBoost}} {{tuneTiming}}: a full-throttle run's highest boost and cylinder 1's ignition timing (tuning.js), with
  * "showWhen": "tune" (at 95 % throttle and for 15 s after).
  * Warnings: a text showing oil, coolant or boost (a {{oil}} / {{coolant}} / {{boost}} token, or a readout slot with that
@@ -583,7 +589,7 @@ const SHIFT_NEAR = 60;           // rpm
 const SHIFT_MIN = 250;           // a shift that changes the revs by less than this, or by more than SHIFT_MOST, is left to the readings
 const SHIFT_MOST = 3500;
 const SHIFT_KMH = 15;            // only above this speed (a slipping torque converter below it)
-const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, rdash: 1, hdash: 1, notach: 1, pitach: 1, crtach: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1, pctach: 1, pclights: 1, gstach: 1, gslights: 1, tdtach: 1, srtach: 1 };   // dashes whose u_shift _tachTick sends
+const SHIFT_DASH = { cdash: 1, ldash: 1, adash: 1, rdash: 1, hdash: 1, notach: 1, pitach: 1, crtach: 1, cotach: 1, sptach: 1, rttach: 1, anlights: 1, fitach: 1, sktach: 1, sklights: 1, zatach: 1, pgtach: 1, pglights: 1, vntach: 1, vnlights: 1, pctach: 1, pclights: 1, gstach: 1, gslights: 1, tdtach: 1, srtach: 1, bmneedle: 1 };   // dashes whose u_shift _tachTick sends
 const PULL_LOW = 0.2, PULL_RESET_MS = 4000, PULL_SHOW = 0.3;   // the peak boost (Vetro, Aero): bar under which a pull ends, ms, bar to show from
 const REV_PEAK_DROP = 0.06, REV_PEAK_HOLD = 400, REV_PEAK_FADE = 1000, REV_PEAK_MIN = 0.45;   // the revs' peak mark (Vetro's lit ladder, Hexa)
 const HEXA_PEAK_HOLD = 2500;     // ms: Hexa's peak mark stays this long after a pull before it fades
@@ -910,6 +916,8 @@ class HudApp {
         this.needsHv = false;            // a shown widget uses it
         this.fuelObd = null; this.fuelObdAt = 0;  // %, the fuel level from the engine unit (FUEL_OBD)
         this.needsFuel = false;          // a shown widget uses the fuel level
+        this.flow = null;                // the fuel burnt now (fuel_flow.js), made for the first layout with an economy gauge
+        this.needsFlow = false;
         this.boostPeak = null;           // bar, the highest boost since the last 0-60 run started ({{boostPeak}})
         this.runs = new Runs(ctx.dataDir, this.log);   // the 0-60 timer (runs.js)
         this.runs.onStart = () => { this.boostPeak = null; };
@@ -1072,6 +1080,9 @@ class HudApp {
         this.needsFuel = /fuel/i.test(j);
         this.needsTune = /\{\{(afr|hpfp|timing|knockR)/.test(j);
         this.needsTuning = shown.some((w) => w.type === 'tubars' || w.showWhen === 'tune');
+        // loaded on first use, as tuning.js: an app without an economy gauge needn't ship it
+        this.needsFlow = shown.some((w) => w.type === 'bmneedle' && w.needles.some((n) => n.signal === 'cons'));
+        if (this.needsFlow && !this.flow) this.flow = new (require('./fuel_flow').FuelFlow)(this.log);
         if (this.needsTuning) this._tuningOn(); else if (this.tuning) this.tuning.reset();
     }
     /** The Tuning layout's readings. Loaded on first use, as the directions: an app without such a layout needn't ship tuning.js. */
@@ -1643,9 +1654,11 @@ class HudApp {
             const wantFuel = this.needsFuel && now - fuelAsk >= pace(fuelMiss, FUEL_EVERY_MS, FUEL_RETRY_MS);
             // Vetro's Tuning tiles: lambda, its target, the rail pressure, timing and knock retard, about 3 times a second
             const wantTune = !!(dme && dme.tune) && this.needsTune && now - tuneAsk >= 250;
-            if (busy || this.car.data().demo || (!wantBoost && !wantIntake && !wantOilP && !wantHv && !wantFuel && !wantTune)) return;
+            const wantFlow = this.needsFlow && this.flow.wants(now, runs);
+            if (busy || this.car.data().demo || (!wantFlow && !wantBoost && !wantIntake && !wantOilP && !wantHv && !wantFuel && !wantTune)) return;
             busy = true;
             (async () => {
+                if (wantFlow) await this.flow.poll(rd);
                 if (wantFuel) {
                     fuelAsk = now;
                     const v = await rd.read(FUEL_OBD);
@@ -2601,6 +2614,10 @@ class HudApp {
             case 'u:dist': return us ? 'MI' : 'KM';
             case 'avgSpeed': { const v = this._avgSpeed(); return fix(isNum(v) ? (us ? v * 0.621371 : v) : v, 0); }
             case 'tripDist': { const v = this.car.data().demo ? 343 : this.tripKm; return fix(us ? v * 0.621371 : v, 1); }   // this drive's distance (_trip)
+            case 'trip3': case 'trip1': {
+                const km = this.car.data().demo ? 343 : this.tripKm, n = Math.floor((us ? km * 0.621371 : km) * 10 + 1e-6) % 10000;
+                return tok === 'trip3' ? ('00' + Math.floor(n / 10)).slice(-3) : String(n % 10);
+            }
             case 'range': { const v = this._raw('range'); return fix(isNum(v) ? (us ? v * 0.621371 : v) : v, 0); }
             case 'evRange': { const v = this._evRangeKm(); return fix(isNum(v) ? (us ? v * 0.621371 : v) : v, 0); }
             case 'ambient': {
@@ -2900,7 +2917,7 @@ class HudApp {
         this.mapShown = this.setting('mapUp');
         if (name === 'off') {
             this._wazeWant();
-            this.problem = null; this.layoutTheme = null; this.needsBoost = false; this.needsIntake = false; this.needsHv = false; this.needsFuel = false; this.needsTuning = false;
+            this.problem = null; this.layoutTheme = null; this.needsBoost = false; this.needsIntake = false; this.needsHv = false; this.needsFuel = false; this.needsTuning = false; this.needsFlow = false;
             this.log.info('off: nothing drawn, BMW\'s own ' + (this.target === 'panel' ? 'cluster' : 'HUD') + ' shows');
             return;
         }
@@ -3613,6 +3630,18 @@ class HudApp {
             c.uniform(ref, 'u_size', [w.w, w.h]);
             c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, w.pieces || (w.tint ? 1 : 0)]);
             for (let i = 0; i < 5; i++) { c.uniform(ref, 'u_r' + i, [0, 0, 1, 1]); c.uniform(ref, 'u_v' + i, [-1, 0, 0, 0]); }
+        } else if (w.type === 'bmneedle') {
+            // Classico's needles: their pivots, lengths and widths; the angles by _needleTick
+            const N = w.needles, b = N[1] || { c: [0, 0], r: [0, 0], w: [0, 0], rest: 0 }, F = w.flash || [0, 0, 0, 0];
+            c.uniform(ref, 'u_size', [w.w, w.h]);
+            c.uniform(ref, 'u_org', [w.x, w.y, this.nightOn ? 1 : 0, N.length]);
+            c.uniform(ref, 'u_n0', N[0].c.concat(N[0].r));
+            c.uniform(ref, 'u_n1', b.c.concat(b.r));
+            c.uniform(ref, 'u_w', N[0].w.concat(b.w));
+            c.uniform(ref, 'u_flash', F);
+            c.uniform(ref, 'u_clip', (w.clip || [0, 0, 0]).concat([0]));
+            c.uniform(ref, 'u_ang', [N[0].rest, b.rest, 0, 0]);
+            c.uniform(ref, 'u_shift', [0, 0]);
         } else if (w.type === 'cineedle' || w.type === 'citach') {
             // Cinque's needles (tools/gen_cinque.py): "needles" (up to 3: { c: [x, y] on the panel, r: [foot, tip] px round
             // it, w: the foot's width px, knots: [[reading, degrees], ...], signal, warn, run }); "citach" one, the revs in
@@ -4505,6 +4534,7 @@ class HudApp {
             }
             if (x.w.type === 'coflame') { this._flameTick(x, now); return; }
             if (x.w.type === 'pgface') { this._faceTick(x, now); return; }
+            if (x.w.type === 'bmneedle') { this._needleTick(x, now); return; }
             // Gemelli's rev arc: lit to the revs (thousands along its knots), the needle there, hot from "red" up
             if (x.w.type === 'twarc' && x.w.signal === 'rpm') {
                 const rpm = this._raw('rpm'), k = isNum(rpm) ? Math.max(0, rpm) / 1000 : null;
@@ -4523,6 +4553,43 @@ class HudApp {
                 if (pk !== x.lastRevPeak) { x.lastRevPeak = pk; x.c.uniform(x.ref, 'u_rev', [1, pv[0], pv[1]]); }
             }
         });
+    }
+
+    /**
+     * Classico's needles (bmneedle), every frame: each follows its reading's place along its knots with the lag of a real one
+     * ("ms"; the tach's has none of its own, _smoothRpm has done it), sent when one moved a twentieth of a degree. Without a
+     * reading a needle goes back to its rest. Red and bright past its warning level ("warn").
+     */
+    _needleTick(x, now) {
+        const N = x.w.needles, A = x.ang || (x.ang = N.map((n) => n.rest)), dt = x.angAt ? Math.min(200, now - x.angAt) : 0;
+        x.angAt = now;
+        const metric = this.setting('units') === 'metric', hot = [0, 0];
+        N.forEach((n, i) => {
+            const v = n.signal === 'cons' ? this._cons() : n.signal === 'speed' ? this._speedInd() : this._raw(n.signal);
+            const to = !isNum(v) ? n.rest : this._knotPhi(metric && n.knotsM ? n.knotsM : n.knots, n.signal === 'rpm' ? v / 1000 : v);
+            const l = n.warn ? Number(this.setting(n.warn)) : 0;
+            if (l > 0 && isNum(v) && v >= l) hot[i] = 1;
+            A[i] = n.ms ? A[i] + (to - A[i]) * (1 - Math.exp(-dt / n.ms)) : to;
+        });
+        const q = (v) => Math.round(v * 20) / 20, u = [q(A[0]), N[1] ? q(A[1]) : 0, hot[0], hot[1]], k = u.join(',');
+        if (k !== x.lastAng) { x.lastAng = k; x.c.uniform(x.ref, 'u_ang', u); }
+    }
+
+    /** km/h as BMW's own speedometer shows it (_speedShown), not rounded; null without a reading. */
+    _speedInd() { const v = this._raw('speed'); return isNum(v) ? (v < 0.5 ? 0 : v * SPEED_INDICATED) : null; }
+
+    /**
+     * The fuel used now for the distance, l / 100 km, or null: no flow from the engine unit, or the car stands (the gauge's needle
+     * rests then, as the old cars' did). With "units" uk it is given in US terms, so the same MPG scale reads in UK gallons.
+     */
+    _cons() {
+        const d = this.car.data(), rpm = d.rpm, v = d.speed;
+        if (!isNum(v) || v < 5) return null;
+        let lph;
+        if (d.demo) lph = 0.8 + Math.max(0, d.torque || 0) * (rpm || 0) / 9549 * 0.27;       // (the demo drive has no engine unit)
+        else lph = this.flow ? this.flow.lph(Date.now(), isNum(rpm) && rpm > 400) : null;
+        if (!isNum(lph)) return null;
+        return lph / v * 100 * (this.setting('units') === 'uk' ? 3.785411784 / 4.54609 : 1);
     }
 
     /**
