@@ -390,7 +390,7 @@
  * {{runLabel}} (0-60 MPH, 0-100 KM/H): runs.js. {{warm}}: WARMING UP while the oil is under 80 C, then ENGINE WARM.
  * {{badge}}: the model picked on the Badge tab (badges.js), "BMW X3 M40i" with the lettering on, '' for none.
  * {{tuneBoost}} {{tuneTiming}}: a full-throttle run's highest boost and cylinder 1's ignition timing (tuning.js), with
- * "showWhen": "tune" (at 95 % throttle and for 30 s after).
+ * "showWhen": "tune" (at 95 % throttle and for 15 s after).
  * Warnings: a text showing oil, coolant or boost (a {{oil}} / {{coolant}} / {{boost}} token, or a readout slot with that
  * sensor) flashes in the shift red while the value is over "warnOil" / "warnCoolant" / "warnIntake" (C) / "warnBoost" (bar),
  * or under "warnOilP" (bar, oil pressure, only with the engine running); 0 = off.
@@ -4463,7 +4463,7 @@ class HudApp {
         if (sw === '!mapUp') return this.setting('mapUp') !== true;
         if (sw === 'nav') return this.navShown === true;      // the nav widget shows a turn now (Angled's turn card)
         if (sw === '!nav') return this.navShown !== true;
-        if (sw === 'tune') return !!this.tuning && this.tuning.shown();   // a full-throttle run, or up to 30 s after it (Tuning)
+        if (sw === 'tune') return !!this.tuning && this.tuning.shown();   // a full-throttle run, or up to 15 s after it (Tuning)
         if (sw === 'wheelHeat') return this.wheelHeat === true;   // the steering wheel heating is on (ArcoX5M's icon)
         if (sw === 'autoHold') return this.autoHold === 'on';     // Auto Hold is on, not holding the car (Rettilineo)
         if (sw === 'autoHolding') return this.autoHold === 'holding';   // ... and holds it

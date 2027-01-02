@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "name": "Tuning",
-  "_about": "Tuning HUD (Jan 1 2027, the owner's mockup): a slanted rev bar on a fixed 0..8000 scale, orange from 6000 blending into red at 6500, no gear and no shift point. At 95 % throttle the run's highest boost, cylinder 1's ignition timing and each cylinder's knock retard show on one line under it (bars 0..6 degrees, the dashed line at 3, red over it), stay for 30 s after the lift and then go: shared/tuning.js. Inside the HUD's visible window, x 120..680, y 100..380, and clear of x 120..350, y 235..380, where BMW draws its speed and speed-limit sign. To change it, copy this file into the app data folder layouts/ (scripts/deploy.sh); the app reloads it by itself. Widget types and tokens: see the header of hud.js.",
+  "_about": "Tuning HUD (Jan 1 2027, the owner's mockup): a slanted rev bar on a fixed 0..8000 scale, orange from 6000 blending into red at 6500, no gear and no shift point. At 95 % throttle the run's highest boost, cylinder 1's ignition timing and each cylinder's knock retard show on one line under it (bars 0..6 degrees, the dashed line at 3, red over it), stay for 15 s after the lift and then go: shared/tuning.js. Inside the HUD's visible window, x 120..680, y 100..380, and clear of x 120..350, y 235..380, where BMW draws its speed and speed-limit sign. To change it, copy this file into the app data folder layouts/ (scripts/deploy.sh); the app reloads it by itself. Widget types and tokens: see the header of hud.js.",
   "widgets": [
     {
       "id": "rpm",
