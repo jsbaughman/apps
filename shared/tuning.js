@@ -30,7 +30,7 @@
 const WOT_PCT = 99, ASK_PCT = 90, HOLD_MS = 30000;
 const ENGINE_FRESH_MS = 1000, PEDAL_QUIET_MS = 1000, PEDAL_LOST_MS = 10000;
 const RETRY_MS = 2000;               // the engine unit gives no answer: asked this far apart
-const IDLE_MS = 2000, TRIES = 3, REPROBE_MS = 15000, WAIT_MS = 1500, BATCH_MS = 700, SKEW_MS = 2500;
+const IDLE_MS = 2000, TRIES = 3, REPROBE_MS = 5000, WAIT_MS = 1500, BATCH_MS = 700, SKEW_MS = 2500;
 const ACTUAL = 0x59FA, ADVANCE = 'OBD 0E';   // the timing where cylinder 1's own isn't there: the engine's (not one cylinder's)
 const ANGLES = [0x4A49, 0x4A4A, 0x4A4C, 0x4A4D, 0x4A4E, 0x4A4F], MEAN = 0x554C, PEDAL = 0x5814;
 // identifier -> bytes, factor, the range a real value has
@@ -58,12 +58,16 @@ function parse(u, seen) {
     return out;
 }
 
-/** Each cylinder's knock retard (degrees, 0 and up) from the six angles and the mean retard; null without all six angles. */
+/**
+ * Each cylinder's knock retard (degrees, 0 and up) from the six angles and the mean retard, null for a cylinder without an
+ * angle; null altogether with fewer than four angles (nothing to compare with). Without the mean retard, or with a cylinder
+ * missing: against the most advanced cylinder (then a pull on all of them at once doesn't show).
+ */
 function retards(angles, mean) {
-    if (!angles.every(isNum)) return null;
-    // without the mean retard: against the most advanced cylinder (then a pull on all of them at once doesn't show)
-    const base = isNum(mean) ? angles.reduce((a, b) => a + b, 0) / angles.length + Math.abs(mean) : Math.max.apply(null, angles);
-    return angles.map((a) => Math.max(0, base - a));
+    const have = angles.filter(isNum);
+    if (have.length < 4) return null;
+    const base = isNum(mean) && have.length === angles.length ? have.reduce((a, b) => a + b, 0) / have.length + Math.abs(mean) : Math.max.apply(null, have);
+    return angles.map((a) => (isNum(a) ? Math.max(0, base - a) : null));
 }
 
 class Tuning {
@@ -114,12 +118,13 @@ class Tuning {
 
     /** The knock retards at the latest moment all the values are known for, or null: each value between its last two readings. */
     _retardsNow(now) {
-        const all = this.last[MEAN] && now - this.last[MEAN].t < SKEW_MS ? ANGLES.concat([MEAN]) : ANGLES;
-        const L = all.map((d) => this.last[d]);
-        if (!L.every((x) => x && now - x.t < SKEW_MS)) return null;
+        // a value whose replies got lost is left out (they do on a busy link: Jason's car in Live Data, cylinder 5 and the mean
+        // retard "no reply" among values that answered)
+        const use = ANGLES.concat([MEAN]).map((d) => this.last[d]).map((x) => (x && now - x.t < SKEW_MS ? x : null));
+        const L = use.filter(Boolean);
+        if (use.slice(0, 6).filter(Boolean).length < 4) return null;
         const at = Math.min.apply(null, L.map((x) => x.t));
-        if (!L.every((x) => x.t === at || (x.t0 <= at && at - x.t0 < SKEW_MS))) return null;     // no second reading yet
-        const v = L.map((x) => (x.t === at ? x.v : x.v0 + (x.v - x.v0) * (at - x.t0) / (x.t - x.t0)));
+        const v = use.map((x) => (!x ? null : x.t === at ? x.v : x.t0 <= at && at - x.t0 < SKEW_MS ? x.v0 + (x.v - x.v0) * (at - x.t0) / (x.t - x.t0) : null));
         return { at, v: retards(v.slice(0, 6), v[6]) };
     }
 
@@ -148,7 +153,7 @@ class Tuning {
 
     /** Is the engine unit worth asking now? */
     wants(now) {
-        if (this.misses >= 3 && now - this.askAt < RETRY_MS) return false;
+        if (this.misses >= (this._have().length ? 8 : 3) && now - this.askAt < RETRY_MS) return false;
         if (this._unknown(now).length) return true;
         if (!this._have().length) return false;
         // how many it takes at once is found out off the pedal too, not in the pull
@@ -158,10 +163,10 @@ class Tuning {
     _have() { return ANGLES.concat([MEAN, PEDAL, ACTUAL, ADVANCE]).filter((d) => this.state[d] === 'ok'); }
 
     /** One identifier (or OBD's timing advance) on its own: { m: values } or { why }; null without an answer. */
-    async _one(link, ecu, d) {
+    async _one(link, ecu, d, wait) {
         const obd = d === ADVANCE;
-        const u = obd ? await link.physical(ecu, 0x01, [0x0E], WAIT_MS, (x) => (x[0] === 0x41 && x[1] === 0x0E) || (x[0] === 0x7F && x[1] === 0x01))
-            : await link.read(ecu, d, WAIT_MS);
+        const u = obd ? await link.physical(ecu, 0x01, [0x0E], wait || WAIT_MS, (x) => (x[0] === 0x41 && x[1] === 0x0E) || (x[0] === 0x7F && x[1] === 0x01))
+            : await link.read(ecu, d, wait || WAIT_MS);
         if (!u) return null;
         if (u[0] === 0x7F) return { why: label(u[2]).padStart(2, '0') };
         if (obd) return u.length > 2 ? { m: { [ADVANCE]: u[2] / 2 - 64 }, ok: true } : { why: 'short' };
@@ -181,7 +186,7 @@ class Tuning {
             else got = await this._round(link, ecu);
             this.linkErr = '';
             if (got) this.misses = 0;
-            else if (++this.misses === 3) this.log.info('tuning: no answer from the engine unit, asked every ' + RETRY_MS / 1000 + ' s');
+            else if (++this.misses === (this._have().length ? 8 : 3)) this.log.info('tuning: no answer from the engine unit, asked every ' + RETRY_MS / 1000 + ' s');
         } catch (e) { this.misses++; this.linkErr = String(e && e.message || e); this._once('err', 'engine unit: ' + this.linkErr); }
         this.busy = false;
     }
@@ -205,7 +210,7 @@ class Tuning {
         if (this.next >= have.length) this.next = 0;
         if (this.size === 1 || have[this.next] === ADVANCE || dids.length === 1) {
             this.sized = true;
-            const r = await this._one(link, ecu, have[this.next++]);
+            const r = await this._one(link, ecu, have[this.next++], BATCH_MS);
             if (r && r.m) this.feedEngine(r.m, Date.now());
             return !!r;
         }
@@ -221,7 +226,7 @@ class Tuning {
         }
         this.feedEngine(m, Date.now());
         // refused, unanswered or some left out although each is there on its own: fewer at a time (a lost reply now and then isn't it)
-        if ((u && u[0] === 0x7F) || ++this.sizeMiss >= 2) {
+        if ((u && u[0] === 0x7F) || ++this.sizeMiss >= 3) {
             this.size = this.size > 4 ? 4 : 1; this.sizeMiss = 0; this.next = 0;
             this.log.info('tuning: asked for ' + ask.length + ' at once the engine unit ' + (!u ? 'gives no answer' : u[0] === 0x7F ? 'refuses (' + label(u[2]) + ')' : 'leaves some out') + '; now ' + this.size + ' at a time');
         }
@@ -250,7 +255,7 @@ class Tuning {
             // only values read since the throttle was down
             if (!this.wot) this.wotAt = now;
             if (isNum(this.timing) && this.timingAt >= this.wotAt && now - this.timingAt < SKEW_MS) r.timing = this.timing;
-            if (this.retard && this.retardAt >= this.wotAt && now - this.retardAt < SKEW_MS) this.retard.forEach((v, i) => { if (r.knock[i] === null || v > r.knock[i]) r.knock[i] = v; });
+            if (this.retard && this.retardAt >= this.wotAt && now - this.retardAt < SKEW_MS) this.retard.forEach((v, i) => { if (isNum(v) && (r.knock[i] === null || v > r.knock[i])) r.knock[i] = v; });
         } else if (this.run) {
             if (this.wot) {
                 // for comparing with a tuning app's own log
