@@ -3,8 +3,8 @@
  * tuning.js - the Tuning HUD layout's readings (hud/layouts/tuning.json, asked for Jan 1 2027): the highest boost, cylinder 1's
  * ignition timing and how far knock control pulls each cylinder's ignition, of a full-throttle run.
  *
- * A run starts once the throttle reaches WOT_PCT (99 %). Below it nothing more is recorded, the run's readings stay up for
- * HOLD_MS (30 s) and then go; back at 99 % within those 30 s it is still the same run (a lift to change gear). Kept: the
+ * A run starts once the throttle reaches WOT_PCT (95 %; 99 % until 0.18.3; lowered on Jason's ask, nothing showed on a full press). Below it nothing more is recorded, the run's readings stay up for
+ * HOLD_MS (30 s) and then go; back at WOT_PCT within those 30 s it is still the same run (a lift to change gear). Kept: the
  * highest boost, the most each cylinder's knock reached, the last full-throttle timing of cylinder 1.
  *
  * Where it comes from (identifiers and factors: cauliflowermossgrape/idrive7-apps live_data, MIT; B58 / S58 engine units,
@@ -27,14 +27,14 @@
  * Values read one after another are brought to the same moment (between each one's last two readings) before the knock retard
  * is worked out of them: the timing climbs through a pull, and cylinders read at different times would look like knock.
  */
-const WOT_PCT = 99, ASK_PCT = 90, HOLD_MS = 30000;
-const ENGINE_FRESH_MS = 1000, PEDAL_QUIET_MS = 1000, PEDAL_LOST_MS = 10000;
+const WOT_PCT = 95, ASK_PCT = 80, HOLD_MS = 30000;
+const ENGINE_FRESH_MS = 2000, PEDAL_EVERY_MS = 300, PEDAL_QUIET_MS = 1000, PEDAL_LOST_MS = 10000;
 const RETRY_MS = 2000;               // the engine unit gives no answer: asked this far apart
 const IDLE_MS = 2000, TRIES = 3, REPROBE_MS = 5000, WAIT_MS = 1500, BATCH_MS = 700, SKEW_MS = 2500;
 const ACTUAL = 0x59FA, ADVANCE = 'OBD 0E';   // the timing where cylinder 1's own isn't there: the engine's (not one cylinder's)
-const ANGLES = [0x4A49, 0x4A4A, 0x4A4C, 0x4A4D, 0x4A4E, 0x4A4F], MEAN = 0x554C, PEDAL = 0x5814;
+const ANGLES = [0x4A49, 0x4A4A, 0x4A4C, 0x4A4D, 0x4A4E, 0x4A4F], MEAN = 0x554C, PEDAL = 0x5814, PEDAL2 = 0x480B;
 // identifier -> bytes, factor, the range a real value has
-const IDS = { [MEAN]: [1, 0.375, -48, 48], [PEDAL]: [2, 0.01220703, -5, 110], [ACTUAL]: [1, 0.75, -60, 70] };
+const IDS = { [MEAN]: [1, 0.375, -48, 48], [PEDAL]: [2, 0.01220703, -5, 110], [PEDAL2]: [2, 0.01220703, -5, 110], [ACTUAL]: [1, 0.75, -60, 70] };
 ANGLES.forEach((d) => { IDS[d] = [2, 0.1, -60, 70]; });
 const ALL = [PEDAL].concat(ANGLES, [MEAN]);
 const label = (d) => (typeof d === 'number' ? d.toString(16).toUpperCase() : d);
@@ -92,7 +92,7 @@ class Tuning {
     feedPedal(v, now) {
         const raw = v && typeof v === 'object' ? v.actualValueAngleAcceleratorPedal : v;
         const pct = isNum(raw) ? raw * 0.025 : NaN;
-        if (!(pct >= -2 && pct <= 102)) return;       // not a position (the "no value" numbers)
+        if (!(pct >= -2 && pct <= 102.3)) return;       // not a position (the "no value" numbers)
         this._once('signal', 'the car sends the accelerator pedal (' + pct.toFixed(1) + ' %)');
         this.pedal = pct; this.pedalAt = now || Date.now();
         if (!isNum(this.top.signal) || pct > this.top.signal) this.top.signal = pct;
@@ -101,9 +101,10 @@ class Tuning {
     /** Values of the engine unit: { did: number } (parse). */
     feedEngine(m, now) {
         now = now || Date.now();
-        if (isNum(m[PEDAL])) {
-            this.ecuPedal = m[PEDAL]; this.ecuAt = now;
-            if (!isNum(this.top.engine) || m[PEDAL] > this.top.engine) this.top.engine = m[PEDAL];
+        const p = isNum(m[PEDAL]) ? m[PEDAL] : m[PEDAL2];
+        if (isNum(p)) {
+            this.ecuPedal = p; this.ecuAt = now;
+            if (!isNum(this.top.engine) || p > this.top.engine) this.top.engine = p;
         }
         Object.keys(m).forEach((k) => {
             const d = k === ADVANCE ? k : Number(k), was = this.last[d];
@@ -133,8 +134,9 @@ class Tuning {
         const s = this.pedal, e = isNum(this.ecuPedal) && now - this.ecuAt < ENGINE_FRESH_MS ? this.ecuPedal : null;
         if (!isNum(s)) return e;
         if (e === null) return now - this.pedalAt < PEDAL_LOST_MS || s < ASK_PCT ? s : null;
-        if (now - this.pedalAt < PEDAL_QUIET_MS) return s < ASK_PCT ? s : Math.max(s, e);
-        return e;          // the signal went quiet (sent on a change only?): the engine unit's word
+        if (s < ASK_PCT) return now - this.pedalAt < PEDAL_QUIET_MS ? s : e;
+        // the signal went quiet near the floor (sent on a change only?): it stands, unless the engine unit says the pedal is well up
+        return now - this.pedalAt >= PEDAL_QUIET_MS && e < ASK_PCT ? e : Math.max(s, e);
     }
 
     /** Near full throttle (or no pedal signal to tell): the engine unit is asked as quickly as it answers. */
@@ -142,7 +144,9 @@ class Tuning {
 
     /** The identifiers still to be found out about, the cylinders' timing first. */
     _unknown(now) {
-        const want = ANGLES.concat([MEAN, PEDAL]);
+        // without the car's pedal signal the engine unit's pedal comes first: nothing shows without one
+        const want = isNum(this.pedal) ? ANGLES.concat([MEAN, PEDAL]) : [PEDAL].concat(ANGLES, [MEAN]);
+        if (this.state[PEDAL] && this.state[PEDAL] !== 'ok') want.splice(isNum(this.pedal) ? want.length : 1, 0, PEDAL2);
         if (this.state[ANGLES[0]] && this.state[ANGLES[0]] !== 'ok') want.push(ACTUAL);
         if (this.state[ACTUAL] && this.state[ACTUAL] !== 'ok') want.push(ADVANCE);
         const open = want.filter((d) => !this.state[d]);
@@ -160,7 +164,7 @@ class Tuning {
         return !this.sized || this._pressing(now) || now - this.askAt >= IDLE_MS;
     }
 
-    _have() { return ANGLES.concat([MEAN, PEDAL, ACTUAL, ADVANCE]).filter((d) => this.state[d] === 'ok'); }
+    _have() { return ANGLES.concat([MEAN, PEDAL, PEDAL2, ACTUAL, ADVANCE]).filter((d) => this.state[d] === 'ok'); }
 
     /** One identifier (or OBD's timing advance) on its own: { m: values } or { why }; null without an answer. */
     async _one(link, ecu, d, wait) {
@@ -208,6 +212,15 @@ class Tuning {
     async _round(link, ecu) {
         const have = this._have(), dids = have.filter((d) => d !== ADVANCE);
         if (this.next >= have.length) this.next = 0;
+        // no pedal signal from the car: the engine unit's has to come often enough to see the pull start and end
+        const ped = [PEDAL, PEDAL2].find((d) => this.state[d] === 'ok');
+        if (!isNum(this.pedal) && ped && this.size < ALL.length && !this.pedalTurn && Date.now() - this.ecuAt > PEDAL_EVERY_MS) {
+            this.pedalTurn = true;
+            const r = await this._one(link, ecu, ped, BATCH_MS);
+            if (r && r.m) this.feedEngine(r.m, Date.now());
+            return !!r;
+        }
+        this.pedalTurn = false;
         if (this.size === 1 || have[this.next] === ADVANCE || dids.length === 1) {
             this.sized = true;
             const r = await this._one(link, ecu, have[this.next++], BATCH_MS);
@@ -239,7 +252,7 @@ class Tuning {
         if (this.linkErr) return ['Engine data: ' + this.linkErr];
         if (!this.triedAt[ANGLES[0]] && !isNum(this.timing)) return ['Engine data: starts with the engine running'];
         const at = (d) => (this.last[d] ? this.last[d].v : null);
-        return ['Engine data: timing ' + f(this.timing) + ', knock mean ' + f(at(MEAN)) + ', pedal ' + f(at(PEDAL)) + ' / ' + f(this.pedal),
+        return ['Engine data: timing ' + f(this.timing) + ', knock mean ' + f(at(MEAN)) + ', pedal ' + f(this.pedal) + ' / ' + f(this.ecuPedal) + ', highest ' + f(this.top.signal) + ' / ' + f(this.top.engine),
             'Cylinders ' + (ANGLES.every((d) => st(d) === st(ANGLES[0])) ? 'all ' + st(ANGLES[0]) : ANGLES.map(st).join(' ')) + ', 554C ' + st(MEAN) + ', 5814 ' + st(PEDAL)
                 + (this.state[ACTUAL] ? ', 59FA ' + st(ACTUAL) : '') + (this.state[ADVANCE] ? ', 0E ' + st(ADVANCE) : '') + ', ' + this.size + ' at once'];
     }
