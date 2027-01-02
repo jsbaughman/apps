@@ -36,6 +36,8 @@ const TYPES = {
     vdash: ['tach', 'segs'],
     cdash: ['tach'],
     ldash: ['arc'],
+    rdash: ['tach', 'left', 'right', 'bars', 'fuel', 'car'],
+    rneedle: ['tach'],
     hfloor: ['panels', 'arc'],
     hdash: ['arc', 'ang'],
     vibase: ['geo', 'aim', 'bar', 'card'],

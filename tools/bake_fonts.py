@@ -88,6 +88,36 @@ CLUSTER_FONTS = [
     ('ae_pct', 'Saira-SemiBold.woff', 40, DIGITS + '-', 0, None, None, '', 0.22),
     ('ae_pctu', 'Saira-Regular.woff', 22, '%', 0, None, None, '', 0.22),
     ('ae_strip', 'Saira-SemiBold.woff', 30, DIGITS + ':-° FCampm'),
+    # Vetro (tools/gen_vetro.py): Michroma, a free face after Microgramma / Eurostile Extended (SIL OFL), its "1" a plain
+    # bar (its I) as on the Italian dials; Barlow where Michroma has no glyph (the degree sign) and for the small print
+    ('vt_num', 'Michroma-Regular.ttf', 54, DIGITS, 1, None, {'1': 'I'}),
+    ('vt_speed', 'Michroma-Regular.ttf', 66, DIGITS + '-', 1),
+    ('vt_gear', 'Michroma-Regular.ttf', 78, DIGITS + 'PRN-', 1, None, {'1': 'I'}),
+    ('vt_num_c', 'Michroma-Regular.ttf', 47, DIGITS, 1, None, {'1': 'I'}),   # the camera tach's (0.86)
+    ('vt_speed_c', 'Michroma-Regular.ttf', 57, DIGITS + '-', 1),
+    ('vt_gear_c', 'Michroma-Regular.ttf', 67, DIGITS + 'PRN-', 1, None, {'1': 'I'}),
+    ('vt_num_cm', 'Michroma-Regular.ttf', 44, DIGITS, 1, None, {'1': 'I'}),   # the medium camera tach's (0.81)
+    ('vt_speed_cm', 'Michroma-Regular.ttf', 53, DIGITS + '-', 1),
+    ('vt_gear_cm', 'Michroma-Regular.ttf', 63, DIGITS + 'PRN-', 1, None, {'1': 'I'}),
+    ('vt_num_cs', 'Michroma-Regular.ttf', 42, DIGITS, 1, None, {'1': 'I'}),   # the small camera tach's (0.76)
+    ('vt_speed_cs', 'Michroma-Regular.ttf', 50, DIGITS + '-', 1),
+    ('vt_gear_cs', 'Michroma-Regular.ttf', 59, DIGITS + 'PRN-', 1, None, {'1': 'I'}),
+    ('vt_word', 'Michroma-Regular.ttf', 17, 'AUTOMANLHV'),
+    ('vt_unit', 'Michroma-Regular.ttf', 19, LOWER + '/'),
+    ('vt_small', 'Michroma-Regular.ttf', 14, LOWER + '%'),
+    ('vt_val', 'Michroma-Regular.ttf', 27, DIGITS + '.-', 1),
+    ('vt_tp', 'Michroma-Regular.ttf', 30, DIGITS + '.-', 1),
+    ('vt_range', 'Michroma-Regular.ttf', 22, DIGITS + '-'),
+    ('vt_mode', 'Michroma-Regular.ttf', 19, UPPER + ' '),
+    ('vt_deg', 'Barlow-Medium.ttf', 21, '°FC'),
+    ('vt_tt', 'Barlow-Medium.ttf', 20, DIGITS + '°FC-'),
+    ('vt_head', 'Barlow-Medium.ttf', 28, UPPER + LOWER + ' '),
+    ('vt_p', 'BarlowSemiCondensed-SemiBold.ttf', 15, 'P'),
+    ('vt_tiny', 'Michroma-Regular.ttf', 11, 'PEAK'),
+    ('vt_lab', 'Michroma-Regular.ttf', 14, UPPER),             # the Tuning tiles' names
+    ('vt_tv', 'Michroma-Regular.ttf', 33, DIGITS + '.-', 1),   # their readings
+    ('vt_sub', 'Barlow-Medium.ttf', 16, LOWER + DIGITS + '.:- '),
+    ('vt_pk', 'Michroma-Regular.ttf', 17, DIGITS + '.-'),
     # the smaller tach for cars with the driver camera ("Leave room for the driver camera"), 0.81 of the above
     ('a_gear_c', 'Outfit[wght].ttf', 162, DIGITS + 'PRNDSM-', 0, 'Bold', None, '', 0.2, 5),
     ('a_gear_s_c', 'Outfit[wght].ttf', 162, DIGITS + 'PRNDSM-', 0, 'Bold', None, '', 0.2),
