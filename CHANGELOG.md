@@ -2,6 +2,10 @@
 
 Newest first. Dates are when the build was pushed.
 
+## Jan 2 2027
+
+- **HUD Widgets 0.18.1:** the revs on the HUD now respond like the cluster themes' tach, in every layout: they run on between the car's readings, and on a shift they move to the new gear's revs as the gear changes. The app learns your gear ratios while you drive and keeps them; with a manual gearbox only the first part works. Settings > Tach response has the other choices ("Smooth" is how it was). Not yet tested on a car.
+
 ## Jan 1 2027
 
 - **HUD Widgets 0.18.0:**

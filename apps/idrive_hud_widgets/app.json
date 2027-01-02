@@ -2,7 +2,7 @@
   "id": "idrive_hud_widgets",
   "title": "HUD Widgets",
   "description": "Gear, shift lights, boost, knock at full throttle, oil, coolant and intake temperatures, a G-meter, trip figures and the song playing on the windshield HUD, in Classic, M or Night themes",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "vendor": "custom",
   "loggingId": "OAH1",
   "iconGlyph": "HUD",
@@ -836,6 +836,34 @@
         108,
         109,
         110
+      ]
+    },
+    {
+      "key": "tachResponse",
+      "label": "Tach response",
+      "type": "choice",
+      "default": "shift",
+      "options": [
+        [
+          "shift",
+          "Predictive with gear shifts"
+        ],
+        [
+          "predict",
+          "Predictive"
+        ],
+        [
+          "quick",
+          "Quick"
+        ],
+        [
+          "instant",
+          "Instant (may flicker at idle)"
+        ],
+        [
+          "smooth",
+          "Smooth (as BMW's)"
+        ]
       ]
     },
     {
